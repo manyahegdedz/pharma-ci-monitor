@@ -1,0 +1,298 @@
+/* =====================================================================
+   DASHBOARD, INLINE SUMMARIES AND GUIDED TOUR (20 Nov 2026)
+   - Dashboard: stat tiles with 12-week sparklines, weekly activity by
+     category, priority mix, pipeline race, most active companies,
+     company × category heatmap, key-development timeline
+   - News tables: clicking a headline expands its summary in place
+   - Guided tour: a short walkthrough of the main features
+   All charts are plain SVG (no library, work offline). Colours follow a
+   fixed, colour-blind-validated categorical order (reference palette
+   slots 1-6) and the app's existing priority colours.
+   ===================================================================== */
+
+/* ---------------- colour themes ---------------- */
+const THEMES = {
+  teal: { name: "Ink & Teal", hdr: "#0e2229", hdrLine: "#1d363d", accent: "#0f766e", hover: "#0d8a80", ink: "#134e48", soft: "#e8f4f2", line: "#b5dbd5", bg: "#f5f7f7",
+    dark: "#0b4a45", light: "#5fb3a8", ramp: ["#eef7f6", "#cfe9e5", "#a3d5ce", "#6fbcb2", "#3f9f94", "#1f7f75", "#14635b", "#0c4842"], mark: ["#14a394", "#0f766e"] },
+  navy: { name: "Navy & Azure", hdr: "#0d1b31", hdrLine: "#1d2d47", accent: "#2f5fb3", hover: "#3a6dc4", ink: "#1d3f80", soft: "#eef3fb", line: "#c6d4ee", bg: "#f5f6f8",
+    dark: "#0d2f5f", light: "#6f9be0", ramp: ["#eef4fc", "#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"], mark: ["#3a6fd8", "#2a4fa0"] },
+  indigo: { name: "Graphite & Indigo", hdr: "#18181f", hdrLine: "#2a2a35", accent: "#4f46e5", hover: "#6058ef", ink: "#312e81", soft: "#eff0fe", line: "#c9cbf7", bg: "#f6f6f8",
+    dark: "#2e2a8f", light: "#9a96ef", ramp: ["#f1f1fe", "#dedffd", "#c3c4fa", "#a3a2f5", "#7f7bee", "#5f57e2", "#4338ca", "#312e81"], mark: ["#6d66f0", "#4338ca"] }
+};
+const themeKey = () => (S.app && THEMES[S.app.theme]) ? S.app.theme : "teal";
+const T = () => THEMES[themeKey()];
+function applyTheme(k) {
+  const t = THEMES[k] || THEMES.teal, r = document.documentElement.style;
+  Object.entries({ "--hdr": t.hdr, "--hdr-line": t.hdrLine, "--accent": t.accent, "--accent-hover": t.hover, "--accent-ink": t.ink, "--accent-soft": t.soft, "--accent-line": t.line,
+    "--blue": t.accent, "--blue-soft": t.soft, "--bg": t.bg, "--mark-a": t.mark[0], "--mark-b": t.mark[1] }).forEach(([n, v]) => r.setProperty(n, v));
+}
+
+/* ---------------- chart helpers ---------------- */
+const DCAT = [["Clinical", "Clinical"], ["Regulatory", "Regulatory"], ["BD", "Deals"], ["Commercial", "Commercial"], ["Scientific", "Scientific"], ["Corporate", "Corporate"]];
+const DCOL = { Clinical: "#2a78d6", Regulatory: "#eb6834", BD: "#1baf7a", Commercial: "#eda100", Scientific: "#e87ba4", Corporate: "#008300" };   // fixed order, never re-assigned by rank
+const BAND_COL = { Critical: "#8a1c2b", High: "#d14b42", Medium: "#e3a54a", Low: "#c9cfd8" };
+const SEQ_ = () => T().ramp;   // one hue, light → dark (follows the theme)
+const GRID = "#e6eaf0", INK2 = "#5b6b80";
+const DAY = 86400000;
+const nice = v => { if (v <= 5) return 5; const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
+const tipAttr = t => `data-tip="${esc(t)}"`;
+function roundTop(x, y, w, h, r) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function roundRight(x, y, w, h, r) { r = Math.min(r, w, h / 2); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+const legend = items => `<div class="vlegend">${items.map(([c, l]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")}</div>`;
+const weeksBack = n => { const now = new Date(); now.setHours(0, 0, 0, 0); const mon = new Date(now - ((now.getDay() + 6) % 7) * DAY); return [...Array(n)].map((_, i) => new Date(+mon - (n - 1 - i) * 7 * DAY)); };
+const fmtDay = d => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/* the events the dashboard works on: current scope + all header filters (date handled per chart) */
+function dashEvents(withDate) { return [...new Map(applyFilters(scopeEvents(), withDate ? {} : { ignore: ["date"] }).map(e => [e.id, e])).values()]; }
+
+/* ---------------- stat tiles ---------------- */
+function statTile({ label, value, delta, spark, go, hint }) {
+  const max = Math.max(1, ...spark), W = 120, H = 28;
+  const pts = spark.map((v, i) => [i * (W / (spark.length - 1)), H - 3 - (v / max) * (H - 6)]);
+  const path = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
+  const last = pts[pts.length - 1];
+  return `<button class="stile" ${go ? `data-dgo="${esc(go)}"` : ""} title="${esc(hint || "")}">
+    <div class="sl">${esc(label)}</div><div class="sv">${value.toLocaleString("en-GB")}</div>
+    <div class="sd">${delta}</div>
+    <svg viewBox="0 0 ${W} ${H}" class="spark" aria-hidden="true"><path d="${path}" fill="none" stroke="#c3cbd6" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="${T().accent}" stroke="#fff" stroke-width="2"/></svg></button>`;
+}
+
+/* ---------------- charts ---------------- */
+const WCAT_ = () => [["Clinical", "Clinical", T().ramp[5]], ["Regulatory", "Regulatory", "#d9822b"], ["BD", "Deals", "#8e6bbf"], ["Other", "Other", "#cdd3db"]];
+const wcatOf = e => ["Clinical", "Regulatory", "BD"].includes(e.category) ? e.category : "Other";
+function weeklyStack(evs) {
+  const WCAT = WCAT_();
+  const weeks = weeksBack(12), W = 640, H = 190, L = 34, B = 26, T = 8, plotW = W - L - 8, plotH = H - B - T;
+  const data = weeks.map(w => { const end = +w + 7 * DAY, inW = evs.filter(e => { const t = new Date(evDate(e)); return t >= w && t < end; }); return Object.fromEntries(WCAT.map(([k]) => [k, inW.filter(e => wcatOf(e) === k).length])); });
+  const totals = data.map(d => Object.values(d).reduce((a, b) => a + b, 0)), ymax = nice(Math.max(1, ...totals));
+  const slot = plotW / weeks.length, bw = Math.min(24, slot * 0.6);
+  let s = "";
+  [0, ymax / 2, ymax].forEach(v => { const y = T + plotH - (v / ymax) * plotH; s += `<line x1="${L}" x2="${W - 8}" y1="${y}" y2="${y}" stroke="${GRID}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" class="vt">${v}</text>`; });
+  weeks.forEach((w, i) => {
+    const x = L + i * slot + (slot - bw) / 2; let y = T + plotH;
+    const segs = WCAT.map(([k, l, c]) => [k, l, data[i][k], c]).filter(x2 => x2[2]);
+    segs.forEach(([k, l, v, c], j) => { const h = (v / ymax) * plotH, top = j === segs.length - 1; const hh = Math.max(1, h - (top ? 0 : 2)); y -= h;
+      s += top ? `<path d="${roundTop(x, y, bw, hh, 4)}" fill="${c}" ${tipAttr(`Week of ${fmtDay(w)}\n${l}: ${v}`)}/>` : `<rect x="${x}" y="${y + 2}" width="${bw}" height="${hh}" fill="${c}" ${tipAttr(`Week of ${fmtDay(w)}\n${l}: ${v}`)}/>`; });
+    if (totals[i]) s += `<rect x="${L + i * slot}" y="${T}" width="${slot}" height="${plotH}" fill="transparent" ${tipAttr(`Week of ${fmtDay(w)}\nTotal: ${totals[i]}\n${segs.map(([, l, v]) => `${l}: ${v}`).join("\n")}`)} class="vhit"/>`;
+    if (i % 2 === 0 || i === weeks.length - 1) s += `<text x="${L + i * slot + slot / 2}" y="${H - 8}" text-anchor="middle" class="vt">${fmtDay(w)}</text>`;
+  });
+  s += `<line x1="${L}" x2="${W - 8}" y1="${T + plotH}" y2="${T + plotH}" stroke="#cfd6e0"/>`;
+  return `${legend(WCAT.map(([, l, c]) => [c, l]))}<svg viewBox="0 0 ${W} ${H}" class="vchart" role="img" aria-label="Developments per week by category">${s}</svg>`;
+}
+function priorityMix(evs) {
+  const counts = BANDS.map(b => [b, evs.filter(e => e.band === b).length]).filter(x => x[1]), tot = counts.reduce((a, b) => a + b[1], 0);
+  if (!tot) return '<div class="small muted">No developments in this period.</div>';
+  return `<div class="segbar">${counts.map(([b, n]) => `<span style="flex:${n};background:${BAND_COL[b]}" ${tipAttr(`${b}: ${n} (${Math.round(100 * n / tot)}%)`)} data-dband="${b}"></span>`).join("")}</div>
+    <div class="seglist">${counts.map(([b, n]) => `<button data-dband="${b}"><i style="background:${BAND_COL[b]}"></i><span>${b}</span><b>${n}</b><span class="muted">${Math.round(100 * n / tot)}%</span></button>`).join("")}</div>`;
+}
+const STAGES = ["Phase 1", "Phase 2", "Phase 3", "Approved"];
+function pipelineRace() {
+  const rows = scopeAssets().map(a => ({ a, s: assetStatus(a) })).filter(x => assetMatch(x.a.name, x.a.company, x.s.top))
+    .sort((x, y) => STAGES.indexOf(y.s.top) - STAGES.indexOf(x.s.top) || x.a.name.localeCompare(y.a.name)).slice(0, 12);
+  if (!rows.length) return '<div class="small muted">No tracked drugs in this scope. Add them in Monitoring Setup › Profiles.</div>';
+  const W = 640, L = 190, R = 70, rh = 26, H = rows.length * rh + 26, cw = (W - L - R) / STAGES.length;
+  let s = STAGES.map((st, i) => `<line x1="${L + (i + 1) * cw}" x2="${L + (i + 1) * cw}" y1="18" y2="${H}" stroke="${GRID}"/><text x="${L + (i + 0.5) * cw}" y="12" text-anchor="middle" class="vt">${st}</text>`).join("") + `<line x1="${L}" x2="${L}" y1="18" y2="${H}" stroke="#cfd6e0"/>`;
+  rows.forEach((r, i) => {
+    const y = 22 + i * rh, k = STAGES.indexOf(r.s.top), tip = `${r.a.name}${r.a.company ? ` (${r.a.company})` : ""}\nHighest stage: ${r.s.top}\n${r.s.active.length} active trial(s) · ${r.s.recent} news items in 90 days`;
+    s += `<text x="${L - 10}" y="${y + 11}" text-anchor="end" class="vl" data-ent="asset" data-name="${esc(r.a.name)}" style="cursor:pointer">${esc(r.a.name.length > 22 ? r.a.name.slice(0, 21) + "…" : r.a.name)}</text>`;
+    s += `<text x="${L - 10}" y="${y + 22}" text-anchor="end" class="vt">${esc((r.a.company || "").slice(0, 26))}</text>`;
+    if (k >= 0) { const w = (k + 1) * cw - 6; s += `<path d="${roundRight(L, y + 5, w, 10, 4)}" fill="${T().accent}" ${tipAttr(tip)} data-ent="asset" data-name="${esc(r.a.name)}" style="cursor:pointer"/><text x="${L + w + 6}" y="${y + 14}" class="vt">${r.s.active.length ? r.s.active.length + " active" : ""}</text>`; }
+    else s += `<text x="${L + 6}" y="${y + 14}" class="vt" ${tipAttr(tip)}>Stage not reported</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" class="vchart" role="img" aria-label="Tracked drugs by highest development stage">${s}</svg>`;
+}
+function topCompanies(evs) {
+  const m = {}; evs.forEach(e => e.companies.slice(0, 1).forEach(c => (m[c] = (m[c] || 0) + 1)));
+  const rows = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8); if (!rows.length) return '<div class="small muted">No company activity in this period.</div>';
+  const W = 420, L = 150, rh = 28, H = rows.length * rh + 4, max = Math.max(...rows.map(r => r[1]));
+  return `<svg viewBox="0 0 ${W} ${H}" class="vchart" role="img" aria-label="Most active companies">${rows.map(([c, n], i) => { const y = 4 + i * rh, w = Math.max(4, (n / max) * (W - L - 44));
+    return `<text x="${L - 10}" y="${y + 14}" text-anchor="end" class="vl">${esc(c.length > 20 ? c.slice(0, 19) + "…" : c)}</text><path d="${roundRight(L, y + 5, w, 12, 4)}" fill="${T().accent}" data-dco="${esc(c)}" style="cursor:pointer" ${tipAttr(`${c}: ${n} developments\nClick to filter by this company`)}/><text x="${L + w + 6}" y="${y + 15}" class="vt">${n}</text>`; }).join("")}</svg>`;
+}
+function heatmap(evs) {
+  const m = {}; evs.forEach(e => e.companies.slice(0, 1).forEach(c => { m[c] = m[c] || {}; m[c][e.category] = (m[c][e.category] || 0) + 1; }));
+  const cos = Object.entries(m).map(([c, v]) => [c, Object.values(v).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
+  if (!cos.length) return '<div class="small muted">No company activity in this period.</div>';
+  const max = Math.max(1, ...cos.flatMap(c => DCAT.map(([k]) => (m[c][k] || 0))));
+  const SEQ = SEQ_(), step = v => v ? SEQ[Math.min(SEQ.length - 1, 1 + Math.floor((v / max) * (SEQ.length - 2)))] : "#f4f6f8";
+  const SHORT = { Clinical: "Clin.", Regulatory: "Reg.", BD: "Deals", Commercial: "Comm.", Scientific: "Sci.", Corporate: "Corp." };
+  return `<table class="heat"><colgroup><col style="width:34%">${DCAT.map(() => "<col>").join("")}</colgroup><tr><th></th>${DCAT.map(([k, l]) => `<th title="${l}">${SHORT[k]}</th>`).join("")}</tr>${cos.map(c => `<tr><th title="${esc(c)}">${esc(c)}</th>${DCAT.map(([k, l]) => { const v = m[c][k] || 0, bg = step(v), dark = SEQ.indexOf(bg) >= 4;
+    return `<td style="background:${bg};color:${dark ? "#fff" : "#1b2a41"}" ${tipAttr(`${c} · ${l}: ${v}`)} ${v ? `data-dco="${esc(c)}"` : ""}>${v || ""}</td>`; }).join("")}</tr>`).join("")}</table>
+    <div class="heatkey small muted">Fewer <span>${SEQ.slice(1).map(c => `<i style="background:${c}"></i>`).join("")}</span> More</div>`;
+}
+function keyTimeline(evs) {
+  const end = Date.now(), start = end - 90 * DAY, W = 640, L = 86, Rr = 12, lane = 26, H = DCAT.length * lane + 30;
+  const pts = evs.filter(e => ["Critical", "High"].includes(e.band)).map(e => ({ e, t: +new Date(evDate(e)) })).filter(p => p.t >= start && p.t <= end);
+  const X = t => L + ((t - start) / (end - start)) * (W - L - Rr);
+  let s = DCAT.map(([k, l], i) => `<line x1="${L}" x2="${W - Rr}" y1="${14 + i * lane}" y2="${14 + i * lane}" stroke="${GRID}"/><text x="${L - 10}" y="${18 + i * lane}" text-anchor="end" class="vt">${l}</text>`).join("");
+  [0, 30, 60, 90].forEach(d => { const t = end - d * DAY; s += `<text x="${X(t)}" y="${H - 6}" text-anchor="middle" class="vt">${d ? fmtDay(new Date(t)) : "Today"}</text>`; });
+  pts.sort((a, b) => (a.e.band === "Critical") - (b.e.band === "Critical")).forEach(p => { const i = DCAT.findIndex(([k]) => k === p.e.category); if (i < 0) return;
+    const r = p.e.band === "Critical" ? 7 : 5;
+    s += `<circle cx="${X(p.t).toFixed(1)}" cy="${14 + i * lane}" r="${r}" fill="${p.e.band === "Critical" ? T().dark : T().light}" stroke="#fff" stroke-width="2" data-ev="${esc(p.e.id)}" class="vdot" ${tipAttr(`${p.e.band} · ${fmtIST(evDate(p.e), true)}\n${p.e.headline.slice(0, 110)}\nClick for details`)}/>`; });
+  return `${legend([[T().dark, "Critical"], [T().light, "High"]])}
+    <svg viewBox="0 0 ${W} ${H}" class="vchart" role="img" aria-label="Critical and high-priority developments over the last 90 days">${s}</svg>`;
+}
+
+/* ---------------- "in brief": plain sentences built from the data (no AI) ---------------- */
+function briefItems(cur) {
+  const n = p => cur.filter(p).length, cos = {};
+  cur.forEach(e => e.companies.slice(0, 1).forEach(c => (cos[c] = (cos[c] || 0) + 1)));
+  const top = Object.entries(cos).sort((a, b) => b[1] - a[1])[0];
+  return [
+    [n(e => e.eventType === "trial_initiation"), "new trial|new trials", "registered", { etype: "trial_initiation" }],
+    [n(e => e.eventType === "topline_readout"), "clinical readout|clinical readouts", "", { etype: "topline_readout" }],
+    [n(e => ["regulatory_decision", "crl"].includes(e.eventType)), "regulatory decision|regulatory decisions", "", { cat: "Regulatory" }],
+    [n(e => e.eventType === "trial_termination"), "trial stopped|trials stopped", "", { etype: "trial_termination" }],
+    [n(e => e.category === "BD"), "deal|deals", "", { cat: "BD" }],
+    top ? [top[1], `most active: ${top[0]}`, "", { company: top[0] }, true] : null
+  ].filter(x => x && x[0]).map(([v, l, suf, f, raw]) => ({ v, text: raw ? l : `${(v === 1 ? l.split("|")[0] : l.split("|")[1])}${suf ? " " + suf : ""}`, f, raw }));
+}
+function briefStrip(cur, period) {
+  const items = briefItems(cur);
+  return `<div class="brief"><span class="bl">In brief · ${esc(period)}</span>${items.length ? items.map((it, i) => `<button class="bi" data-brief="${i}">${it.raw ? `${esc(it.text)} <b>(${it.v})</b>` : `<b>${it.v}</b> ${esc(it.text)}`}</button>`).join('<span class="bsep"></span>') : '<span class="muted">A quiet period – no major developments.</span>'}</div>`;
+}
+const periodLabel = () => ({ "1": "last 24 hours", "7": "last 7 days", "30": "last 30 days", "90": "last 90 days", "365": "last 12 months", all: "all history" })[S.f.date] || "this period";
+
+/* one-page leadership briefing: opens a print-ready page (Save as PDF from the print dialog) */
+function openBriefing() {
+  const cur = dashEvents(true), all = dashEvents(false), ps = activeProfiles(), scope = S.pid === "all" ? "All indication profiles" : (ps[0] || {}).name || "";
+  const kpi = (l, v) => `<div class="k"><div class="kv">${v}</div><div class="kl">${l}</div></div>`;
+  const top = cur.filter(e => ["Critical", "High"].includes(e.band)).slice(0, 8);
+  const t = T(), when = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>CI briefing – ${esc(scope)} – ${when}</title>
+  <style>@page{size:A4;margin:14mm} *{box-sizing:border-box} body{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#18243a;font-size:11.5px;margin:0}
+  .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid ${t.accent};padding-bottom:8px;margin-bottom:12px} .hd h1{font-size:20px;margin:0;letter-spacing:-.02em} .hd .s{color:#667085;font-size:11px}
+  .ks{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px} .k{border:1px solid #e5e8ed;border-radius:8px;padding:8px 10px} .kv{font-size:20px;font-weight:700} .kl{font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:#98a2b3;font-weight:600}
+  .br{background:${t.soft};border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:11.5px} .br b{color:${t.ink}}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#667085;margin:14px 0 6px} .g{display:grid;grid-template-columns:1fr 1fr;gap:14px} svg{width:100%;height:auto}
+  .vt{font-size:10px;fill:#8a94a6} .vl{font-size:11px;fill:#344054} .vlegend{display:flex;gap:10px;font-size:10px;margin-bottom:4px} .vlegend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+  .it{border-top:1px solid #eef0f3;padding:7px 0;break-inside:avoid} .it .t{font-weight:600;font-size:12px} .it .m{color:#667085;font-size:10.5px;margin:2px 0} .it q{color:#344054}
+  .p{display:inline-block;font-size:9.5px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px} .p-Critical{background:#8a1c2b;color:#fff} .p-High{background:#fdeceb;color:#b42318}
+  .ft{margin-top:14px;border-top:1px solid #e5e8ed;padding-top:6px;color:#98a2b3;font-size:9.5px}</style></head><body>
+  <div class="hd"><div><div class="s">Competitive intelligence briefing</div><h1>${esc(scope)}</h1></div><div class="s">${esc(periodLabel())} · generated ${when}</div></div>
+  <div class="ks">${kpi("Developments", cur.length)}${kpi("Critical & high", cur.filter(e => ["Critical", "High"].includes(e.band)).length)}${kpi("Trial updates", cur.filter(e => e.kind === "Registry").length)}${kpi("Regulatory", cur.filter(e => e.category === "Regulatory").length)}${kpi("Deals & M&A", cur.filter(e => e.category === "BD").length)}${kpi("Unverified", cur.filter(e => e.verification !== "Primary confirmed").length)}</div>
+  <div class="br"><b>In brief:</b> ${briefItems(cur).map(it => it.raw ? `${esc(it.text)} (${it.v})` : `<b>${it.v}</b> ${esc(it.text)}`).join(" · ") || "a quiet period."}</div>
+  <div class="g"><div><h2>Activity by week</h2>${weeklyStack(all)}</div><div><h2>Pipeline race</h2>${pipelineRace()}</div></div>
+  <h2>Key developments</h2>${top.map(e => `<div class="it"><div class="t"><span class="p p-${e.band}">${e.band}</span>${esc(e.headline)}</div><div class="m">${esc(e.companies[0] || "")}${e.companies[0] ? " · " : ""}${esc(e.eventLabel)} · ${fmtIST(evDate(e), true)} · ${esc(e.sources[0].name)}</div>${(e.summary || [])[0] ? `<q>${esc(e.summary[0].slice(0, 320))}</q>` : ""}</div>`).join("") || "<p>No critical or high-priority developments in this period.</p>"}
+  <div class="ft">Facts are quoted from the linked sources; priorities are rule-based. Unverified items are flagged in the dashboard. Pharma CI Monitor.</div>
+  <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
+  const w = window.open("", "_blank"); if (!w) { alert("Allow pop-ups for this page to open the briefing."); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
+/* ---------------- the page ---------------- */
+function pDashboard() {
+  const all = dashEvents(false), cur = dashEvents(true);
+  const days = S.f.date === "all" ? null : +S.f.date;
+  const prevCount = pred => { if (!days) return null; const a = Date.now() - 2 * days * DAY, b = Date.now() - days * DAY; return all.filter(e => { const t = +new Date(evDate(e)); return t >= a && t < b && pred(e); }).length; };
+  const weeks = weeksBack(12);
+  const sparkOf = pred => weeks.map(w => all.filter(e => { const t = new Date(evDate(e)); return t >= w && t < +w + 7 * DAY && pred(e); }).length);
+  const tile = (label, pred, go, hint) => { const v = cur.filter(pred).length, p = prevCount(pred);
+    const per = days === 1 ? "24 h" : `${days} d`;
+    const delta = p == null ? '<span class="muted">all history</span>' : v === p ? `<span class="muted">= prior ${per}</span>` : `<span class="${v > p ? "up" : "down"}">${v > p ? "▲" : "▼"} ${Math.abs(v - p)}</span> <span class="muted">vs prior ${per}</span>`;
+    return statTile({ label, value: v, delta, spark: sparkOf(pred), go, hint }); };
+  const ps = activeProfiles(), scopeName = S.pid === "all" ? "All indication profiles" : (ps[0] || {}).name || "";
+  filterNote("tiles and the priority mix follow the date filter; the weekly chart and sparklines show 12 weeks and the timeline 90 days. All other filters apply everywhere.");
+  $("#main").innerHTML = `<div class="dhead"><div><h2>Dashboard</h2><p class="lead">${esc(scopeName)} · click any number, bar or dot to drill in. Sparklines show the last 12 weeks.</p></div>
+      <span class="flex noprint" style="margin-left:auto"><button class="btn" id="briefPdf">${IC.ext} Briefing PDF</button><button class="btn" id="tourBtn2">${IC.play} Take the tour</button></span></div>
+    ${welcomeBox()}
+    ${briefStrip(cur, periodLabel())}
+    <div class="stiles">
+      ${tile("All developments", () => true, "news/latest|", "Every relevant development in the period")}
+      ${tile("Critical & high", e => ["Critical", "High"].includes(e.band), "news/latest|hi", "Items that need attention now")}
+      ${tile("Trial updates", e => e.kind === "Registry", "news/latest|Trials", "Changes detected in ClinicalTrials.gov records")}
+      ${tile("Regulatory", e => e.category === "Regulatory", "news/latest|Regulatory", "Approvals, submissions, designations, label changes")}
+      ${tile("Deals & M&A", e => e.category === "BD", "news/latest|BD", "Licensing, partnerships, acquisitions")}
+      ${tile("Needs verification", e => e.verification !== "Primary confirmed", "news/review|", "Not yet confirmed by an official source")}
+    </div>
+    <div class="dgrid">
+      <div class="card dspan2"><div class="ch"><h3>Activity by week</h3><span class="small muted">12 weeks</span></div>${weeklyStack(all)}</div>
+      <div class="card"><div class="ch"><h3>Priority mix</h3><span class="small muted">this period</span></div>${priorityMix(cur)}
+        <div class="ch" style="margin-top:16px"><h3>Most active companies</h3></div>${topCompanies(cur)}</div>
+      <div class="card dspan2"><div class="ch"><h3>Key developments – last 90 days</h3><span class="small muted">Critical &amp; high</span></div>${keyTimeline(all)}</div>
+      <div class="card"><div class="ch"><h3>Who is doing what</h3><span class="small muted">this period</span></div>${heatmap(cur)}</div>
+      <div class="card dspan2"><div class="ch"><h3>Pipeline race</h3><span class="small muted">highest stage</span></div>${pipelineRace()}</div>
+      <div class="card"><div class="ch"><h3>Latest critical &amp; high</h3><a href="#" data-dgo="news/latest|hi" class="small">See all →</a></div>
+        ${cur.filter(e => ["Critical", "High"].includes(e.band)).slice(0, 6).map(e => `<div class="dlist" data-ev="${esc(e.id)}">${pill(e.band)}<div><b>${esc(e.headline.length > 110 ? e.headline.slice(0, 108) + "…" : e.headline)}</b><div class="small muted">${esc(e.companies[0] || "")}${e.companies[0] ? " · " : ""}${esc(e.eventLabel)} · ${fmtIST(evDate(e), true)}</div></div></div>`).join("") || '<div class="small muted">Nothing critical or high in this period.</div>'}</div>
+    </div>`;
+  bindDashboard();
+}
+function bindDashboard() {
+  $$("[data-dgo]").forEach(b => b.onclick = ev => { ev.preventDefault(); const [route, x] = b.dataset.dgo.split("|"); const [sec, tab] = route.split("/");
+    S.f.cat = ""; S.curView = null; if (x === "hi") S.f.band = "Critical & High"; if (["Trials", "Regulatory", "BD"].includes(x)) S.f.cat = x;
+    go(sec, tab); });
+  $$("[data-dband]").forEach(b => b.onclick = () => { S.f.band = b.dataset.dband; S.curView = null; go("news", "latest"); });
+  $$("[data-dco]").forEach(b => b.onclick = () => { S.f.company = b.dataset.dco; S.curView = null; go("news", "latest"); });
+  $("#tourBtn2") && ($("#tourBtn2").onclick = () => startTour()); bindWelcome();
+  $("#briefPdf") && ($("#briefPdf").onclick = openBriefing);
+  const bi = briefItems(dashEvents(true));
+  $$("[data-brief]").forEach(b => b.onclick = () => { const it = bi[+b.dataset.brief]; if (!it) return; S.curView = null; S.f.cat = "";
+    if (it.f.etype) S.f.etype = it.f.etype; if (it.f.company) S.f.company = it.f.company; if (it.f.cat) S.f.cat = it.f.cat; go("news", "latest"); });
+}
+
+/* hover tooltip shared by all charts */
+(() => {
+  const tip = document.createElement("div"); tip.className = "vtip"; document.body.appendChild(tip);
+  document.addEventListener("mouseover", e => { const t = e.target.closest && e.target.closest("[data-tip]"); if (!t) { tip.style.display = "none"; return; } tip.innerHTML = esc(t.dataset.tip).replace(/\n/g, "<br>"); tip.style.display = "block"; });
+  document.addEventListener("mousemove", e => { if (tip.style.display !== "block") return; const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), y = e.clientY + 16 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16; tip.style.left = x + "px"; tip.style.top = y + "px"; });
+  document.addEventListener("scroll", () => (tip.style.display = "none"), true);
+})();
+
+/* ---------------- news tables: click a headline to read its summary in place ---------------- */
+function inlineSummary(e) {
+  const sum = (e.summary || []).slice(0, 3), n = noteOf(e), assets = (e.trackedAssets.length ? e.trackedAssets : e.assets).slice(0, 4);
+  return `<div class="xin">
+    ${sum.length ? sum.map(f => `<p class="xq">“${esc(f)}”</p>`).join("") : '<p class="small muted">No summary available – only the headline could be read from the source.</p>'}
+    <div class="xfacts small">${e.keyDevelopment ? `<span><b>Key development:</b> ${esc(e.keyDevelopment)}</span>` : ""}${assets.length ? `<span><b>Drug:</b> ${assets.map(a => ent("asset", a)).join(", ")}</span>` : ""}${e.trialIds.length ? `<span><b>Trial:</b> ${e.trialIds.slice(0, 3).join(", ")}</span>` : ""}<span><b>Event date:</b> ${esc(e.eventDate)}</span><span><b>Source:</b> ${esc(e.sources[0].name)}${e.sources.length > 1 ? ` + ${e.sources.length - 1} more` : ""}</span></div>
+    <div class="flex" style="margin-top:8px"><button class="btn sm primary" data-xopen="${esc(e.id)}">Open full details</button>${e.sources[0].url ? `<a class="btn sm" href="${esc(e.sources[0].url)}" target="_blank" rel="noopener">Read the original ↗</a>` : ""}<button class="btn sm" data-xsave="${esc(e.id)}">${n.saved ? IC.starFill + " Saved" : IC.star + " Save"}</button><span class="small muted right" data-tip="Summary sentences are quoted from the source, never written by the tool.">${IC.info} Quoted from source</span></div></div>`;
+}
+function toggleInline(row) {
+  const id = row.dataset.ev, next = row.nextElementSibling, open = next && next.classList.contains("xrow") && next.dataset.for === id;
+  $$("tr.xrow").forEach(x => x.remove()); $$("tr.row.xopen").forEach(r => r.classList.remove("xopen"));
+  if (open) return;
+  const e = S.events.find(x => x.id === id); if (!e) return;
+  const tr = document.createElement("tr"); tr.className = "xrow"; tr.dataset.for = id; tr.innerHTML = `<td colspan="${row.children.length}">${inlineSummary(e)}</td>`;
+  row.after(tr); row.classList.add("xopen");
+  tr.querySelector("[data-xopen]").onclick = () => openDrawer("event", id);
+  tr.querySelector("[data-xsave]").onclick = () => saveNote(id, n => { n.saved = !n.saved; n.savedAt = n.saved ? new Date().toISOString() : ""; });
+}
+
+/* ---------------- guided tour ---------------- */
+const TOUR = [
+  { route: "dash/main", sel: ".stiles", title: "Your CI dashboard", text: "Headline numbers for the selected indication, with a 12-week trend under each. Click any tile to jump to the matching list." },
+  { route: "dash/main", sel: ".dgrid", title: "See the landscape", text: "Weekly activity by category, the priority mix, who is doing what, key developments over 90 days and the pipeline race. Hover for details; click to drill in." },
+  { route: "dash/main", sel: "#profileSel", title: "Pick an indication", text: "Each indication (SCLC, NSCLC, PDAC…) is its own monitoring profile with its own keywords, drugs, companies and sources. Global Monitoring covers everything." },
+  { route: "dash/main", sel: "#gfilter .fbar", title: "One set of filters for every page", text: "Date, priority, company, drug and event type. Filters you set appear under “Showing” and can be removed with ×; save combinations as presets." },
+  { route: "news/latest", sel: "table.evt tr.xrow", title: "Latest news – click a headline", text: "One row per development, the official source first and press coverage merged underneath. Clicking a headline opens its summary right here, quoted from the source, with key facts and a link to the original.",
+    after: () => { const w = $("#main .tablewrap"); if (w) w.scrollTop = 0; window.scrollTo(0, 0); const r = $("table.evt tr.row"); if (r && !$("tr.xrow")) toggleInline(r); } },
+  { route: "news/latest", sel: ".steps.noprint", title: "Jump to what matters", text: "Clinical, regulatory, deals and more – plus Trial updates: changes detected in ClinicalTrials.gov records, such as new trials, stopped trials and date slips." },
+  { route: "news/latest", sel: "#bellBtn", title: "Alerts", text: "Critical and high-priority developments raise an alert here. Each profile decides what is alerted and how (in-app, daily or weekly digest, email drafts)." },
+  { route: "intel/pipeline", sel: "#main .tablewrap", title: "Competitive pipeline", text: "Every tracked drug at its most advanced stage, by company – optionally with untracked drugs found in the trial registry. Exports to Excel." },
+  { route: "config/profiles", sel: "#newP", title: "Set up a new indication in minutes", text: "A 7-step guided setup: keywords with suggestions, a visual AND / OR / NOT builder, sources, a test search on real articles before activating, and alert preferences." },
+  { route: "config/profiles", sel: "header .status", title: "Always know if data is fresh", text: "When the official APIs and the website collector last ran. Amber means the collector needs attention – click it for a 2-minute setup guide." }
+];
+function startTour(i = 0) { S.tour = i; showTourStep(); }
+function endTour() { S.tour = null; $$(".tourmask,.tourcard").forEach(x => x.remove()); }
+function showTourStep() {
+  $$(".tourmask,.tourcard").forEach(x => x.remove());
+  const st = TOUR[S.tour]; if (!st) return endTour();
+  const [sec, tab] = st.route.split("/"); const r = parseRoute();
+  if (r.sec !== sec || r.tab !== tab) { if (sec === "config") S.stab = tab; S.editor = null; history.replaceState(null, "", `#/${sec}/${tab}`); render(); }
+  if (st.after) st.after();
+  const el = $(st.sel); if (el) el.scrollIntoView({ block: "nearest" });
+  requestAnimationFrame(() => {
+    const b = el ? el.getBoundingClientRect() : { left: innerWidth / 2 - 150, top: innerHeight / 2 - 50, width: 300, height: 100 };
+    const pad = 6, mask = document.createElement("div"); mask.className = "tourmask";
+    mask.style.cssText = `left:${b.left - pad}px;top:${b.top - pad}px;width:${b.width + 2 * pad}px;height:${Math.min(b.height, innerHeight - 40) + 2 * pad}px`;
+    const card = document.createElement("div"); card.className = "tourcard";
+    card.innerHTML = `<div class="small muted">Step ${S.tour + 1} of ${TOUR.length}</div><h3>${esc(st.title)}</h3><p>${esc(st.text)}</p>
+      <div class="flex"><button class="btn sm" id="tSkip">End tour</button><span class="right flex">${S.tour ? '<button class="btn sm" id="tBack">← Back</button>' : ""}<button class="btn sm primary" id="tNext">${S.tour === TOUR.length - 1 ? "Finish" : "Next →"}</button></span></div>`;
+    document.body.append(mask, card);
+    const cw = Math.min(360, innerWidth - 24), below = b.bottom + 14 + 170 < innerHeight;
+    card.style.width = cw + "px"; card.style.left = Math.max(12, Math.min(b.left, innerWidth - cw - 12)) + "px";
+    card.style.top = (below ? Math.min(b.top + Math.min(b.height, innerHeight - 40) + 14, innerHeight - card.offsetHeight - 12) : Math.max(12, b.top - card.offsetHeight - 14)) + "px";
+    $("#tNext").onclick = () => { S.tour++; showTourStep(); };
+    $("#tBack") && ($("#tBack").onclick = () => { S.tour--; showTourStep(); });
+    $("#tSkip").onclick = endTour;
+  });
+}
+document.addEventListener("keydown", e => { if (S.tour == null) return; if (e.key === "Escape") endTour(); if (e.key === "ArrowRight") { S.tour++; showTourStep(); } if (e.key === "ArrowLeft" && S.tour) { S.tour--; showTourStep(); } });

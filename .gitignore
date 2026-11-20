@@ -1,0 +1,12 @@
+# Generated on each PC – not source code (and may contain third-party contact details)
+data/collected.js
+data/outbox/
+data/outbox.json
+data/sent-log.json
+data/sent-log.js
+
+# Editor / OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp

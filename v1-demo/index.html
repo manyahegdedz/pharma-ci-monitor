@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pharma CI Monitor</title>
+<style>
+  :root{
+    --navy:#0f2a4a; --blue:#1f5fa8; --blue-soft:#e8f0fa; --bg:#f4f6f9; --card:#fff; --line:#dfe5ee;
+    --text:#1b2a41; --muted:#5b6b80; --high:#c62828; --high-bg:#fdecec; --med:#b77900; --med-bg:#fff4dc;
+    --low:#6b7684; --low-bg:#eef0f3; --ok:#2e7d32; --ok-bg:#e7f4e8; --warn-bg:#fff8e6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  header{background:var(--navy);color:#fff;padding:12px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0;font-weight:600}
+  header .sub{font-size:12px;opacity:.75}
+  header .run{margin-left:auto;font-size:12px;text-align:right;opacity:.9}
+  .demo-banner{background:var(--warn-bg);border-bottom:1px solid #f0d58a;padding:8px 24px;font-size:12.5px;color:#6b4e00}
+  nav{background:#fff;border-bottom:1px solid var(--line);padding:0 16px;display:flex;gap:2px;overflow-x:auto}
+  nav button{border:0;background:none;padding:12px 14px;font:inherit;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+  nav button.active{color:var(--navy);border-bottom-color:var(--blue);font-weight:600}
+  main{padding:20px 24px;max-width:1400px;margin:0 auto}
+  section{display:none} section.active{display:block}
+  h2{font-size:17px;margin:0 0 4px;color:var(--navy)} .lead{color:var(--muted);margin:0 0 16px;font-size:13px}
+  .grid{display:grid;gap:12px}
+  .kpis{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+  .kpi .v{font-size:26px;font-weight:600;color:var(--navy)} .kpi .l{font-size:12px;color:var(--muted)}
+  .kpi.high .v{color:var(--high)} .kpi.med .v{color:var(--med)} .kpi.low .v{color:var(--low)}
+  .two{grid-template-columns:1fr 1fr} @media(max-width:900px){.two{grid-template-columns:1fr}}
+  .card h3{margin:0 0 10px;font-size:14px;color:var(--navy)}
+  .bar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+  .bar .n{width:170px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar .t{flex:1;background:var(--blue-soft);border-radius:4px;height:14px;position:relative}
+  .bar .f{background:var(--blue);height:100%;border-radius:4px}
+  .bar .c{width:28px;text-align:right;color:var(--muted)}
+  .pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .p-Critical{background:#7f1d1d;color:#fff} .p-High{background:var(--high-bg);color:var(--high)}
+  .kpi.crit .v{color:#7f1d1d} .p-Medium{background:var(--med-bg);color:var(--med)} .p-Low,.p-None{background:var(--low-bg);color:var(--low)}
+  .v-ok{background:var(--ok-bg);color:var(--ok)} .v-warn{background:var(--warn-bg);color:#8a5a00} .v-bad{background:var(--high-bg);color:var(--high)}
+  .tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;background:var(--low-bg);color:var(--muted);margin-right:4px}
+  table{border-collapse:collapse;width:100%;background:#fff}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
+  th{background:#f8fafc;color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0}
+  tr.row{cursor:pointer} tr.row:hover td{background:#f8fbff}
+  tr.dim td{opacity:.6}
+  .tablewrap{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:70vh}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  input,select,button.btn{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text)}
+  button.btn{cursor:pointer} button.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  button.btn:hover{border-color:var(--blue)}
+  .detail{background:#fbfcfe;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .detail .cols{display:grid;grid-template-columns:2fr 1fr;gap:20px} @media(max-width:900px){.detail .cols{grid-template-columns:1fr}}
+  .detail h4{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .detail ul{margin:0;padding-left:18px}
+  .interp{background:var(--warn-bg);border-left:3px solid #e0a100;padding:6px 10px;border-radius:4px}
+  .kv{display:grid;grid-template-columns:130px 1fr;gap:3px 10px;font-size:12.5px} .kv div:nth-child(odd){color:var(--muted)}
+  a{color:var(--blue)}
+  .muted{color:var(--muted)} .small{font-size:12px}
+  .flex{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .email-list{display:grid;grid-template-columns:340px 1fr;gap:12px} @media(max-width:900px){.email-list{grid-template-columns:1fr}}
+  .email-item{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}
+  .email-item.active{background:var(--blue-soft)} .email-item:hover{background:#f8fbff}
+  .slider{display:grid;grid-template-columns:260px 1fr 50px;gap:10px;align-items:center;margin:8px 0;font-size:13px}
+  .pipeline{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+  .stage{flex:1;min-width:150px;background:#fff;border:1px solid var(--line);border-top:3px solid var(--blue);border-radius:6px;padding:10px;font-size:12.5px}
+  .stage b{display:block;color:var(--navy);margin-bottom:4px}
+  .arrow{align-self:center;color:var(--muted);font-size:18px}
+  .ok{color:var(--ok);font-weight:600} .bad{color:var(--high);font-weight:600}
+  .chg-Critical td:first-child{border-left:3px solid #7f1d1d} .chg-High td:first-child{border-left:3px solid var(--high)} .chg-Medium td:first-child{border-left:3px solid #e0a100} .chg-Low td:first-child{border-left:3px solid #b8c0cc}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+  @media print{nav,header .run,.filters,.demo-banner button{display:none} section{display:none!important} section.active{display:block!important} .tablewrap{max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Pharma CI Monitor</h1><div class="sub">News &amp; clinical trial intelligence · Strategy &amp; Insights · Stage 1 prototype</div></div>
+  <div class="run" id="runInfo"></div>
+</header>
+<div class="demo-banner"><b>Demo data.</b> All companies, assets, trials (NCT-DEMO-xxxx) and news items are fictional and exist only to show how the system behaves. The <b>Live trial check</b> tab uses the real ClinicalTrials.gov API.</div>
+<nav id="tabs"></nav>
+<main>
+  <section id="t-overview"></section>
+  <section id="t-register"></section>
+  <section id="t-news"></section>
+  <section id="t-trials"></section>
+  <section id="t-live"></section>
+  <section id="t-email"></section>
+  <section id="t-priority"></section>
+  <section id="t-sources"></section>
+  <section id="t-universe"></section>
+  <section id="t-qc"></section>
+  <section id="t-arch"></section>
+</main>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
