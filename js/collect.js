@@ -78,6 +78,37 @@ async function backfillPubmedAbstracts(limit = 300) {
   return Object.keys(abs).length;
 }
 
+/* ---- PubMed dates: the journal issue date can lie weeks in the future, so use when the paper actually
+   appeared: the online (e-pub) date, else the date it was added to PubMed – never a future date ---- */
+const MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+function pmDate(str) {   // "2026 Nov 6", "2026 Nov", "2026/11/10 18:13"
+  if (!str) return null; const t = String(str).trim();
+  let m = t.match(/^(\d{4})\/(\d{2})\/(\d{2})/); if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
+  m = t.match(/^(\d{4})\s+([A-Z][a-z]{2})(?:\s+(\d{1,2}))?/); if (m && MON[m[2]] != null) return new Date(Date.UTC(+m[1], MON[m[2]], +(m[3] || 1), 12));
+  return null;
+}
+function pubmedPublished(d) {
+  const hist = s => (d.history || []).find(h => h.pubstatus === s), now = Date.now();
+  const cands = [pmDate(d.epubdate), pmDate((hist("pubmed") || {}).date), pmDate((hist("entrez") || {}).date), pmDate(d.sortpubdate)].filter(x => x && !isNaN(x) && +x <= now + 86400000);
+  return cands.length ? cands[0].toISOString() : "";
+}
+/* one-time correction of PubMed items stored with the issue date */
+async function backfillPubmedDates() {
+  const todo = (await db.all("raw")).filter(r => r.sourceId === "api-pubmed" && !r.dateChecked);
+  if (!todo.length) return 0;
+  let fixed = 0;
+  for (let i = 0; i < todo.length; i += 150) {
+    const part = todo.slice(i, i + 150);
+    try {
+      const sum = await getJSON(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=${part.map(r => r.id.replace(/^PM-/, "")).join(",")}`);
+      part.forEach(r => { const d = (sum.result || {})[r.id.replace(/^PM-/, "")]; if (!d) return; const p = pubmedPublished(d);
+        if (p && p !== r.published) { r.issueDate = d.pubdate || r.publishedRaw || ""; r.published = p; fixed++; } r.dateChecked = true; });
+    } catch { /* try again on the next collection */ }
+  }
+  await db.putMany("raw", todo.filter(r => r.dateChecked));
+  return fixed;
+}
+
 /* ---- PubMed: last 60 days ---- */
 async function collectPubmed(profile) {
   const terms = indicationTerms(profile), ex = excludeTerms(profile);
@@ -93,13 +124,13 @@ async function collectPubmed(profile) {
     const d = (sum.result || {})[id]; if (!d) continue;
     const url = `https://pubmed.ncbi.nlm.nih.gov/${id}/`;
     if (await db.get("raw", "PM-" + id)) continue;
-    const pub = d.sortpubdate ? new Date(d.sortpubdate.replace(/\//g, "-").slice(0, 10)).toISOString() : "";
+    const pub = pubmedPublished(d);
     items.push({ id: "PM-" + id, sourceId: "api-pubmed", sourceName: "PubMed", sourceType: "Primary", sourceCat: "Literature", company: "", profileIds: [profile.id],
-      url, title: d.title || "", text: pubmedText(d, abs[id]), absChecked: true, published: pub, publishedRaw: d.pubdate || "", fetched: now, via: d.source || "" });
+      url, title: d.title || "", text: pubmedText(d, abs[id]), absChecked: true, dateChecked: true, published: pub, publishedRaw: d.pubdate || "", issueDate: d.pubdate || "", fetched: now, via: d.source || "" });
   }
   if (items.length) await db.putMany("raw", items);
-  const upgraded = await backfillPubmedAbstracts();
-  return { source: "PubMed", ok: true, items: items.length, note: `${ids.length} found, ${items.length} new${upgraded ? `, ${upgraded} earlier items given abstracts` : ""}` };
+  const upgraded = await backfillPubmedAbstracts(), redated = await backfillPubmedDates();
+  return { source: "PubMed", ok: true, items: items.length, note: `${ids.length} found, ${items.length} new${upgraded ? `, ${upgraded} earlier items given abstracts` : ""}${redated ? `, ${redated} dates corrected` : ""}` };
 }
 
 /* ---- openFDA labels: version history per label set ---- */
@@ -124,12 +155,28 @@ async function collectOpenFda(profile) {
 }
 
 /* ---- local collector output (company newsrooms, RSS) ---- */
+/* safety net: a publication date later than the moment an item was collected is impossible – it was read from a
+   date mentioned in the text. Use the date in the web address if it has one, otherwise "Not reported". */
+function safePublished(r) {
+  const limit = new Date(r.fetched || Date.now()).getTime() + 86400000;
+  if (!r.published || new Date(r.published).getTime() <= limit) return r.published || "";
+  const m = String(r.url || "").match(/(20\d{2})[-/](0[1-9]|1[0-2])[-/](0[1-9]|[12]\d|3[01])/);
+  if (m) { const u = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)); if (u.getTime() <= limit) return u.toISOString(); }
+  return "";
+}
+async function fixFutureDates() {
+  const bad = (await db.all("raw")).filter(r => r.published && safePublished(r) !== r.published);
+  bad.forEach(r => { r.publishedTextDate = r.publishedRaw || r.published; r.published = safePublished(r); r.publishedRaw = r.published ? r.published.slice(0, 10) : ""; });
+  if (bad.length) await db.putMany("raw", bad);
+  return bad.length;
+}
 async function importCollected() {
   const c = window.CI_COLLECTED;
-  if (!c || !Array.isArray(c.items)) return { ok: false, items: 0, note: "No collector data yet (data/collected.js not found)" };
+  if (!c || !Array.isArray(c.items)) { await fixFutureDates(); return { ok: false, items: 0, note: "No collector data yet (data/collected.js not found)" }; }
   const have = new Set((await db.all("raw")).map(r => r.id));
   const fresh = c.items.filter(i => !have.has(i.id));
   if (fresh.length) await db.putMany("raw", fresh);
+  await fixFutureDates();
   await db.setMeta("collector", { generatedAt: c.generatedAt, runs: c.runs, sources: c.sources, userAgent: c.userAgent });
   return { ok: true, items: fresh.length, note: `${fresh.length} new items imported from the local collector run of ${fmtIST(c.generatedAt)}` };
 }

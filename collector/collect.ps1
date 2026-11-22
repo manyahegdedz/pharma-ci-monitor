@@ -134,9 +134,22 @@ function ConvertTo-IsoDate([string]$s) {
   return ""
 }
 
+# A publication date can never be later than the moment the page was collected. Dates taken from page text
+# sometimes are (a meeting or congress date mentioned near the top); then use the date in the web address
+# (e.g. .../med-cor-2026-10-01) if there is one, otherwise leave it empty ("Not reported").
+function Get-SafeDate([string]$published, [string]$url) {
+  $iso = ConvertTo-IsoDate $published
+  $limit = (Get-Date).ToUniversalTime().AddDays(1)
+  if ($iso -and [datetime]::Parse($iso).ToUniversalTime() -le $limit) { return $published }
+  $m = [regex]::Match($url, '(20\d{2})[-/](0[1-9]|1[0-2])[-/](0[1-9]|[12]\d|3[01])')
+  if ($m.Success) { $u = "{0}-{1}-{2}" -f $m.Groups[1].Value, $m.Groups[2].Value, $m.Groups[3].Value; if ([datetime]::Parse($u) -le $limit) { return $u } }
+  return ""
+}
+
 function Add-Item($src, [string]$url, [string]$title, [string]$text, [string]$published, [string]$extra) {
   if (-not $url -or $seen.ContainsKey($url)) { return $false }
   $seen[$url] = $true
+  $published = Get-SafeDate $published $url
   if ($text.Length -gt 20000) { $text = $text.Substring(0, 20000) }   # long enough for full earnings releases
   [void]$items.Add([pscustomobject]@{
     id = "R-" + ([BitConverter]::ToString((New-Object Security.Cryptography.SHA1Managed).ComputeHash([Text.Encoding]::UTF8.GetBytes($url))) -replace '-', '').Substring(0, 16)

@@ -465,6 +465,14 @@ The Keywords / Assets / Sources / Alert Rules tabs still open the matching parts
     - **Licences:** standard connectors only, no premium. The organisation's data-loss policies must allow OneDrive for Business and Office 365 Outlook.
     - **Classic Outlook (PowerShell)** remains available as the second method in Settings.
     - **Tested** with a simulated folder (file written → Queued → file removed → Sent). **Not yet tested with a real flow.**
+- **Fix: future publication dates (22 Nov 2026).**
+  - **PubMed:** items used the journal *issue* date (`sortpubdate`), which can be weeks ahead.
+    - **New logic** (`pubmedPublished()` in `js/collect.js`): the e-pub (online) date, else the date it was added to PubMed (history `pubmed` / `entrez`), never a future date. The issue date is kept as `issueDate`.
+    - **Existing items** are corrected once by `backfillPubmedDates()` during the next PubMed collection (flag `dateChecked`).
+  - **Company websites:** where a page has no date metadata, the collector could pick a future date mentioned near the top of the text (e.g. a congress or AGM date).
+    - **Collector** (`Get-SafeDate` in `collector/collect.ps1`): rejects any date later than the collection time and falls back to the date in the URL (e.g. `med-cor-2026-10-01`), else empty.
+    - **Dashboard** (`safePublished()` / `fixFutureDates()` in `js/collect.js`): applies the same rule on every import and to stored items, keeping the misread date in `publishedTextDate`.
+  - **Result in the test browser:** 0 future-dated items. The example DLL3 nanobody paper is now 6 Nov 2026 (issue date 10 Dec 2026).
 
 ## 4. What exists today (Increment 1 status, before the upgrades above)
 
