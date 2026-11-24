@@ -1,7 +1,7 @@
 /* =====================================================================
    EMAIL ALERTS THROUGH OUTLOOK (no server, no passwords)
    - each indication profile keeps its own recipient list (alerts.people):
-     name, email, immediate alerts (Critical / Critical & High / off),
+     name, email, immediate alerts (High / off),
      daily digest, weekly summary
    - the dashboard queues emails in IndexedDB and writes the pending ones
      to data/outbox.json in the project folder (folder permission granted
@@ -168,7 +168,7 @@ async function flushOutbox(ask) {
     const dir = await data.getDirectoryHandle("outbox", { create: true });
     for (const it of pendingMail()) {
       const name = mailFile(it);
-      if (!mailStillValid(it)) {   // no longer Critical/High for this indication: cancel, and remove its file if one was written
+      if (!mailStillValid(it)) {   // no longer High for this indication: cancel, and remove its file if one was written
         S.mailStatus[it.id] = { status: "cancelled", at: now }; try { await dir.removeEntry(name); } catch { /* not written */ } continue;
       }
       if (it.fileWritten && it.writtenTo && it.writtenTo !== h.name) it.fileWritten = false;   // written to another folder: write it again here
@@ -210,7 +210,7 @@ function quickRecipients() {
   return `<div class="qrec">${S.profiles.filter(p => !p.archived && !p.draft).map(p => {
     const ppl = peopleOf(p);
     return `<div class="qrec-row"><div class="qrec-name">${esc(p.name)}</div><div class="qrec-list">
-      ${ppl.map(x => `<span class="qrec-chip" title="Immediate: ${x.instant === "Critical" ? "Critical only" : x.instant ? "Critical & High" : "off"}${x.daily ? " · daily digest" : ""}${x.weekly ? " · weekly summary" : ""}">${esc(x.email)}<button data-qrdel="${esc(p.id)}|${esc(x.email)}" title="Remove">${IC.x}</button></span>`).join("") || '<span class="muted small">nobody yet</span>'}
+      ${ppl.map(x => `<span class="qrec-chip" title="Immediate: ${x.instant ? "High" : "off"}${x.daily ? " · daily digest" : ""}${x.weekly ? " · weekly summary" : ""}">${esc(x.email)}<button data-qrdel="${esc(p.id)}|${esc(x.email)}" title="Remove">${IC.x}</button></span>`).join("") || '<span class="muted small">nobody yet</span>'}
       <input class="in sm" data-qradd="${esc(p.id)}" placeholder="add email(s), press Enter" style="width:200px"></div></div>`; }).join("")}
     <div class="small muted">Type an email and press Enter.</div></div>`;
 }

@@ -19,12 +19,12 @@ const DIM_LABELS = {
 };
 
 const BANDS = ["High", "Medium", "Low"];   // three levels only (Design Guide)
-const RANK = { Critical: 4, High: 3, Medium: 2, Low: 1, None: 0 };
+const RANK = { Critical: 3, High: 3, Medium: 2, Low: 1, None: 0 };
 const maxBand = (a, b) => (RANK[b] > RANK[a] ? b : a);
 const isLateStage = ph => /phase 3|phase iii|phase 2\/3|filed|approved|registration|marketed/i.test(ph || "");
 const isMidLate = ph => /phase (2|3|ii|iii)/i.test(ph || "");
 
-/* floor: minimum priority; mandatory: framework override; lateStage: Critical when Phase 3+;
+/* floor: minimum priority; mandatory: framework override; lateStage: High when Phase 3+;
    midLateOnly: floor only applies to Phase 2/3; assetOnly: floor only if a tracked/known asset is linked */
 const EVENT_TYPES = {
   trial_termination:      { label: "Trial termination / withdrawal / suspension", cat: "Clinical", floor: "High", lateStage: "Phase 3 termination or suspension" },
@@ -33,18 +33,18 @@ const EVENT_TYPES = {
   first_patient_dosed:    { label: "First patient dosed / enrolled / first-in-human", cat: "Clinical", floor: "High" },
   trial_change:           { label: "Trial registry change", cat: "Clinical", floor: null },
   results_posted:         { label: "Results posted on registry", cat: "Clinical", floor: "High" },
-  clinical_hold:          { label: "Clinical hold or major safety concern", cat: "Regulatory", floor: "Critical", mandatory: "Major clinical safety signal or clinical hold" },
+  clinical_hold:          { label: "Clinical hold or major safety concern", cat: "Regulatory", floor: "High", mandatory: "Major clinical safety signal or clinical hold" },
   topline_readout:        { label: "Clinical readout / topline results", cat: "Clinical", floor: "High", midLateOnly: true, lateStage: "Major positive or negative Phase 3 readout" },
   phase_transition:       { label: "Phase transition", cat: "Clinical", floor: "High" },
   indication_expansion:   { label: "New indication / therapeutic area entry", cat: "Clinical", floor: "High" },
   pipeline_discontinuation: { label: "Pipeline discontinuation / deprioritisation", cat: "Clinical", floor: "High", lateStage: "Unexpected discontinuation of a late-stage asset" },
   regulatory_designation: { label: "Breakthrough / fast-track / orphan / PRIME designation", cat: "Regulatory", floor: "High" },
-  regulatory_decision:    { label: "Regulatory approval / rejection / opinion", cat: "Regulatory", floor: "Critical", mandatory: "Major regulatory decision (approval, rejection or opinion)" },
-  crl:                    { label: "Complete Response Letter", cat: "Regulatory", floor: "Critical", mandatory: "Regulatory rejection (CRL)" },
+  regulatory_decision:    { label: "Regulatory approval / rejection / opinion", cat: "Regulatory", floor: "High", mandatory: "Major regulatory decision (approval, rejection or opinion)" },
+  crl:                    { label: "Complete Response Letter", cat: "Regulatory", floor: "High", mandatory: "Regulatory rejection (CRL)" },
   regulatory_submission:  { label: "Regulatory submission / acceptance", cat: "Regulatory", floor: "High" },
   safety_signal:          { label: "Safety signal / label change / recall", cat: "Regulatory", floor: "High" },
   label_update:           { label: "Prescribing information updated", cat: "Regulatory", floor: "Medium" },
-  acquisition:            { label: "M&A / acquisition", cat: "BD", floor: "High", trackedCritical: "Significant acquisition involving a tracked asset or company" },
+  acquisition:            { label: "M&A / acquisition", cat: "BD", floor: "High", trackedHigh: "Significant acquisition involving a tracked asset or company" },
   licensing:              { label: "Licensing / co-development agreement", cat: "BD", floor: "High" },
   partnership:            { label: "Partnership / collaboration", cat: "BD", floor: "High" },
   divestment:             { label: "Divestment / portfolio restructuring", cat: "BD", floor: "High" },
@@ -83,7 +83,7 @@ function daysBetween(a, b) { return Math.round((new Date(b) - new Date(a)) / 864
 const toMonths = d => d / 30.44;
 
 /* ---------- scoring ---------- */
-function bandFor(score, cfg) { return score >= cfg.critical ? "Critical" : score >= cfg.high ? "High" : score >= cfg.medium ? "Medium" : "Low"; }
+function bandFor(score, cfg) { return score >= cfg.high ? "High" : score >= cfg.medium ? "Medium" : "Low"; }
 
 function scoreEvent(ev, cfg) {
   const w = cfg.weights, total = Object.values(w).reduce((s, v) => s + v, 0) || 1;
@@ -98,8 +98,8 @@ function scoreEvent(ev, cfg) {
   if (et.assetOnly && !ev.assets.length) floor = null;
   if (et.midLateOnly && !isMidLate(ev.phase)) floor = "Medium";
   if (et.mandatory) mandatory = et.mandatory;
-  if (et.lateStage && isLateStage(ev.phase)) { floor = "Critical"; mandatory = et.lateStage; }
-  if (et.trackedCritical && ev.trackedAssets.length) { floor = "Critical"; mandatory = et.trackedCritical; }
+  if (et.lateStage && isLateStage(ev.phase)) { floor = "High"; mandatory = et.lateStage; }
+  if (et.trackedHigh && ev.trackedAssets.length) { floor = "High"; mandatory = et.trackedHigh; }
   let band = floor ? maxBand(scoreBand, floor) : scoreBand;
   if (mandatory) reason += ` Mandatory override: “${mandatory}” → ${floor}.`;
   else if (floor && band !== scoreBand) reason += ` Raised to ${band}: “${et.label}” is ${floor} priority in the framework${et.midLateOnly ? (isMidLate(ev.phase) ? " for Phase 2/3" : " (Medium for early-phase)") : ""}.`;
@@ -162,7 +162,7 @@ function assessChange(f, a, b, cfg, ctx) {
     }
     case "status": {
       const stop = /terminated|withdrawn|suspended/i.test(b || "");
-      if (stop && late) return { change: `Status: ${a} → ${b}`, priority: "Critical", why: "Mandatory override: Phase 3 termination or suspension.", nature: "Material", implication: "Late-stage programme interrupted – use the registry's stated reason only." };
+      if (stop && late) return { change: `Status: ${a} → ${b}`, priority: "High", why: "Mandatory override: Phase 3 termination or suspension.", nature: "Material", implication: "Late-stage programme interrupted – use the registry's stated reason only." };
       return { change: `Status: ${a} → ${b}`, priority: "High", why: "Recruitment status change – High in the framework.", nature: "Material", implication: stop ? "Evidence in this setting delayed or lost; reason as stated by the registry only." : "Trial moved to a new stage of conduct." };
     }
     case "pcdType": {

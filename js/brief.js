@@ -132,7 +132,7 @@ function briefData(e) {
   }
   used.push(...F.map(x => x[1]));
   const nx = ss.find(s => /\b(plans? to|planned|will (present|file|submit|initiate|report|begin|start)|anticipat\w+|expected (in|by|to (begin|start|initiate|read out|complete))|is planned|on track to|(start|begin|initiat\w+) in (early |mid-|late |the )?(spring|summer|autumn|fall|winter|first|second|20\d\d))\b/i.test(s) && bNotDup(used, s));
-  return { e, cat, ss, tags: { companies, assets, ind }, dateTxt, dateNote, pub, what, findings: F.slice(0, 4), next: nx ? bClip(nx, 220) : "",
+  return { e, cat, ss, tags: { companies, assets, ind }, dateTxt, dateNote, pub, what, findings: F.slice(0, 6), next: nx ? bClip(nx, 220) : "",
     sig: briefSignificance(e, cat, assets, companies, ind, tr), src: e.sources[0] || {} };
 }
 function briefSignificance(e, cat, assets, companies, ind, tr) {   // [Analysis] – interpretation of reported facts, never a new fact
@@ -166,19 +166,69 @@ function briefDetails(d) {
     e.reason ? `<div><b>Why ${esc(e.band)}:</b> ${esc(e.reason.split(/(?<=\.)\s/)[0])}</div>` : ""
   ].filter(Boolean).join("");
 }
-/* full card – feed, pop-up, and High items in emails (opt.email: no <details>, Outlook-safe) */
+/* ---------------- the user's Summary settings (Settings › Summary; Design Guide Area 2) ----------------
+   format: card / bullets / paragraph / row · length: short ≤60 / standard 100–180 / detailed ≤300 words ·
+   fields + their order (also set by an uploaded template) · extra data per event type · analysis line on / off /
+   at the end of a digest · UK or US spelling and spelled-out abbreviations (own wording only, never source text) ·
+   a different format for emails. The fact rules cannot be switched off. */
+const B_LIMITS = { short: { words: 60, findings: 1 }, standard: { words: 180, findings: 4 }, detailed: { words: 300, findings: 6 } };
+const B_FIELD_LABEL = { happened: "What happened?", findings: "Key findings / update", design: "Trial design", milestone: "Next reported", significance: "Significance", others: "Other sources" };
+function briefSet() {
+  return typeof cardSet === "function" ? cardSet() : { format: "card", length: "standard", fields: { happened: true, findings: true, significance: true, design: false, milestone: true, others: true },
+    order: ["happened", "findings", "design", "milestone", "significance", "others"], extra: {}, analysis: "on", spelling: "US", abbrev: false, emailSame: true, emailFormat: "card" };
+}
+const bWords = s => String(s || "").split(/\s+/).filter(Boolean).length;
+const bCut = (s, n) => { const w = String(s).split(/\s+/).filter(Boolean); return w.length <= n ? String(s) : w.slice(0, Math.max(n, 1)).join(" ").replace(/[,;:(]$/, "") + "…"; };
+/* the main-summary rows, in the user's order, cut to the user's length; each row: [key, label, text or list] */
+function briefRows(e, set = briefSet(), d = briefData(e)) {
+  const lim = B_LIMITS[set.length] || B_LIMITS.standard, own = s => typeof styleOwn === "function" ? styleOwn(s, set) : s;
+  let F = d.findings.slice();
+  let design = "";
+  if (set.fields.design) {   // trial design gets its own line; otherwise it stays inside the findings
+    const i = F.findIndex(f => f[0] === "Trial"); if (i >= 0) design = F.splice(i, 1)[0][1];
+    else if (d.e.trial) design = [d.e.trial.phase, d.e.trial.design, d.e.trial.enrollment ? `${d.e.trial.enrollment} participants${d.e.trial.enrollmentType ? " (" + d.e.trial.enrollmentType.toLowerCase() + ")" : ""}` : ""].filter(x => x && x !== "Not reported").join(" · ");
+  }
+  if (typeof extraData === "function") extraData(e, set).forEach(x => { const [l, ...r] = x.split(": "); const v = r.join(": "); if (v && bNotDup(F.map(f => f[1]), v)) F.push([`${l}`, v]); });
+  F = F.slice(0, lim.findings + (Object.values(set.extra || {}).some(Boolean) ? 3 : 0));
+  const others = e.sources.length > 1 ? e.sources.slice(1, 5).map(s => bSrcName(s)).join(", ") + (e.sources.length > 5 ? ` and ${e.sources.length - 5} more` : "") : "";
+  const content = { happened: d.what ? (e.kind === "Registry" ? own(d.what) : d.what) : "", findings: F, design, milestone: d.next, significance: set.analysis === "on" ? own(d.sig) : "", others };
+  let left = lim.words - bWords(e.headline) - 6;   // badge, date and tags are not counted
+  // keep room for the significance line so long findings cannot push it out (at most half the budget)
+  let reserve = set.fields.significance && content.significance ? Math.min(bWords(content.significance), Math.floor(left / 2)) : 0;
+  left -= reserve;
+  const rows = [];
+  for (const k of set.order) {
+    if (k === "significance") { left += reserve; reserve = 0; }
+    if (!set.fields[k] || left < 6) continue;
+    const v = content[k]; if (!v || (Array.isArray(v) && !v.length)) continue;
+    if (Array.isArray(v)) { const items = []; for (const [l, t] of v) { if (left < 6) break; const c = bCut(t, left); items.push([l, c]); left -= bWords(c) + 1; } if (items.length) rows.push([k, B_FIELD_LABEL[k], items]); }
+    else { const c = bCut(v, left); rows.push([k, B_FIELD_LABEL[k], c]); left -= bWords(c); }
+  }
+  return { d, rows, set };
+}
+const bRowText = r => Array.isArray(r[2]) ? r[2].map(([l, t]) => `${l}: ${t}`).join("; ") : r[2];
+const bRowHtml = r => Array.isArray(r[2]) ? `<ul style="margin:2px 0 0 18px;padding:0">${r[2].map(([l, v]) => `<li style="margin:2px 0"><b>${esc(l)}:</b> ${esc(v)}</li>`).join("")}</ul>` : esc(r[2]);
+
+/* the summary – feed, pop-up, and High items in emails (opt.email: no <details>, Outlook-safe; uses the email format if set) */
 function renderBrief(e, opt = {}) {
-  const d = briefData(e), col = (BRIEF_COL[e.band] || BRIEF_COL.Low)[0], tags = bTagList(d), det = opt.email ? "" : briefDetails(d);
-  return `<div class="ci-brief" style="display:block;font-family:${BRIEF_FONT};background:#fff;border:1px solid #E4E7EC;border-left:4px solid ${col};border-radius:10px;padding:14px 18px;max-width:760px;text-align:left">
-    <div style="margin-bottom:6px">${bBadge(e.band)}&nbsp;&nbsp;<span style="font-size:13px;color:#475467"><b style="color:#1D2939">${esc(d.cat)}</b>${d.dateTxt ? ` &nbsp;|&nbsp; ${esc(d.dateTxt)}` : ""}</span></div>
+  const set = opt.set || briefSet(), { d, rows } = briefRows(e, set), col = (BRIEF_COL[e.band] || BRIEF_COL.Low)[0], tags = bTagList(d);
+  const fmt = opt.format || (opt.email && !set.emailSame ? set.emailFormat : set.format) || "card", det = opt.email ? "" : briefDetails(d);
+  const isSig = r => r[0] === "significance";
+  const head = `<div style="margin-bottom:6px">${bBadge(e.band)}&nbsp;&nbsp;<span style="font-size:13px;color:#475467"><b style="color:#1D2939">${esc(d.cat)}</b>${d.dateTxt ? ` &nbsp;|&nbsp; ${esc(d.dateTxt)}` : ""}</span></div>
     <div style="font-size:15.5px;font-weight:650;color:#101828;line-height:1.35;margin-bottom:6px">${esc(e.headline)}</div>
-    ${tags.length ? `<div style="margin-bottom:2px">${tags.map(bTag).join("")}</div>` : ""}
-    ${d.what ? bRow("What happened?", esc(d.what)) : ""}
-    ${d.findings.length ? bRow("Key findings / update", `<ul style="margin:2px 0 0 18px;padding:0">${d.findings.map(([l, v]) => `<li style="margin:2px 0"><b>${esc(l)}:</b> ${esc(v)}</li>`).join("")}</ul>`) : ""}
-    ${d.next ? bRow("Next reported", esc(d.next)) : ""}
-    ${d.sig ? bRow("Significance", esc(d.sig), true) : ""}
-    ${bSourceLine(d, col)}
-    ${det ? `<details style="margin-top:10px;font-size:12.5px;color:#475467"><summary style="cursor:pointer;color:#344054;font-weight:600">View details</summary><div style="margin-top:6px;display:grid;gap:6px">${det}</div></details>` : ""}</div>`;
+    ${tags.length ? `<div style="margin-bottom:2px">${tags.map(bTag).join("")}</div>` : ""}`;
+  const detHtml = det ? `<details style="margin-top:10px;font-size:12.5px;color:#475467"><summary style="cursor:pointer;color:#344054;font-weight:600">View details</summary><div style="margin-top:6px;display:grid;gap:6px">${det}</div></details>` : "";
+  const box = inner => `<div class="ci-brief" style="display:block;font-family:${BRIEF_FONT};background:#fff;border:1px solid #E4E7EC;border-left:4px solid ${col};border-radius:10px;padding:14px 18px;max-width:760px;text-align:left">${inner}</div>`;
+  const an = '<span style="color:#6941C6;font-weight:600">[Analysis]</span> ';
+  if (fmt === "row") {
+    const td = (x, w) => `<td style="padding:6px 8px;border-bottom:1px solid #EEF0F3;vertical-align:top;font-size:12.5px;color:#1D2939${w ? ";white-space:nowrap" : ""}">${x}</td>`;
+    return `<table class="ci-brief" style="display:table;width:100%;border-collapse:collapse;font-family:${BRIEF_FONT}"><tr>${[bBadge(e.band), esc(d.cat), esc(d.dateTxt || "–"), esc(bTagList(d).join(" | ") || "–"),
+      `<b>${esc(e.headline)}</b>${rows.length ? `<div style="color:#475467;margin-top:2px">${rows.map(r => (isSig(r) ? an : "") + esc(bRowText(r))).join(" ")}</div>` : ""}`,
+      `<a href="${esc(d.src.url || "#")}" target="_blank" rel="noopener" style="color:${col};font-weight:600;text-decoration:none">${esc(bSrcName(d.src))} ›</a>`].map((x, i) => td(x, i < 3)).join("")}</tr></table>`;
+  }
+  if (fmt === "bullets") return box(`${head}<ul style="margin:6px 0 0 18px;padding:0;font-size:13.5px;color:#1D2939;line-height:1.5">${rows.map(r => `<li style="margin:3px 0"><b>${esc(r[1].replace(/\?$/, ""))}:</b> ${isSig(r) ? an : ""}${esc(bRowText(r))}</li>`).join("")}</ul>${bSourceLine(d, col)}${detHtml}`);
+  if (fmt === "paragraph") return box(`${head}<p style="margin:8px 0 0;font-size:13.5px;color:#1D2939;line-height:1.55">${rows.map(r => (isSig(r) ? an : "") + esc(bRowText(r).replace(/([^.…])$/, "$1."))).join(" ")}</p>${bSourceLine(d, col)}${detHtml}`);
+  return box(`${head}${rows.map(r => bRow(r[1], bRowHtml(r), isSig(r))).join("")}${bSourceLine(d, col)}${detHtml}`);
 }
 /* Medium in emails: headline, one or two lines, source */
 function briefCondensed(e) {
@@ -216,21 +266,25 @@ function briefDigest(p, list, from, to, label = "CI Digest") {
   const body = bTiles(c)
     + (tops.length ? `<div style="margin:14px 0 4px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#667085">TOP LINES</div>${tops.map(e => `<div style="font-size:13px;color:#1D2939;padding:3px 0">${bBadge("High")}&nbsp; ${esc(e.headline)}</div>`).join("")}` : "")
     + ["High", "Medium", "Low"].map(b => { const l = items.filter(e => e.band === b); if (!l.length) return "";
-        return bSection(b, l.length) + l.map(e => b === "High" ? `<div style="margin:10px 0">${renderBrief(e, { email: true })}</div>` : b === "Medium" ? briefCondensed(e) : briefOneLine(e)).join(""); }).join("");
+        return bSection(b, l.length) + l.map(e => b === "High" ? `<div style="margin:10px 0">${renderBrief(e, { email: true })}</div>` : b === "Medium" ? briefCondensed(e) : briefOneLine(e)).join(""); }).join("")
+    + (() => {   // Summary setting "analysis line: separate, at the end of a digest"
+        if (briefSet().analysis !== "end") return "";
+        const an = items.filter(e => e.band !== "Low").map(e => [e, briefData(e).sig]).filter(x => x[1]); if (!an.length) return "";
+        return `<div style="margin:18px 0 6px;padding-bottom:4px;border-bottom:2px solid #6941C6;font-size:12px;font-weight:700;letter-spacing:.08em;color:#6941C6">ANALYSIS</div>${an.map(([e, s]) => `<div style="font-size:13px;color:#1D2939;padding:4px 0"><b>${esc(bClip(e.headline, 90))}</b> — ${esc(typeof styleOwn === "function" ? styleOwn(s, briefSet()) : s)}</div>`).join("")}`; })();
   return { subject: `[${label}] ${range} | ${bCountSubject(c)}`,
     html: bShell(esc(label.toUpperCase()), p.name, `${esc(new Date(to).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))} &nbsp;·&nbsp; Coverage: ${esc(range)}`, body, bProfileLine(p)) };
 }
 /* Template B – instant alert for one High item */
 function briefAlert(e, p) {
-  const d = briefData(e), tags = bTagList(d), known = ["Trial", "Efficacy", "Safety"];
+  const { d, rows } = briefRows(e), tags = bTagList(d);
   const sec = (l, v, an) => v ? `<div style="margin:12px 0 0"><div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085">${l}</div><div style="font-size:14px;color:#1D2939;line-height:1.55">${an ? '<span style="color:#6941C6;font-weight:600">[Analysis]</span> ' : ""}${esc(v)}</div></div>` : "";
-  const grp = l => d.findings.filter(f => f[0] === l).map(f => f[1]).join(" ");
+  // the user's fields, order and length; the findings open out into their own headings (Trial / Efficacy / Safety …)
+  const parts = rows.map(r => r[0] === "findings" ? [...new Set(r[2].map(f => f[0]))].map(l => sec(l, r[2].filter(f => f[0] === l).map(f => f[1]).join(" "))).join("") : sec(r[1], r[2], r[0] === "significance")).join("");
   const body = `<div style="margin-top:10px">${tags.length ? `<div style="font-size:13px;font-weight:600;color:#344054">${esc(tags.join("   |   "))}</div>` : ""}
       <div style="font-size:12.5px;color:#475467;margin-top:2px">${esc(d.cat)}${d.dateTxt ? ` &nbsp;·&nbsp; Event date ${esc(d.dateTxt)}` : ""}</div>
       <div style="margin-top:10px;padding:8px 12px;background:${BRIEF_COL.High[1]};border-radius:6px;font-size:12.5px;color:#7A2E0E">${bBadge("High")}&nbsp; ${esc((e.reason || "High under the alert rules.").split(/(?<=\.)\s/)[0])}</div></div>
-    ${sec("What happened?", d.what)}${known.map(l => sec(l, grp(l))).join("")}
-    ${d.findings.filter(([l]) => !known.includes(l)).map(([l, v]) => sec(l, v)).join("")}${sec("Next reported", d.next)}${sec("Significance", d.sig, true)}
-    <div style="margin:12px 0 0"><div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085">Source</div><div style="font-size:13.5px;color:#1D2939">${esc(bSrcName(d.src))} &nbsp;·&nbsp; ${esc(d.pub ? bDay(d.pub) : "")}${e.sources.length > 1 ? ` &nbsp;·&nbsp; also reported by ${e.sources.length - 1} other source${e.sources.length > 2 ? "s" : ""}` : ""}</div></div>
+    ${parts}
+    <div style="margin:12px 0 0"><div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085">Source</div><div style="font-size:13.5px;color:#1D2939">${esc(bSrcName(d.src))} &nbsp;·&nbsp; ${esc(d.pub ? bDay(d.pub) : "")}</div></div>
     ${d.src.url ? `<div style="margin:16px 0 4px"><a href="${esc(d.src.url)}" style="display:inline-block;background:${BRIEF_COL.High[0]};color:#fff;text-decoration:none;padding:9px 16px;border-radius:6px;font-size:13px;font-weight:600">Read source ›</a></div>` : ""}
     ${d.dateNote ? `<div style="font-size:11.5px;color:#667085;margin-top:6px">${esc(d.dateNote)}</div>` : ""}`;
   return { subject: highSubject(e), html: bShell("PRIORITY ALERT &nbsp;·&nbsp; HIGH", e.headline, "", body, `This item will also appear at the top of the HIGH section in the next digest.<br>Alert rule: High items for ${esc(p.name)}. To move it to Medium / Low or mute a keyword, open it in the Pharma CI Monitor dashboard.`) };

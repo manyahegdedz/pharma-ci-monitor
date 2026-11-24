@@ -108,7 +108,7 @@ h2{font-size:15.5px;margin:2px 0 4px;color:var(--navy)} h3{font-size:14px;margin
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
 .kpi .v{font-size:20px;font-weight:600;color:var(--navy);line-height:1.2} .kpi .l{font-size:11.5px;color:var(--muted)} .card.kpi{padding:8px 12px} .kpis{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))} .kpi.crit .v{color:var(--crit)} .kpi.high .v{color:var(--high)}
 .pill{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;white-space:nowrap}
-.p-Critical{background:var(--crit);color:#fff} .p-High{background:var(--high-bg);color:var(--high)} .p-Medium{background:var(--med-bg);color:var(--med)} .p-Low,.p-None{background:var(--low-bg);color:var(--low)}
+.p-Critical,.p-High{background:var(--high-bg);color:var(--high)} .p-Medium{background:var(--med-bg);color:var(--med)} .p-Low,.p-None{background:var(--low-bg);color:var(--low)}
 .v-ok{background:var(--ok-bg);color:var(--ok)} .v-warn{background:var(--warn-bg);color:#8a5a00} .v-bad{background:var(--high-bg);color:var(--high)} .v-info{background:var(--blue-soft);color:var(--blue)}
 .n-New{background:#e3f2fd;color:#0d47a1} .n-Update{background:#ede7f6;color:#4527a0} .n-prev{background:var(--low-bg);color:var(--low)}
 .tag{display:inline-block;padding:0 6px;border-radius:4px;font-size:10.5px;background:var(--low-bg);color:var(--muted);margin:1px 3px 1px 0}
@@ -138,7 +138,7 @@ tr.row{cursor:pointer} tr.row:hover td{background:#f6f9fe} tr.sel td{background:
 .form{display:grid;grid-template-columns:170px 1fr;gap:8px 12px;align-items:start} .form>label{padding-top:6px;color:var(--muted);font-size:12.5px}
 .timeline{border-left:2px solid var(--line);margin-left:6px;padding-left:14px}
 .timeline .ti{position:relative;padding:4px 0 10px} .timeline .ti:before{content:"";position:absolute;left:-20px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--blue)}
-.timeline .ti.Critical:before{background:var(--crit)} .timeline .ti.High:before{background:var(--high)} .timeline .ti.Medium:before{background:#e0a100} .timeline .ti.Low:before{background:#b8c0cc}
+.timeline .ti.Critical:before,.timeline .ti.High:before{background:var(--high)} .timeline .ti.Medium:before{background:#e0a100} .timeline .ti.Low:before{background:#b8c0cc}
 .slider{display:grid;grid-template-columns:260px 1fr 46px;gap:10px;align-items:center;margin:6px 0;font-size:12.5px}
 .progress{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:8px 16px;border-radius:20px;font-size:12.5px;z-index:50;display:none}
 code{background:#f1f4f8;padding:1px 5px;border-radius:4px;font-size:12px}
@@ -256,7 +256,7 @@ a.btn{text-decoration:none}
 .fbar select,.fbar input,select.in,input.in,textarea.in{border-color:#d0d5dd;border-radius:8px}
 /* pills and tags */
 .pill{font-size:11px;font-weight:600;border-radius:6px;padding:2px 7px;letter-spacing:.01em}
-.p-Critical{background:#8a1c2b;color:#fff} .p-High{background:#fdeceb;color:#b42318} .p-Medium{background:#fef4e6;color:#a1550f} .p-Low,.p-None{background:#f2f4f7;color:#475467}
+.p-Critical,.p-High{background:#fdeceb;color:#b42318} .p-Medium{background:#fef4e6;color:#a1550f} .p-Low,.p-None{background:#f2f4f7;color:#475467}
 .v-ok{background:#ecf7f1;color:#1a7a4c} .v-warn{background:#fef6e7;color:#9a5b0b} .v-bad{background:#fdeceb;color:#b42318} .v-info{background:var(--blue-soft);color:var(--accent-ink)}
 .n-New{background:var(--blue-soft);color:var(--accent-ink)} .n-Update{background:#f1eefc;color:#5b3fb3} .n-prev{background:#f2f4f7;color:#667085}
 .tag{border-radius:5px;background:#f2f4f7;color:#475467;padding:1px 6px;display:inline-flex;align-items:center;gap:3px} .tag .ic{width:12px;height:12px}
@@ -538,24 +538,24 @@ tr.row.msel td{background:color-mix(in srgb,var(--accent,#0f766e) 7%,transparent
 <script src="data/collected.js" onerror="window.CI_COLLECTED=null"></script>
 <!-- Results of the Outlook sender (collector\send-alerts.ps1). Missing file is fine. -->
 <script src="data/sent-log.js" onerror="window.CI_SENT=null"></script>
-<script src="js/engine.js?v=20261124o"></script>
-<script src="js/tiers.js?v=20261124o"></script>
-<script src="js/seed.js?v=20261124o"></script>
-<script src="js/store.js?v=20261124o"></script>
-<script src="js/collect.js?v=20261124o"></script>
-<script src="js/pipeline.js?v=20261124o"></script>
-<script src="js/earnings.js?v=20261124o"></script>
-<script src="js/config.js?v=20261124o"></script>
-<script src="js/monitor.js?v=20261124o"></script>
-<script src="js/watchlist.js?v=20261124o"></script>
-<script src="js/mail.js?v=20261124o"></script>
-<script src="js/visual.js?v=20261124o"></script>
-<script src="js/registries.js?v=20261124o"></script>
-<script src="js/rulespage.js?v=20261124o"></script>
-<script src="js/summary.js?v=20261124o"></script>
-<script src="js/brief.js?v=20261124o"></script>
-<script src="js/pages.js?v=20261124o"></script>
-<script src="js/app.js?v=20261124o"></script>
+<script src="js/engine.js?v=20261124s"></script>
+<script src="js/tiers.js?v=20261124s"></script>
+<script src="js/seed.js?v=20261124s"></script>
+<script src="js/store.js?v=20261124s"></script>
+<script src="js/collect.js?v=20261124s"></script>
+<script src="js/pipeline.js?v=20261124s"></script>
+<script src="js/earnings.js?v=20261124s"></script>
+<script src="js/config.js?v=20261124s"></script>
+<script src="js/monitor.js?v=20261124s"></script>
+<script src="js/watchlist.js?v=20261124s"></script>
+<script src="js/mail.js?v=20261124s"></script>
+<script src="js/visual.js?v=20261124s"></script>
+<script src="js/registries.js?v=20261124s"></script>
+<script src="js/rulespage.js?v=20261124s"></script>
+<script src="js/summary.js?v=20261124s"></script>
+<script src="js/brief.js?v=20261124s"></script>
+<script src="js/pages.js?v=20261124s"></script>
+<script src="js/app.js?v=20261124s"></script>
 <script>/* keep sidebar, tabs and drawer just below the header, whatever its height (filters can expand) */
 (() => { const t = document.getElementById("topbar"), set = () => document.documentElement.style.setProperty("--toph", t.offsetHeight + "px"); new ResizeObserver(set).observe(t); set(); })();</script>
 </body>

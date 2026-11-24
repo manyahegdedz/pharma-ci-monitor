@@ -1,6 +1,6 @@
 <#
   Pharma CI Monitor - email sender
-  The dashboard writes one file per email into data\outbox\ (Critical and High news,
+  The dashboard writes one file per email into data\outbox\ (High news,
   to the recipients of the item's indication). This script sends each file through
   Outlook on this PC - from your own mailbox, no passwords, no server - and deletes
   the file once sent. The dashboard then shows the email as Sent.

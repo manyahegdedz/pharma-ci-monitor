@@ -7,7 +7,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const uniq = a => [...new Set(a.filter(x => x && x !== "Not reported"))].sort((a, b) => String(a).localeCompare(String(b)));
 /* plain-language labels for internal states (the stored values stay the same) */
 const BAND_T = { High: "Emailed at once – e.g. a regulatory decision, pivotal readout, safety action, trial stopped, major deal or pivotal timeline shift",
-  Medium: "Daily digest – e.g. regulatory milestone, early-phase data, trial registry change, guideline update, earnings, smaller deal", Low: "Weekly digest – publications, company news, preclinical, biosimilars", Critical: "", None: "" };
+  Medium: "Daily digest – e.g. regulatory milestone, early-phase data, trial registry change, guideline update, earnings, smaller deal", Low: "Weekly digest – publications, company news, preclinical, biosimilars", None: "" };
 const VER_L = { "Primary confirmed": "Confirmed", "Secondary only": "Press only", "Conflicting": "Sources disagree", "Unverified": "Unverified" };
 const VER_T = { "Primary confirmed": "Confirmed by an official source: the company, a regulator or the trial registry",
   "Secondary only": "Reported only by trade press or news sites – not yet confirmed by an official source", "Conflicting": "Sources report different facts – check before use", "Unverified": "No source has confirmed this yet" };
@@ -380,7 +380,7 @@ function entityView(kind, name) {
       : `<div>Aliases</div><div>${esc(((c && c.aliases) || []).join(", ") || "—")}</div><div>Newsroom</div><div>${c && c.newsroom ? `<a href="${esc(c.newsroom)}" target="_blank" rel="noopener">${esc(c.newsroom)}</a>` : "—"}</div><div>Tracked assets</div><div>${companyAssets.map(x => ent("asset", x.name)).join(", ") || "—"}</div>`}
       <div>Trials (monitored)</div><div>${trials.length} · ${["Phase 1", "Phase 2", "Phase 3"].map(ph => `${ph}: ${trials.filter(t => t.current.phase.includes(ph)).length}`).join(" · ")}</div>
       <div>Indications in trials</div><div class="small">${esc(uniq(trials.flatMap(t => t.current.conditions)).slice(0, 8).join("; ") || "—")}</div>
-      <div>Events</div><div>${ev.length} (${ev.filter(e => RANK[e.band] >= 3).length} critical/high)</div></div></div>
+      <div>Events</div><div>${ev.length} (${ev.filter(e => RANK[e.band] >= 3).length} High)</div></div></div>
       <div class="card"><h3>Chronological history</h3><div class="timeline" style="max-height:330px;overflow:auto">${ev.slice(0, 60).map(e => `<div class="ti ${e.band}"><div class="small muted">${fmtIST(evDate(e), true)} · ${esc(e.eventLabel)} · ${verPill(e.verification)}</div><div class="ent" data-ev="${esc(e.id)}">${esc(e.headline)}</div></div>`).join("") || '<div class="muted">No events yet.</div>'}</div></div></div>
     <div class="card" style="margin-top:10px"><h3>Clinical trials (${trials.length})</h3><div class="tablewrap" style="max-height:320px"><table><tr><th>NCT</th><th>Title</th><th>Phase</th><th>Status</th><th>PCD</th><th>Enrolment</th><th>Changes seen</th></tr>
       ${trials.map(t => `<tr class="row" data-trial="${t.nctId}"><td>${t.nctId}</td><td>${esc(t.current.title)}</td><td class="small">${esc(t.current.phase)}</td><td class="small">${esc(t.current.status)}</td><td class="small">${esc(t.current.pcd)} ${esc(t.current.pcdType)}</td><td>${esc(t.current.enrollment)}</td><td>${Math.max(0, (S.snaps[t.nctId] || []).length - 1) || ""}</td></tr>`).join("")}</table></div></div>
@@ -640,12 +640,12 @@ function collectorConfig() {
     for (const s of p.sources) {
       if (!s.enabled) continue;
       const url = s.auto ? googleNewsUrl(p, s.auto) : s.url; if (!url) continue;
-      const key = s.id; map[key] = map[key] || { id: s.id, name: s.name, url, method: s.method, type: s.type, cat: s.cat, company: s.company || "", enabled: true, frequencyHours: s.frequencyHours || 0.25, scope: s.scope || "page", profileIds: [] };
+      const key = s.id; map[key] = map[key] || { id: s.id, name: s.name, url, method: s.method, type: s.type, cat: s.cat, company: s.company || "", enabled: true, frequencyHours: s.frequencyHours || 12, scope: s.scope || "page", profileIds: [] };
       map[key].profileIds.push(p.id);
     }
     for (const u of p.manualUrls || []) manual.push({ url: u.url || u, type: u.type || "Secondary", cat: u.cat || "News", profileId: p.id });
     for (const co of p.companies) { const cik = secCik(co.name); if (!cik) continue;   // official SEC filings (8-K / 6-K press-release exhibits)
-      const key = "S-sec-" + cik; map[key] = map[key] || { id: key, name: `${co.name} – SEC filings (8-K / 6-K)`, url: `https://data.sec.gov/submissions/CIK${cik.padStart(10, "0")}.json`, method: "edgar", cik, type: "Primary", cat: "Company", company: co.name, enabled: true, frequencyHours: 0.25, scope: "page", profileIds: [] };
+      const key = "S-sec-" + cik; map[key] = map[key] || { id: key, name: `${co.name} – SEC filings (8-K / 6-K)`, url: `https://data.sec.gov/submissions/CIK${cik.padStart(10, "0")}.json`, method: "edgar", cik, type: "Primary", cat: "Company", company: co.name, enabled: true, frequencyHours: 12, scope: "page", profileIds: [] };
       if (!map[key].profileIds.includes(p.id)) map[key].profileIds.push(p.id); }
   }
   return { note: "Written by the CI Monitor dashboard. The collector reads 'sources', 'manualUrls' and 'secContact'.", generatedAt: new Date().toISOString(), sources: Object.values(map), manualUrls: manual };

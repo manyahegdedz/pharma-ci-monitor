@@ -716,3 +716,12 @@ All thresholds can be changed in **Settings › Priority scoring**.
 
 ## Official APIs twice a day (24 Nov 2026)
 - ClinicalTrials.gov, PubMed and openFDA are now checked every 12 hours (profile `frequencyHours: 12`; existing profiles migrated once via the `every12h` flag in `migrateProfile`). News sources stay every 15 minutes (task "CI Monitor Collector").
+
+## News collection twice a day (24 Nov 2026)
+- Task "CI Monitor Collector" now runs daily at 07:30 and 19:30 (`collector/schedule-task.ps1` with no arguments; `-Times`, `-Hours` or `-Minutes` still available). Every source has `frequencyHours: 12` (one-time migration via the `newsTwiceDaily` flag; new sources and SEC filings default to 12). The Outlook sender task stays every 15 minutes, so High alerts go out shortly after each collection.
+
+## Only High, Medium and Low (24 Nov 2026)
+- "Critical" is gone everywhere: the older scoring engine (`bandFor`, event floors, registry Phase 3 stop override) now gives High; the per-event floor menu offers High/Medium/Low only; saved alert settings with "Critical" are migrated to High in `migrateProfile`. `toTier`, `RANK.Critical` and the `.p-Critical` style remain only so any old saved value shows as High.
+
+## Summary settings drive the new card (24 Nov 2026)
+- `briefRows(e, set)` (js/brief.js) applies Settings › Summary (`cardSet()`): fields and their order (also from an uploaded template), length budget (short 60 / standard 180 / detailed 300 words, with room kept for Significance), extra data per event type, analysis line on / off / "end" (an ANALYSIS section at the end of the digest), UK spelling and spelled-out abbreviations (own wording only), format card / bullets / paragraph / row, and a separate email format. `renderBrief`, `briefAlert` and `briefDigest` all use it; the settings preview renders the new card. Default "Other sources" is now off (they sit under View details, per the summary template). Free-text "My instructions" is still stored but not applied (rule-based summaries).

@@ -15,7 +15,7 @@
         "P-nsclc",
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -31,7 +31,7 @@
         "P-nsclc",
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -47,7 +47,7 @@
         "P-nsclc",
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -63,7 +63,7 @@
         "P-nsclc",
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -79,7 +79,7 @@
         "P-nsclc",
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -94,7 +94,7 @@
       "profileIds": [
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -109,7 +109,7 @@
       "profileIds": [
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -124,7 +124,7 @@
       "profileIds": [
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -139,7 +139,7 @@
       "profileIds": [
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -154,7 +154,7 @@
       "profileIds": [
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -171,7 +171,7 @@
         "P-nsclc",
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -188,7 +188,7 @@
         "P-nsclc",
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -203,7 +203,7 @@
       "profileIds": [
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -218,7 +218,7 @@
       "profileIds": [
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -235,7 +235,7 @@
         "P-nsclc",
         "P-sclc"
       ],
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page"
     },
     {
@@ -247,7 +247,7 @@
       "cat": "Company",
       "company": "Bristol Myers Squibb",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-nsclc",
@@ -263,7 +263,7 @@
       "cat": "Company",
       "company": "Pfizer",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-nsclc",
@@ -279,7 +279,7 @@
       "cat": "Company",
       "company": "Gilead Sciences",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-sclc"
@@ -294,7 +294,7 @@
       "cat": "News",
       "company": "",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-global"
@@ -309,7 +309,7 @@
       "cat": "News",
       "company": "",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-nsclc"
@@ -324,7 +324,7 @@
       "cat": "News",
       "company": "",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-nsclc"
@@ -340,7 +340,7 @@
       "cat": "Company",
       "company": "AstraZeneca",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-nsclc",
@@ -357,7 +357,7 @@
       "cat": "Company",
       "company": "Bristol Myers Squibb",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-nsclc",
@@ -374,7 +374,7 @@
       "cat": "Company",
       "company": "Pfizer",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-nsclc",
@@ -391,7 +391,7 @@
       "cat": "Company",
       "company": "Jazz Pharmaceuticals",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-sclc"
@@ -407,7 +407,7 @@
       "cat": "Company",
       "company": "Zai Lab",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-sclc"
@@ -423,7 +423,7 @@
       "cat": "Company",
       "company": "BioNTech",
       "enabled": true,
-      "frequencyHours": 0.25,
+      "frequencyHours": 12,
       "scope": "page",
       "profileIds": [
         "P-sclc"

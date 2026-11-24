@@ -454,8 +454,8 @@ function collectorHealth() {
   return { level: "bad", text: `Last run ${ago} – company websites and news feeds are out of date. Automatic collection does not seem to be running`, short: ago };
 }
 function collectorStatusCard() {
-  const h = collectorHealth();   // the news collector runs every 15 minutes; the official APIs are paced by the profile (twice a day)
-  const cmd1 = "powershell -ExecutionPolicy Bypass -File collector\\collect.ps1", cmd2 = "powershell -ExecutionPolicy Bypass -File collector\\schedule-task.ps1 -Minutes 15";
+  const h = collectorHealth();   // the news collector runs twice a day (07:30, 19:30); the official APIs are paced by the profile (every 12 h)
+  const cmd1 = "powershell -ExecutionPolicy Bypass -File collector\\collect.ps1", cmd2 = "powershell -ExecutionPolicy Bypass -File collector\\schedule-task.ps1";
   const copy = (id, cmd) => `<div class="cmd"><code id="${id}">${esc(cmd)}</code><button class="btn sm" data-copy="${id}">Copy</button></div>`;
   return `<div class="card cstat ${h.level}"><div class="flex"><span class="dot"></span><b>${esc(h.text)}.</b></div>
     <p class="small muted" style="margin:4px 0 0">The collector is a small helper on this PC that reads company newsrooms and news feeds, which web pages are not allowed to read directly. Official APIs (ClinicalTrials.gov, PubMed, openFDA) are read by the dashboard itself.</p></div>

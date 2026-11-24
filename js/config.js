@@ -143,7 +143,7 @@ function profileEditor() {
   // Section 6
   const s6 = `${recipientsEditor(p)}<details style="margin-top:16px"><summary class="small">Advanced: priority per development type (optional)</summary><div class="tablewrap" style="max-height:360px"><table class="qtable"><tr><th>Track</th><th>Development category</th><th>Priority for this profile</th></tr>
     ${Object.entries(EVENT_TYPES).filter(([k, e]) => k !== "news_mention" && !e.disabled).map(([k, e]) => { const pe = p.events[k] || {}; return `<tr><td><input type="checkbox" data-evtrack="${k}" ${pe.track === false ? "" : "checked"}></td><td>${esc(e.label)} <span class="small muted">${esc(e.cat)}</span></td>
-      <td><select class="in" data-evfloor="${k}"><option value="">Default (${e.floor || "score decides"}${e.mandatory || e.lateStage ? "; mandatory overrides apply" : ""})</option>${["Critical", "High", "Medium", "Low"].map(b => `<option ${pe.floor === b ? "selected" : ""}>${b}</option>`).join("")}</select></td></tr>`; }).join("")}</table></div></details>`;
+      <td><select class="in" data-evfloor="${k}"><option value="">Default (${e.floor || "score decides"}${e.mandatory || e.lateStage ? "; mandatory overrides apply" : ""})</option>${["High", "Medium", "Low"].map(b => `<option ${pe.floor === b ? "selected" : ""}>${b}</option>`).join("")}</select></td></tr>`; }).join("")}</table></div></details>`;
   // one page: indication + name, search line, drugs & companies, email recipients; everything else folded under "More detail"
   const ind = p.indications[0] || { subtypes: [] };
   const apiOn = API_SOURCES.filter(a => (p.apiSources || {})[a.key]), webOn = p.sources.filter(s => s.enabled);
@@ -154,7 +154,7 @@ function profileEditor() {
         <div><label class="slbl">Profile name</label>${inp("name", ind.name || "same as the indication")}</div></div>`}
       <div style="margin-top:16px">${watchlistSection(p).replace('<div id="sAdv"></div>', `<div id="sAdv"><h4 class="tsh4">Drugs</h4>${s3}<h4 class="tsh4">Companies</h4>${s4}</div>`)}</div>
       <div style="margin-top:18px">${recipientsEditor(p)}</div>
-      <div class="small muted" style="margin-top:16px">${IC.globe} Watching ${apiOn.length + webOn.length} sources automatically: ${apiOn.map(a => a.name).join(", ")}${webOn.length ? `, ${webOn.length} news feeds and company newsrooms` : ""}. News checked every 15 minutes; trial registries, PubMed and FDA labels ${(p.frequencyHours || 12) === 12 ? "twice a day" : "every " + p.frequencyHours + " hours"}.</div>
+      <div class="small muted" style="margin-top:16px">${IC.globe} Watching ${apiOn.length + webOn.length} sources automatically: ${apiOn.map(a => a.name).join(", ")}${webOn.length ? `, ${webOn.length} news feeds and company newsrooms` : ""}. News checked twice a day (07:30 and 19:30); trial registries, PubMed and FDA labels ${(p.frequencyHours || 12) === 12 ? "twice a day" : "every " + p.frequencyHours + " hours"}.</div>
       <details class="pmore" style="margin-top:14px"><summary>More detail – sub-indications and sources (optional)</summary>
         ${subs}<h4 class="tsh4">Sources</h4>${s5}</details></div>`;
   const head = `<div class="flex" style="margin-bottom:10px;position:sticky;top:var(--toph,96px);background:var(--bg);padding:6px 0;z-index:5"><h3 style="margin:0">${p.isNew ? "New indication" : esc(p.name)}</h3>${p.isNew ? "" : statusPill(p)}<span class="right flex"><button class="btn" id="edCancel">Cancel</button><button class="btn primary" id="edSave">${p.isNew ? IC.check + " Save &amp; start monitoring" : "Save"}</button></span></div>`;
@@ -179,7 +179,7 @@ function bindEditor() {
     const blank = { indications: { name: "", synonyms: [], exclude: [], subtypes: [], ta: p.therapyAreas[0] || "Oncology", parent: "" },
       companies: { name: "", role: "Competitor", aliases: [], previousNames: [], newsroom: "", subsidiaries: [], partners: [], acquiredBy: "", acquisitions: [], ir: "", pipeline: "" },
       assets: { name: "", generic: "", brand: "", codes: [], aliases: [], company: "", partners: [], target: "", moa: "", modality: "", ta: p.therapyAreas[0] || "", indication: (p.indications[0] || {}).name || "", subIndication: "", phase: "", combos: [], reference: "Manual entry", focus: false },
-      sources: { id: "S-" + Date.now().toString(36), name: "", url: "", method: "html", type: "Primary", cat: "Company", company: "", enabled: true, frequencyHours: 0.25, scope: "page" },
+      sources: { id: "S-" + Date.now().toString(36), name: "", url: "", method: "html", type: "Primary", cat: "Company", company: "", enabled: true, frequencyHours: 12, scope: "page" },
       "keywords.boolean": newCombination() }[path] || { name: "", terms: [] };
     getP(p, path).push(blank); redraw(); });
   $$("[data-kwf]").forEach(b => b.onclick = () => { S.kwGroup = b.dataset.kwf; S.edOpen.s2 = true; redraw(); });

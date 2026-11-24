@@ -73,7 +73,7 @@ function seedGlobalProfile() {
       { id: "S-bpd", name: "BioPharma Dive (secondary)", url: "https://www.biopharmadive.com/feeds/news/", method: "rss", type: "Secondary", cat: "News", company: "", enabled: true },
       { id: "S-gn-global", name: "Google News – pharma & biotech events (secondary)", url: "", auto: "global", method: "rss", type: "Secondary", cat: "News", company: "", enabled: true }
     ],
-    alerts: { minBand: "Critical", frequency: "Daily digest" } });
+    alerts: { minBand: "High", frequency: "Daily digest" } });
 }
 const sourceGroup = cat => (SOURCE_CATS.find(c => c[0] === cat) || [, , "Industry"])[2];
 const reliability = s => s.type === "Secondary" || s.cat === "News" ? "Medium – secondary, used to discover and corroborate" : s.cat === "Wire" ? "High – official company text distributed by a wire" : "High – official / primary";
@@ -99,11 +99,13 @@ function migrateProfile(p) {
   p.assets.forEach(a => Object.assign(a, { generic: a.generic ?? "", brand: a.brand ?? "", codes: a.codes ?? [], aliases: a.aliases || [], ta: a.ta ?? ((p.therapyAreas || [])[0] || ""), indication: a.indication ?? ((p.indications[0] || {}).name || ""), combos: a.combos ?? [], partners: a.partners || [], moa: a.moa ?? "", subIndication: a.subIndication ?? "", phase: a.phase ?? "", reference: a.reference ?? "" }));
   p.companies.forEach(c => Object.assign(c, { aliases: c.aliases || [], previousNames: c.previousNames ?? [], role: c.role ?? "Competitor", subsidiaries: c.subsidiaries ?? [], partners: c.partners ?? [], acquiredBy: c.acquiredBy ?? "", acquisitions: c.acquisitions ?? [], ir: c.ir ?? "", pipeline: c.pipeline ?? "" }));
   if (!p.every12h) { p.frequencyHours = 12; p.every2h = true; p.every12h = true; }   // official APIs (ClinicalTrials.gov, PubMed, openFDA): twice a day
-  if (!p.every15m) { p.sources.forEach(s => { s.frequencyHours = 0.25; }); p.every15m = true; }   // news sources: every 15 minutes (Design Guide)
-  p.sources.forEach(s => { s.frequencyHours = s.frequencyHours ?? 0.25; s.scope = s.scope || "page"; });
+  if (!p.newsTwiceDaily) { p.sources.forEach(s => { s.frequencyHours = 12; }); p.every15m = true; p.newsTwiceDaily = true; }   // news sources: twice a day
+  p.sources.forEach(s => { s.frequencyHours = s.frequencyHours ?? 12; s.scope = s.scope || "page"; });
   p.alerts = Object.assign({ critical: true, high: true, dailyDigest: true, weekly: true, recipients: "", teamsWebhook: "", frequency: "Real-time", minBand: "High" }, p.alerts || {});
+  if (p.alerts.minBand === "Critical") p.alerts.minBand = "High";   // only High, Medium and Low exist
+  (p.alerts.people || []).forEach(x => { if (x.instant === "Critical") x.instant = "High"; });
   p.manualUrls = p.manualUrls || [];
-  if (!Array.isArray(p.alerts.people)) p.alerts.people = String(p.alerts.recipients || "").split(/[;,]/).map(x => x.trim()).filter(Boolean).map(email => ({ name: "", email, instant: p.alerts.minBand === "Critical" ? "Critical" : "High", daily: p.alerts.frequency === "Daily digest", weekly: p.alerts.frequency === "Weekly digest" }));
+  if (!Array.isArray(p.alerts.people)) p.alerts.people = String(p.alerts.recipients || "").split(/[;,]/).map(x => x.trim()).filter(Boolean).map(email => ({ name: "", email, instant: "High", daily: p.alerts.frequency === "Daily digest", weekly: p.alerts.frequency === "Weekly digest" }));
   return p;
 }
 /* one-time addition requested in the upgrade brief: BMS, Pfizer, Gilead in the SCLC profile */
