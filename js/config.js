@@ -24,7 +24,7 @@ function similarity(a, b) {
 }
 
 function blankProfile(kind = "indication") {
-  return migrateProfile({ id: "P-" + Date.now().toString(36), kind, name: "", description: "", clientName: "", therapyAreas: [], frequencyHours: 6, active: false, draft: true, kwMigrated: true, kw: [], trialIds: [], events: {},
+  return migrateProfile({ id: "P-" + Date.now().toString(36), kind, name: "", description: "", clientName: "", therapyAreas: [], frequencyHours: 12, active: false, draft: true, kwMigrated: true, kw: [], trialIds: [], events: {},
     indications: [{ name: "", synonyms: [], exclude: [], subtypes: [], ta: "Oncology", parent: "" }], keywords: { extra: [], events: [], boolean: [], exclude: [], groups: [] },
     companies: [], assets: [], apiSources: { ctgov: true, pubmed: true, openfda: true },
     sources: [{ id: "S-gn-" + Date.now().toString(36), name: "Google News – indication (secondary)", url: "", auto: "indication", method: "rss", type: "Secondary", cat: "News", company: "", enabled: true }],
@@ -46,33 +46,27 @@ async function sProfiles() {
     return `<svg viewBox="0 0 ${W} ${H}" class="pspark" aria-hidden="true"><path d="${pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("")} L${W},${H} L0,${H} Z" fill="var(--accent-soft)"/><path d="${pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("")}" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/></svg>`; };
   const menu = p => { const g = p.kind === "global";
     return `<details class="pmenu"><summary title="More actions">${IC.more}</summary><div class="pm">
-      <button data-cfg="1|${p.id}">Keywords &amp; drugs</button><button data-cfg="3|${p.id}">Sources</button><button data-cfg="5|${p.id}">Recipients &amp; alerts</button><hr>
-      <button data-dup="${p.id}">Duplicate</button>
-      ${p.archived ? `<button data-arch="${p.id}">Restore</button>` : `<button data-pause="${p.id}">${p.active ? "Pause monitoring" : "Activate monitoring"}</button>${g ? "" : `<button data-arch="${p.id}">Archive</button>`}`}
+      <button data-edit="${p.id}">Edit</button><button data-pause="${p.id}">${profStatus(p) === "Active" ? "Pause monitoring" : "Resume monitoring"}</button><button data-hist="${p.id}">Change history</button>
       ${g ? "" : `<hr><button class="danger" data-delp="${p.id}">Delete…</button>`}</div></details>`; };
-  const nums = p => { const kwn = (p.kw || []).filter(k => k.enabled).length + (p.keywords.boolean || []).length, src = p.sources.filter(x => x.enabled).length + Object.values(p.apiSources || {}).filter(Boolean).length;
-    return [["Keywords", kwn], ["Drugs", p.assets.length], ["Companies", p.companies.length], ["Sources", src]]; };
-  const card = p => { const evs = relOf(p), d30 = evs.filter(e => Date.now() - new Date(evDate(e)) < 30 * DAY).length, f = fresh(p), lm = lastMon(p);
-    const where = [uniq(p.indications.map(i => i.ta)).join(", "), p.indications.map(i => i.name).join(", ")].filter(Boolean).join(" › ");
-    return `<div class="pcard ${p.archived ? "arch" : ""}">
-      <div class="ph"><div class="pt"><b>${esc(p.name)}</b><div class="small muted">${esc(where || "No indication yet")}${p.clientName ? ` · ${esc(p.clientName)}` : ""}</div></div>${statusPill(p)}</div>
+  const card = p => { const evs = relOf(p), d30 = evs.filter(e => Date.now() - new Date(evDate(e)) < 30 * DAY).length, f = fresh(p), n = peopleOf(p).length;
+    return `<div class="pcard ${profStatus(p) === "Paused" ? "arch" : ""}">
+      <div class="ph"><div class="pt"><b>${esc(p.name)}</b><div class="small muted">${esc(p.indications.map(i => i.name).join(", ") || "No indication yet")}</div></div>${statusPill(p)}</div>
       <div class="pmid"><div><div class="pv">${d30}</div><div class="pl">developments · 30 days</div>${f ? `<div class="pnew">${f} new today</div>` : ""}</div>${spark(evs)}</div>
-      <div class="pnums">${nums(p).map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
-      <div class="pf"><span class="small muted" title="Last API or collector run for this profile">${lm ? "Monitored " + fmtIST(lm, true) : p.draft ? "Draft – not monitored yet" : "Not monitored yet"}</span><button class="rcp" data-cfg="5|${p.id}" title="People who receive this indication's emails">${IC.mail} ${peopleOf(p).length}</button>
-        <span class="right flex"><button class="btn sm" data-edit="${p.id}">Edit</button>${p.archived || p.draft ? "" : `<button class="btn sm primary" data-view="${p.id}">Open</button>`}${menu(p)}</span></div></div>`; };
-  const glob = S.profiles.find(p => p.kind === "global"), inds = S.profiles.filter(p => p.kind !== "global" && (S.showArch || !p.archived));
+      <div class="pf"><span class="small muted">${IC.mail} ${n ? `${n} recipient${n === 1 ? "" : "s"}` : "no email recipients"}</span>
+        <span class="right flex"><button class="btn sm" data-edit="${p.id}">Edit</button>${profStatus(p) === "Active" ? `<button class="btn sm primary" data-view="${p.id}">Open</button>` : ""}${menu(p)}</span></div></div>`; };
+  const glob = S.profiles.find(p => p.kind === "global"), inds = S.profiles.filter(p => p.kind !== "global");
   const cnt = st => S.profiles.filter(p => p.kind !== "global" && profStatus(p) === st).length;
   const js = S.justSaved && S.profiles.find(p => p.id === S.justSaved);
   $("#stbody").innerHTML = `${js ? `<div class="banner info">Saved “${esc(js.name)}” – status: ${profStatus(js)}.</div>` : ""}
-    <div class="flex" style="margin-bottom:12px"><button class="btn primary" id="newP">+ New profile</button>
-      <span class="small muted right">${["Active", "Paused", "Draft", "Archived"].map(st => [st, cnt(st)]).filter(x => x[1]).map(([st, n]) => `${n} ${st.toLowerCase()}`).join(" · ")}</span></div>
+    <div class="flex" style="margin-bottom:12px"><button class="btn primary" id="newP">+ New profile</button><button class="btn" id="impReg" title="China Drug Trials (CDE) spreadsheet or WHO ICTRP export">Import registry data…</button>
+      <span class="small muted right">${["Active", "Paused"].map(st => [st, cnt(st)]).filter(x => x[1]).map(([st, n]) => `${n} ${st.toLowerCase()}`).join(" · ")}</span></div>
     ${glob ? `<div class="pglob"><span class="gi">${IC.globe}</span><div><b>${esc(glob.name)}</b> ${statusPill(glob)}<div class="small muted">Everything relevant across all areas: every profile's matches plus major pharma events from official sources.</div></div>
       <div class="gst"><div><b>${relOf(glob).filter(e => Date.now() - new Date(evDate(e)) < 30 * DAY).length}</b><span>30 days</span></div><div><b>${fresh(glob)}</b><span>new today</span></div></div>
       <span class="flex"><button class="btn sm" data-edit="${glob.id}">Edit</button><button class="btn sm primary" data-view="${glob.id}">Open</button>${menu(glob)}</span></div>` : ""}
     <div class="pgrid">${inds.map(card).join("")}
-      <button class="pcard pnewc" id="newP2"><span class="pplus">+</span><b>Monitor a new indication</b><span class="small muted">Guided setup in 7 steps – keywords, drugs, sources, a test search and alerts.</span></button></div>
-    ${S.profiles.some(p => p.archived) ? `<div class="small" style="margin-top:10px"><a href="#" id="togArch">${S.showArch ? "Hide" : "Show"} archived profiles (${S.profiles.filter(p => p.archived).length})</a></div>` : ""}`;
+      <button class="pcard pnewc" id="newP2"><span class="pplus">+</span><b>Monitor a new indication</b><span class="small muted">One short form: the names to watch and who gets the alerts.</span></button></div>`;
   $("#newP2").onclick = () => $("#newP").click();
+  $("#impReg") && ($("#impReg").onclick = () => openImport("china", null));
   $("#newP").onclick = () => { S.editor = blankProfile(); S.edOpen = { s1: true }; S.edStep = 0; sProfiles(); };
   $$("[data-cfg]").forEach(a => a.onclick = e => { e.preventDefault(); const [step, pid] = a.dataset.cfg.split("|"); S.editor = structuredClone(S.profiles.find(p => p.id === pid)); S.edStep = +step; S.edOpen = {}; S.justSaved = null; sProfiles(); window.scrollTo(0, 0); });
   $$("[data-view]").forEach(b => b.onclick = async () => { S.pid = b.dataset.view; await db.setMeta("activeProfile", S.pid); go("dash", "main"); });
@@ -81,9 +75,12 @@ async function sProfiles() {
   $$("[data-arch]").forEach(b => b.onclick = async () => { const p = S.profiles.find(x => x.id === b.dataset.arch), old = structuredClone(p);
     if (!p.archived && !confirm(`Archive “${p.name}”?\n\nIt stops being collected and alerted and is hidden from the scope list. Configuration and history are kept; you can restore it later.`)) return;
     p.archived = !p.archived; p.active = false; recordHistory(old, p); p.updated = new Date().toISOString(); await db.put("profiles", p); if (S.pid === p.id) S.pid = "all"; await rebuild(); render(); });
-  $$("[data-pause]").forEach(b => b.onclick = async () => { const p = S.profiles.find(x => x.id === b.dataset.pause), old = structuredClone(p); p.active = !p.active; if (p.active) p.draft = false; recordHistory(old, p); p.updated = new Date().toISOString(); await db.put("profiles", p); sProfiles(); });
+  $$("[data-pause]").forEach(b => b.onclick = async () => { const p = S.profiles.find(x => x.id === b.dataset.pause), old = structuredClone(p); const resume = profStatus(p) !== "Active";
+    p.active = resume; if (resume) { p.draft = false; p.archived = false; } recordHistory(old, p); p.updated = new Date().toISOString(); await db.put("profiles", p); writeCollectorConfig(); await rebuild(); render(); if (resume) runNow([p]); });
+  $$("[data-hist]").forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.hist);
+    modalShell("tags", `<div><div class="small muted">Change history</div><div class="cim-title">${esc(p.name)}</div></div>`, (p.history || []).length ? `<table class="qtable"><tr><th>When</th><th>What changed</th></tr>${p.history.slice().reverse().slice(0, 40).map(h => `<tr><td class="small" style="white-space:nowrap">${fmtIST(h.at)}</td><td class="small">${h.changes.map(esc).join("<br>")}</td></tr>`).join("")}</table>` : '<div class="muted small">No changes recorded yet.</div>', ""); });
   $$("[data-dup]").forEach(b => b.onclick = async () => { const p = structuredClone(S.profiles.find(x => x.id === b.dataset.dup)); p.id = "P-" + Date.now().toString(36); p.kind = "indication"; p.name += " (copy)"; p.seed = false; p.active = false; p.draft = true; p.archived = false; p.history = [{ at: new Date().toISOString(), changes: [`Duplicated from “${S.profiles.find(x => x.id === b.dataset.dup).name}” – saved as a draft`] }]; p.sources.forEach(s => (s.id = s.id + "-" + p.id.slice(-5))); await db.put("profiles", p); S.profiles.push(p); sProfiles(); });
-  $$("[data-delp]").forEach(b => b.onclick = async () => { const p = S.profiles.find(x => x.id === b.dataset.delp); if (!confirm(`Delete profile “${p.name}”? Stored articles are kept (they may belong to other profiles); this profile's configuration is removed.`)) return; await db.del("profiles", p.id); S.profiles = S.profiles.filter(x => x.id !== p.id); if (S.pid === p.id) S.pid = "P-global"; await rebuild(); render(); });
+  $$("[data-delp]").forEach(b => b.onclick = async () => { const p = S.profiles.find(x => x.id === b.dataset.delp); if (!confirm(`Delete profile “${p.name}”? Stored articles are kept (they may belong to other profiles); this profile's configuration is removed.`)) return; await db.del("profiles", p.id); S.profiles = S.profiles.filter(x => x.id !== p.id); if (S.pid === p.id) S.pid = "P-global"; writeCollectorConfig(); await rebuild(); render(); });
 }
 
 /* ---------- profile editor (expandable sections) ---------- */
@@ -100,7 +97,7 @@ function profileEditor() {
     <label>Client / project (optional)</label>${inp("clientName", "e.g. Client X – SCLC landscape")}
     <label>Description</label>${inp("description")}
     <label>Status</label><div>${statusPill(p)} <span class="small muted">${p.isNew ? "New profiles are saved as a draft until you activate them in step 7." : "Change it in step 7 “Review &amp; activate” or from the profile list."}</span></div>
-    <label>Monitoring frequency</label><select class="in" data-bind="frequencyHours" data-num="1" style="width:200px">${[2, 4, 6, 12, 24].map(h => `<option value="${h}" ${p.frequencyHours === h ? "selected" : ""}>Every ${h} hours</option>`).join("")}</select>
+    <label>Monitoring frequency</label><select class="in" data-bind="frequencyHours" data-num="1" style="width:200px">${[2, 4, 6, 12, 24].map(h => `<option value="${h}" ${p.frequencyHours === h ? "selected" : ""}>${h === 12 ? "Twice a day (every 12 hours)" : "Every " + h + " hours"}</option>`).join("")}</select>
     ${g ? `<label>Scope</label><div class="small">All therapeutic areas, indications, companies and assets. Indication profiles' keywords, assets and companies are included automatically; add global-only items below.</div>` :
     `<label>Therapeutic areas</label><div>${THERAPY_AREAS.map(t => `<label class="small" style="margin-right:10px"><input type="checkbox" data-ta="${t}" ${p.therapyAreas.includes(t) ? "checked" : ""}> ${t}</label>`).join("")}<div style="margin-top:6px">${chips("therapyAreas", "add a custom therapeutic area + Enter")}</div></div>`}</div>
     ${g ? "" : p.indications.map((ind, i) => `<div class="card" style="margin-top:8px;background:#fbfcfe"><div class="form">
@@ -144,28 +141,24 @@ function profileEditor() {
     ${g ? "" : `<div class="form" style="margin-top:10px"><label>Specific clinical trial IDs</label><div>${linp("trialIds", "NCT01234567, NCT07654321")}<div class="small muted">Tracked with full change history even if outside the indication search. <button class="btn sm" data-imp="trials">Upload trial ID list…</button></div></div></div>`}
     <p class="small muted">Sources are read with an RSS feed if offered, page links, the page's data file or the sitemap – respecting robots.txt. Sites that refuse automated access show as <b>Blocked</b> and are never worked around.</p>`;
   // Section 6
-  const s6 = `${recipientsEditor(p)}<h4 class="tsh4" style="margin-top:16px">What to alert on, and priority per development type</h4><div class="tablewrap" style="max-height:360px"><table class="qtable"><tr><th>Track</th><th>Development category</th><th>Priority for this profile</th></tr>
+  const s6 = `${recipientsEditor(p)}<details style="margin-top:16px"><summary class="small">Advanced: priority per development type (optional)</summary><div class="tablewrap" style="max-height:360px"><table class="qtable"><tr><th>Track</th><th>Development category</th><th>Priority for this profile</th></tr>
     ${Object.entries(EVENT_TYPES).filter(([k, e]) => k !== "news_mention" && !e.disabled).map(([k, e]) => { const pe = p.events[k] || {}; return `<tr><td><input type="checkbox" data-evtrack="${k}" ${pe.track === false ? "" : "checked"}></td><td>${esc(e.label)} <span class="small muted">${esc(e.cat)}</span></td>
-      <td><select class="in" data-evfloor="${k}"><option value="">Default (${e.floor || "score decides"}${e.mandatory || e.lateStage ? "; mandatory overrides apply" : ""})</option>${["Critical", "High", "Medium", "Low"].map(b => `<option ${pe.floor === b ? "selected" : ""}>${b}</option>`).join("")}</select></td></tr>`; }).join("")}</table></div>
-    <div class="form" style="margin-top:14px">
-      <label>In-app alerts from</label><select class="in" data-bind="alerts.minBand" style="width:160px">${["Critical", "High", "Medium"].map(b => `<option ${p.alerts.minBand === b ? "selected" : ""}>${b}</option>`).join("")}</select>
-      <label>Delivery</label><select class="in" data-bind="alerts.frequency" style="width:200px">${["Real-time", "Daily digest", "Weekly digest"].map(f => `<option ${p.alerts.frequency === f ? "selected" : ""}>${f}</option>`).join("")}</select>
-      <label>In-app notifications</label><label class="small"><input type="checkbox" data-bindchk="alerts.inApp" ${p.alerts.inApp !== false ? "checked" : ""}> show alerts in the bell panel</label></div>`;
-  const all = [["s1", "Basic information", "name, therapeutic area, indication, sub-indications, client, status", s1],
-    ["s2", "Keywords", `${(p.kw || []).length} keywords in ${new Set((p.kw || []).map(k => k.group)).size} groups`, s2],
-    ["s3", "Drug names, codes & assets", `${p.assets.length} assets`, s3], ["s4", "Competitor companies", `${p.companies.length} companies`, s4],
-    ["sq", "Search conditions (AND / OR / NOT)", `${p.keywords.boolean.length} condition(s)`, searchConditionsSection(p)],
-    ["s5", "Sources", `${p.sources.length} sources${p.trialIds.length ? ` · ${p.trialIds.length} trial IDs` : ""}`, s5],
-    ["st", "Test search", "check matching articles before activating", testSection(p)],
-    ["s6", "Alert preferences", "which developments to track, priority and delivery", s6],
-    ["sr", "Review & activate", "checklist, status and change history", reviewSection(p)]];
-  const head = `<div class="flex" style="margin-bottom:8px;position:sticky;top:var(--toph,96px);background:var(--bg);padding:6px 0;z-index:5"><h3 style="margin:0">${p.isNew ? "Create new monitoring profile" : (S.edOnly ? "" : "Edit: ") + esc(p.name)}</h3>${S.edOnly ? "" : statusPill(p)}<span class="right flex"><button class="btn" id="edCancel">${S.edOnly ? "Discard changes" : "Cancel"}</button><button class="btn primary" id="edSave">${p.isNew ? "Save as draft" : "Save profile"}</button></span></div>`;
-  if (S.edOnly) $("#stbody").innerHTML = head + all.filter(x => S.edOnly.includes(x[0])).map(x => section(...x)).join("");
-  else {   // guided wizard: one step at a time
-    const cur = Math.min(S.edStep || 0, WIZ.length - 1), ids = WIZ[cur][1];
-    S.edOpen = S.edOpen || {}; ids.forEach((id, k) => { if (S.edOpen[id] === undefined) S.edOpen[id] = k === 0; });
-    $("#stbody").innerHTML = head + stepper(p) + all.filter(x => ids.includes(x[0])).map(x => section(x[0], (ids.length > 1 ? "" : `${cur + 1}. `) + x[1], x[2], x[3])).join("") + wizardNav();
-  }
+      <td><select class="in" data-evfloor="${k}"><option value="">Default (${e.floor || "score decides"}${e.mandatory || e.lateStage ? "; mandatory overrides apply" : ""})</option>${["Critical", "High", "Medium", "Low"].map(b => `<option ${pe.floor === b ? "selected" : ""}>${b}</option>`).join("")}</select></td></tr>`; }).join("")}</table></div></details>`;
+  // one page: indication + name, search line, drugs & companies, email recipients; everything else folded under "More detail"
+  const ind = p.indications[0] || { subtypes: [] };
+  const apiOn = API_SOURCES.filter(a => (p.apiSources || {})[a.key]), webOn = p.sources.filter(s => s.enabled);
+  const subs = g ? "" : `<div class="form"><label>Sub-indications</label><div>${(ind.subtypes || []).map((s, j) => `<div class="flex" style="margin-bottom:4px">${inp(`indications.0.subtypes.${j}.name`, "e.g. ES-SCLC", "180px")}<div style="flex:1">${chips(`indications.0.subtypes.${j}.terms`, "terms that identify it + Enter")}</div><button class="btn sm danger" data-rm="indications.0.subtypes|${j}">×</button></div>`).join("")}<button class="btn sm" data-addrow="indications.0.subtypes">+ Sub-indication</button></div></div>`;
+  const prio = s6.slice(s6.indexOf('<div class="tablewrap"'), s6.lastIndexOf("</details>"));
+  const page = `<div class="card pform">
+      ${g ? `<div class="form"><label>Name</label>${inp("name", "Global Monitoring")}</div>` : `<div class="pfrow"><div><label class="slbl">Indication *</label>${inp("indications.0.name", "e.g. Small Cell Lung Cancer")}</div>
+        <div><label class="slbl">Profile name</label>${inp("name", ind.name || "same as the indication")}</div></div>`}
+      <div style="margin-top:16px">${watchlistSection(p).replace('<div id="sAdv"></div>', `<div id="sAdv"><h4 class="tsh4">Drugs</h4>${s3}<h4 class="tsh4">Companies</h4>${s4}</div>`)}</div>
+      <div style="margin-top:18px">${recipientsEditor(p)}</div>
+      <div class="small muted" style="margin-top:16px">${IC.globe} Watching ${apiOn.length + webOn.length} sources automatically: ${apiOn.map(a => a.name).join(", ")}${webOn.length ? `, ${webOn.length} news feeds and company newsrooms` : ""}. News checked every 15 minutes; trial registries, PubMed and FDA labels ${(p.frequencyHours || 12) === 12 ? "twice a day" : "every " + p.frequencyHours + " hours"}.</div>
+      <details class="pmore" style="margin-top:14px"><summary>More detail – sub-indications and sources (optional)</summary>
+        ${subs}<h4 class="tsh4">Sources</h4>${s5}</details></div>`;
+  const head = `<div class="flex" style="margin-bottom:10px;position:sticky;top:var(--toph,96px);background:var(--bg);padding:6px 0;z-index:5"><h3 style="margin:0">${p.isNew ? "New indication" : esc(p.name)}</h3>${p.isNew ? "" : statusPill(p)}<span class="right flex"><button class="btn" id="edCancel">Cancel</button><button class="btn primary" id="edSave">${p.isNew ? IC.check + " Save &amp; start monitoring" : "Save"}</button></span></div>`;
+  $("#stbody").innerHTML = head + page;
   bindEditor();
 }
 function srcStatusText(s) { const c = S.collector && (S.collector.sources || {})[s.id]; return c ? `<span class="pill ${c.status === "OK" ? "v-ok" : c.status === "Blocked" ? "v-bad" : "v-warn"}">${esc(c.status)}</span> <span class="muted">${esc(c.method || "")}${c.status !== "OK" ? " – " + esc(c.error || "") : ""}</span>` : '<span class="muted">not collected yet</span>'; }
@@ -186,7 +179,7 @@ function bindEditor() {
     const blank = { indications: { name: "", synonyms: [], exclude: [], subtypes: [], ta: p.therapyAreas[0] || "Oncology", parent: "" },
       companies: { name: "", role: "Competitor", aliases: [], previousNames: [], newsroom: "", subsidiaries: [], partners: [], acquiredBy: "", acquisitions: [], ir: "", pipeline: "" },
       assets: { name: "", generic: "", brand: "", codes: [], aliases: [], company: "", partners: [], target: "", moa: "", modality: "", ta: p.therapyAreas[0] || "", indication: (p.indications[0] || {}).name || "", subIndication: "", phase: "", combos: [], reference: "Manual entry", focus: false },
-      sources: { id: "S-" + Date.now().toString(36), name: "", url: "", method: "html", type: "Primary", cat: "Company", company: "", enabled: true, frequencyHours: p.frequencyHours || 6, scope: "page" },
+      sources: { id: "S-" + Date.now().toString(36), name: "", url: "", method: "html", type: "Primary", cat: "Company", company: "", enabled: true, frequencyHours: 0.25, scope: "page" },
       "keywords.boolean": newCombination() }[path] || { name: "", terms: [] };
     getP(p, path).push(blank); redraw(); });
   $$("[data-kwf]").forEach(b => b.onclick = () => { S.kwGroup = b.dataset.kwf; S.edOpen.s2 = true; redraw(); });
@@ -203,7 +196,7 @@ function bindEditor() {
   $$("[data-check]").forEach(b => b.onclick = () => checkSource(p.sources[+b.dataset.check], $("#chk" + b.dataset.check)));
   $("#edCancel").onclick = () => { if (confirm("Discard unsaved changes?")) { S.editor = null; rSettings(); } };
   $("#edSave").onclick = () => { S.saveMode = ""; saveProfile(); };
-  bindSearchConditions(p, redraw); bindTest(p, redraw); bindSuggestions(p, redraw); bindReview(p); bindRecipients(p, redraw);
+  bindWatchlist(p, redraw); bindReview(p); bindRecipients(p, redraw);
   $$("[data-step]").forEach(b => b.onclick = () => { S.edStep = +b.dataset.step; profileEditor(); window.scrollTo(0, 0); });
 }
 
@@ -249,9 +242,11 @@ function googleNewsUrl(p, kind) {
 async function saveProfile() {
   const p = S.editor, g = p.kind === "global";
   syncBuilders(p); syncRecipients(p);
-  const badMail = (p.alerts.people || []).find(x => x.email && !EMAIL_RX.test(x.email)); if (badMail) { alert(`Check the email address “${badMail.email}” in Alert preferences.`); S.edStep = 5; return profileEditor(); }
-  if (!p.name.trim()) { alert("Give the profile a name."); S.edOpen.s1 = true; return profileEditor(); }
-  if (!g && !p.indications.some(i => i.name.trim())) { alert("An indication profile needs a primary indication."); S.edOpen.s1 = true; return profileEditor(); }
+  const badMail = (p.alerts.people || []).find(x => x.email && !EMAIL_RX.test(x.email)); if (badMail) { alert(`Check the email address “${badMail.email}”.`); S.edStep = 3; return profileEditor(); }
+  if (!g && !p.indications.some(i => i.name.trim())) { alert("Enter the indication."); return profileEditor(); }
+  if (!p.name.trim()) p.name = g ? "Global Monitoring" : p.indications[0].name.trim();   // the name defaults to the indication
+  if (p.isNew) S.saveMode = "activate";   // a new indication starts monitoring when saved
+  p.search = ""; delete p.searchEdited;   // watchlists use names only (Design Guide): no Boolean search line
   const bad = p.keywords.boolean.find(b => b.query && validateBoolean(b.query)); if (bad) { alert(`Keyword combination “${bad.name}” is invalid: ${validateBoolean(bad.query)}`); S.edOpen.s2 = true; return profileEditor(); }
   p.indications = p.indications.filter(i => i.name.trim()); p.companies = p.companies.filter(c => c.name.trim()); p.assets = p.assets.filter(a => a.name.trim()); p.kw = p.kw.filter(k => k.term.trim());
   p.trialIds = [...new Set((p.trialIds || []).map(t => t.toUpperCase()).filter(t => /^NCT\d{8}$/.test(t)))];
@@ -263,7 +258,8 @@ async function saveProfile() {
   const i = S.profiles.findIndex(x => x.id === p.id); if (i >= 0) S.profiles[i] = p; else S.profiles.push(p);
   const wasNew = !S.profiles.some(x => x.id === p.id) || S.edOnlyKey === "profiles"; S.editor = null; if (!p.draft && !p.archived) { S.pid = p.id; await db.setMeta("activeProfile", p.id); } if (wasNew && parseRoute().tab === "profiles") S.justSaved = p.id;
   await rebuild(); render();
-  if (!g && p.active && confirm("Profile saved. Collect from the official APIs (ClinicalTrials.gov, PubMed, openFDA) for it now?\n\nWebsite sources are picked up by the local collector after you save its configuration (Monitoring Configuration › Sources › Local collector).")) runNow([p]);
+  writeCollectorConfig();   // the website collector picks up this profile's news feeds and newsrooms on its next run
+  if (!g && p.active) runNow([p]);
 }
 
 /* =====================================================================
@@ -295,6 +291,12 @@ async function readSheet(file) {
     const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
     return { sheets: wb.SheetNames, get: n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "", raw: false }).filter(r => r.some(x => String(x).trim())) };
   }
+  if (/\.xml$/i.test(file.name)) {   // e.g. the WHO ICTRP export: <Trial><TrialID>…</TrialID>…</Trial>
+    const doc = new DOMParser().parseFromString(await file.text(), "application/xml"), recs = [...doc.documentElement.children].filter(n => n.children.length);
+    const heads = [...new Set(recs.flatMap(r => [...r.children].map(ch => ch.tagName)))];
+    const rows = [heads.map(h => h.replace(/_/g, " ")), ...recs.map(r => heads.map(h => { const n = [...r.children].find(ch => ch.tagName === h); return n ? n.textContent.trim() : ""; }))];
+    return { sheets: ["XML"], get: () => rows };
+  }
   const rows = parseCsv(await file.text()); return { sheets: ["CSV"], get: () => rows };
 }
 function sImport() {
@@ -304,7 +306,7 @@ function sImport() {
   let body = "";
   if (st.step === 1) body = `<div class="form"><label>Import into profile *</label><select class="in" id="imProf">${S.profiles.map(p => `<option value="${p.id}" ${p.id === st.profileId ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
     <label>What does the file contain? *</label><select class="in" id="imType">${Object.entries(IMPORT_TYPES).map(([k, v]) => `<option value="${k}" ${k === st.type ? "selected" : ""}>${v.label}</option>`).join("")}</select>
-    <label>File *</label><div><input type="file" id="imFile" accept=".csv,.txt,.tsv,.xlsx,.xls"><div class="small muted">CSV / TSV / Excel (.xlsx). Excel needs internet the first time to load the reader. The original file content is kept with each imported record.</div></div>
+    <label>File *</label><div><input type="file" id="imFile" accept=".csv,.txt,.tsv,.xlsx,.xls,.xml"><div class="small muted">CSV / TSV / Excel (.xlsx). Excel needs internet the first time to load the reader. The original file content is kept with each imported record.</div></div>
     <label></label><div><button class="btn primary" id="imNext1">Upload &amp; preview →</button> <span id="imMsg" class="small"></span></div></div>`;
   if (st.step === 2) body = `<div class="flex"><span class="small">File: <b>${esc(st.fileName)}</b> · ${st.rows.length} data rows</span>${st.sheets.length > 1 ? `<select class="in" id="imSheet">${st.sheets.map(s => `<option ${s === st.sheet ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>` : ""}<label class="small"><input type="checkbox" id="imHdr" ${st.hasHeader ? "checked" : ""}> first row is a header</label></div>
     <div class="tablewrap" style="margin-top:6px;max-height:320px"><table class="qtable"><tr>${st.headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr>${st.rows.slice(0, 12).map(r => `<tr>${st.headers.map((_, i) => `<td class="small">${esc(r[i] ?? "")}</td>`).join("")}</tr>`).join("")}</table></div>`;
@@ -351,6 +353,7 @@ function bindImport() {
 function loadSheet() { const st = S.imp, all = st.wb.get(st.sheet); st.headers = st.hasHeader ? all[0].map((h, i) => String(h || `Column ${i + 1}`)) : all[0].map((_, i) => `Column ${i + 1}`); st.rows = st.hasHeader ? all.slice(1) : all; }
 function validateImport() {
   const st = S.imp, T = IMPORT_TYPES[st.type], p = S.profiles.find(x => x.id === st.profileId), key = T.fields[0][0], seen = new Set();
+  if (T.ext) { st.val = { items: extValidate(st, st.rows) }; return; }   // registry records (js/registries.js)
   const val = (r, f) => st.map[f] === undefined ? "" : String(r[st.map[f]] ?? "").trim();
   const items = st.rows.map((r, i) => {
     const rec = Object.fromEntries(T.fields.map(([f]) => [f, val(r, f)])), k = rec[key], row = i + (st.hasHeader ? 2 : 1);
@@ -382,6 +385,11 @@ function validateImport() {
   st.val = { items };
 }
 async function doImport() {
+  if (IMPORT_TYPES[S.imp.type].ext) {   // registry records are stored once for all profiles, never alerted
+    const st = S.imp, r = await extImport(st, st.val.items.filter(x => x.status === "new" || x.status === "exists"));
+    await rebuild(); st.done = `${r.added} trial(s) added, ${r.updated} updated. They are listed under Latest News › Trial updates and on each drug's page, compared with ClinicalTrials.gov.`;
+    if ($("#imDone")) { $("#imDone").innerHTML = `<span class="pill v-ok">Imported</span> ${esc(st.done)}`; $("#imDo").disabled = true; } return;
+  }
   const st = S.imp, p = structuredClone(S.profiles.find(x => x.id === st.profileId)), when = new Date().toISOString(), ref = `Imported from ${st.fileName} (${when.slice(0, 10)})`;
   const items = st.val.items.filter(x => x.status === "new" || (["review", "exists"].includes(x.status) && x.dec && x.dec !== "skip"));
   if (items.some(x => x.dec === "overwrite") && !confirm(`Overwrite existing field values for ${items.filter(x => x.dec === "overwrite").length} entr(ies) in “${p.name}”? This cannot be undone (export a backup first if unsure).`)) return;

@@ -10,3 +10,10 @@ data/sent-log.js
 Thumbs.db
 desktop.ini
 *.tmp
+
+# personal contact email for SEC requests (never shared)
+config/sec-contact.txt
+
+# registry files dropped in by the team (README stays)
+data/registry/*
+!data/registry/README.md

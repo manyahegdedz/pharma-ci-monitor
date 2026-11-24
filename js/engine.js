@@ -18,7 +18,7 @@ const DIM_LABELS = {
   strat: "Strategic & commercial implications", conf: "Source reliability & verification"
 };
 
-const BANDS = ["Critical", "High", "Medium", "Low"];
+const BANDS = ["High", "Medium", "Low"];   // three levels only (Design Guide)
 const RANK = { Critical: 4, High: 3, Medium: 2, Low: 1, None: 0 };
 const maxBand = (a, b) => (RANK[b] > RANK[a] ? b : a);
 const isLateStage = ph => /phase 3|phase iii|phase 2\/3|filed|approved|registration|marketed/i.test(ph || "");
@@ -214,11 +214,13 @@ function normaliseCtgov(js) {
   const locs = loc.locations || [];
   return {
     nctId: id.nctId, title: id.briefTitle || "", acronym: id.acronym || "",
+    orgStudyId: (id.orgStudyIdInfo || {}).id || "", secondaryIds: (id.secondaryIdInfos || []).map(x => x.id).filter(Boolean),
     sponsor: (sp.leadSponsor || {}).name || "", sponsorClass: (sp.leadSponsor || {}).class || "",
     collaborators: (sp.collaborators || []).map(c => c.name),
     interventions: (arms.interventions || []).filter(i => /DRUG|BIOLOGICAL|COMBINATION|GENETIC|RADIATION/i.test(i.type || "DRUG")).map(i => i.name),
     interventionAliases: (arms.interventions || []).flatMap(i => i.otherNames || []),
     arms: (arms.armGroups || []).map(a => a.label),
+    design: [pretty((ds.designInfo || {}).allocation), pretty((ds.designInfo || {}).interventionModel), pretty(((ds.designInfo || {}).maskingInfo || {}).masking), pretty((ds.designInfo || {}).primaryPurpose)].filter(Boolean).join(", "),
     conditions: cond.conditions || [], keywords: cond.keywords || [],
     phase: (ds.phases || []).map(pretty).join(" / ") || "Not reported",
     status: pretty(st.overallStatus), whyStopped: st.whyStopped || "",

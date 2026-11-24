@@ -395,6 +395,121 @@ details.fold>summary{cursor:pointer;list-style:none;font-size:13px} details.fold
 .switch span::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)} .switch input:checked+span{background:var(--accent)} .switch input:checked+span::after{left:16px}
 .mstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px} .mstats div{background:#fafbfc;border:1px solid #eef0f3;border-radius:8px;padding:8px 10px} .mstats b{font-size:18px;display:block;color:#101828} .mstats span{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:#98a2b3}
 ol.sub{margin:6px 0 4px;padding-left:18px} ol.sub li{margin:6px 0}
+
+/* email: setup progress + quick recipients */
+.msetup{margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line,#e6e8ec);border-radius:10px;background:var(--panel2,#fafbfc)}
+.msetup-bar{height:6px;border-radius:4px;background:#e9edf2;overflow:hidden;margin-bottom:8px}.msetup-bar span{display:block;height:100%;background:var(--accent,#0f766e);transition:width .3s}
+.msetup-steps{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:#667085;margin-bottom:4px}
+.msetup-steps span{display:inline-flex;align-items:center;gap:5px}.msetup-steps b{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid #c9ced6;font-size:10px;font-weight:600}
+.msetup-steps span.ok{color:var(--accent,#0f766e);font-weight:600}.msetup-steps svg{width:15px;height:15px}
+.qrec{display:grid;gap:6px}.qrec-row{display:grid;grid-template-columns:220px 1fr;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed #eef0f3}
+.qrec-name{font-weight:600;font-size:13px}.qrec-list{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.qrec-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent,#0f766e) 10%,transparent);color:var(--accent,#0f766e);font-size:12px}
+.qrec-chip button{border:0;background:none;cursor:pointer;color:inherit;padding:0 2px;display:inline-flex}.qrec-chip svg{width:12px;height:12px}
+.in.sm{padding:4px 8px;font-size:12px}.in.bad{border-color:#b42318}
+@media (max-width:640px){.qrec-row{grid-template-columns:1fr}}
+
+/* clinical intelligence summary */
+.cibox{background:#fff;border:1px solid var(--line,#e6e8ec);border-left:4px solid var(--accent,#0f766e);border-radius:10px;padding:12px 16px;margin:8px 0}
+.cibox a{color:var(--accent,#0f766e)}
+.xin .cibox{max-height:520px;overflow:auto}
+.xrow td{white-space:normal}.xrow .xin{position:sticky;left:0;max-width:calc(100vw - var(--sidew, 250px) - 60px)}.side.collapsed~* .xrow .xin{max-width:calc(100vw - 120px)}.cibox{overflow-wrap:anywhere;min-width:0}.cibox table{table-layout:fixed}
+.sfgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.sfgrid .seg button{margin:2px}
+@media (max-width:1100px){.sfgrid{grid-template-columns:1fr}}
+
+/* row action menu + summary / tag pop-ups */
+.rmenu{position:fixed;z-index:300;background:#fff;border:1px solid var(--line,#e6e8ec);border-radius:12px;box-shadow:0 12px 32px rgba(16,24,40,.16);padding:6px;min-width:250px}
+.rmenu button{display:flex;gap:10px;align-items:flex-start;width:100%;border:0;background:none;padding:8px 10px;border-radius:8px;cursor:pointer;text-align:left;color:#101828}
+.rmenu button:hover:not([disabled]){background:color-mix(in srgb,var(--accent,#0f766e) 9%,transparent)}
+.rmenu button[disabled]{opacity:.45;cursor:default}
+.rmenu svg{width:17px;height:17px;margin-top:2px;color:var(--accent,#0f766e);flex:none}
+.rmenu span{display:flex;flex-direction:column}.rmenu b{font-size:13px;font-weight:600}.rmenu small{font-size:11.5px;color:#667085;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tr.row.msel td{background:color-mix(in srgb,var(--accent,#0f766e) 7%,transparent)}
+.cimodal{position:fixed;inset:0;z-index:310;background:rgba(16,24,40,.45);display:flex;align-items:flex-start;justify-content:center;padding:5vh 16px;animation:cimIn .12s ease-out}
+@keyframes cimIn{from{opacity:0}to{opacity:1}}
+.cim-box{background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(16,24,40,.3);width:min(880px,100%);max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+.cimodal.tags .cim-box{width:min(520px,100%)}
+.cim-head{display:flex;gap:12px;align-items:flex-start;padding:14px 18px;border-bottom:1px solid #eef0f3;border-top:4px solid var(--accent,#0f766e)}
+.cim-head>div{flex:1;min-width:0}.cim-title{font-size:15px;font-weight:650;line-height:1.35;margin-top:3px}
+.cim-x{border:0;background:#f2f4f7;border-radius:8px;width:30px;height:30px;display:grid;place-items:center;cursor:pointer;flex:none}.cim-x svg{width:15px;height:15px}
+.cim-body{padding:14px 18px;overflow:auto;overflow-wrap:anywhere}
+.cim-body .cisum table{table-layout:fixed}
+.cim-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 18px;border-top:1px solid #eef0f3;background:#fafbfc}
+.tagrow{display:flex;flex-wrap:wrap;gap:6px}
+.tagchip{display:inline-flex;align-items:center;gap:4px;padding:4px 6px 4px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent,#0f766e) 10%,transparent);color:var(--accent,#0f766e);font-size:12.5px;font-weight:500}
+.tagchip button{border:0;background:none;cursor:pointer;color:inherit;display:inline-flex;padding:0 2px}.tagchip svg{width:12px;height:12px}
+.tagsug{border:1px solid #e4e7ec;background:#fff;border-radius:999px;padding:2px 8px;font-size:11.5px;cursor:pointer;margin:2px}
+.tagsug:hover{border-color:var(--accent,#0f766e);color:var(--accent,#0f766e)}
+
+/* expanded news row: actions + inline tag / priority editors */
+.xin .xq{margin:0 0 8px;color:#344054;font-size:13px;line-height:1.5;border-left:3px solid var(--line,#e6e8ec);padding-left:10px}
+.xacts{gap:6px;flex-wrap:wrap}.xacts .btn.on{border-color:var(--accent,#0f766e);color:var(--accent,#0f766e);background:color-mix(in srgb,var(--accent,#0f766e) 8%,#fff)}
+.xacts svg{width:14px;height:14px;vertical-align:-2px}
+.xpanel{margin-top:10px;padding:10px 12px;border:1px solid var(--line,#e6e8ec);border-radius:10px;background:#fafbfc}
+.xph{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#475467;margin-bottom:6px}
+
+/* simple search step */
+.ssimple .slbl{display:block;font-weight:600;font-size:13px;margin-bottom:6px}
+.ssimple .sline{width:100%;min-height:64px;font-family:Consolas,"Cascadia Mono",monospace;font-size:13.5px;line-height:1.5}
+.ssimple .sadv summary{cursor:pointer;color:#475467}
+.qrec-chip.badmail{background:#fde8e8;color:#b42318}
+
+/* summary formats page */
+.fmtgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.fmtcard{background:#fff;border:1px solid var(--line,#e6e8ec);border-radius:12px;padding:14px 16px}
+.fmtcard.on{border-color:var(--accent,#0f766e);box-shadow:0 0 0 1px var(--accent,#0f766e) inset}
+.cimodal.fmt .cim-box{width:min(1180px,100%)}
+.fmted{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
+.fmted #fText{width:100%;min-height:52vh;font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;line-height:1.5}
+.fmted #fText[readonly]{background:#f8fafc;color:#475467}
+.fprev{border:1px solid var(--line,#e6e8ec);border-radius:10px;padding:12px;max-height:62vh;overflow:auto;background:#fff}
+.fmtfields{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+@media (max-width:900px){.fmted{grid-template-columns:1fr}}
+
+/* one-page profile form */
+.pform .pfrow{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pform .pfrow .in{width:100%}
+.pform .pmore>summary{cursor:pointer;color:#475467;font-size:13px}
+@media (max-width:760px){.pform .pfrow{grid-template-columns:1fr}}
+
+/* watchlist form */
+.wform .wrow{display:grid;grid-template-columns:210px minmax(0,1fr) 250px;gap:12px;align-items:start;padding:9px 0;border-bottom:1px dashed #eef0f3}
+.wform .wlab{display:flex;flex-direction:column;gap:2px}
+.wform .wtip{line-height:1.35}
+.wchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.wchip{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent,#0f766e) 10%,transparent);color:var(--accent,#0f766e);font-size:12.5px;font-weight:500}
+.wchip.ex{background:#fdecec;color:#b42318}
+.wchip button{border:0;background:none;cursor:pointer;color:inherit;display:inline-flex;padding:0 2px}.wchip svg{width:12px;height:12px}
+.wchips .in.sm{width:240px}
+.wchk{display:inline-flex;gap:5px;align-items:center;margin:2px 14px 2px 0}
+.wevs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.wfilt{margin-top:10px}.wfilt>summary{cursor:pointer}
+.wprev{margin-top:8px;padding:10px 12px;border:1px solid var(--line,#e6e8ec);border-radius:10px;background:#fafbfc;display:grid;gap:4px}
+@media (max-width:1000px){.wform .wrow{grid-template-columns:1fr}}
+
+/* High / Medium / Low tabs on the feed */
+.ttabs{display:flex;gap:6px;margin:0 0 10px}
+.ttabs button{border:1px solid var(--line,#e6e8ec);background:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer;color:#344054}
+.ttabs button.active{background:var(--accent,#0f766e);border-color:var(--accent,#0f766e);color:#fff}
+.ttabs button.t-High:not(.active){color:#b42318}.ttabs button.t-Medium:not(.active){color:#a1550f}
+.ttabs .tcnt{font-weight:500;opacity:.8;margin-left:2px}
+
+/* summary settings */
+.sumgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px;align-items:start}
+.sumgrid .srow{display:grid;grid-template-columns:170px minmax(0,1fr);gap:10px;align-items:start;padding:9px 0;border-bottom:1px dashed #eef0f3}
+.sumgrid .srow .seg{flex-wrap:wrap}
+.vhist{position:relative}.vhist>summary{cursor:pointer;list-style:none;border:1px solid var(--line,#e6e8ec);border-radius:8px;padding:4px 10px;background:#fff}
+.vhist[open]>div{position:absolute;right:0;top:34px;z-index:20;background:#fff;border:1px solid var(--line,#e6e8ec);border-radius:10px;padding:10px 12px;min-width:240px;box-shadow:0 10px 24px rgba(16,24,40,.12)}
+@media (max-width:1100px){.sumgrid{grid-template-columns:1fr}}
+
+/* alert rules page */
+.rgrid2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+.rpreview{margin:0 0 12px;padding:10px 14px;border:1px solid var(--line,#e6e8ec);border-radius:10px;background:#fafbfc;font-size:13px}
+.rrule{border:1px solid var(--line,#e6e8ec);border-radius:10px;padding:8px 10px;margin:6px 0;background:#fff}
+.rrule.off{opacity:.55}.rrule.conf{border-color:#f04438}
+.tmap{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:6px}
+@media (max-width:1100px){.rgrid2{grid-template-columns:1fr}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -423,18 +538,24 @@ ol.sub{margin:6px 0 4px;padding-left:18px} ol.sub li{margin:6px 0}
 <script src="data/collected.js" onerror="window.CI_COLLECTED=null"></script>
 <!-- Results of the Outlook sender (collector\send-alerts.ps1). Missing file is fine. -->
 <script src="data/sent-log.js" onerror="window.CI_SENT=null"></script>
-<script src="js/engine.js?v=20261122b"></script>
-<script src="js/seed.js?v=20261122b"></script>
-<script src="js/store.js?v=20261122b"></script>
-<script src="js/collect.js?v=20261122b"></script>
-<script src="js/pipeline.js?v=20261122b"></script>
-<script src="js/earnings.js?v=20261122b"></script>
-<script src="js/config.js?v=20261122b"></script>
-<script src="js/monitor.js?v=20261122b"></script>
-<script src="js/mail.js?v=20261122b"></script>
-<script src="js/visual.js?v=20261122b"></script>
-<script src="js/pages.js?v=20261122b"></script>
-<script src="js/app.js?v=20261122b"></script>
+<script src="js/engine.js?v=20261124o"></script>
+<script src="js/tiers.js?v=20261124o"></script>
+<script src="js/seed.js?v=20261124o"></script>
+<script src="js/store.js?v=20261124o"></script>
+<script src="js/collect.js?v=20261124o"></script>
+<script src="js/pipeline.js?v=20261124o"></script>
+<script src="js/earnings.js?v=20261124o"></script>
+<script src="js/config.js?v=20261124o"></script>
+<script src="js/monitor.js?v=20261124o"></script>
+<script src="js/watchlist.js?v=20261124o"></script>
+<script src="js/mail.js?v=20261124o"></script>
+<script src="js/visual.js?v=20261124o"></script>
+<script src="js/registries.js?v=20261124o"></script>
+<script src="js/rulespage.js?v=20261124o"></script>
+<script src="js/summary.js?v=20261124o"></script>
+<script src="js/brief.js?v=20261124o"></script>
+<script src="js/pages.js?v=20261124o"></script>
+<script src="js/app.js?v=20261124o"></script>
 <script>/* keep sidebar, tabs and drawer just below the header, whatever its height (filters can expand) */
 (() => { const t = document.getElementById("topbar"), set = () => document.documentElement.style.setProperty("--toph", t.offsetHeight + "px"); new ResizeObserver(set).observe(t); set(); })();</script>
 </body>

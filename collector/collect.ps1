@@ -34,6 +34,9 @@ function Write-Log($msg) { Write-Host ("[{0}] {1}" -f (Get-Date -Format "HH:mm:s
 
 if (-not (Test-Path $configPath)) { throw "No config found at $configPath. Open the dashboard > Settings > Collector and save the configuration first." }
 $config = Get-Content $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
+# SEC contact email: config\sec-contact.txt (written by the dashboard; kept out of git)
+$secFile = Join-Path $Root "config\sec-contact.txt"
+if (-not $config.secContact -and (Test-Path $secFile)) { $config | Add-Member -NotePropertyName secContact -NotePropertyValue ((Get-Content $secFile -Raw).Trim()) -Force }
 
 # ---------- load previous output (accumulate history) ----------
 $prev = $null
@@ -44,10 +47,11 @@ if (Test-Path $outPath) {
 }
 $items = New-Object System.Collections.ArrayList
 $seen  = @{}
+$byUrl = @{}   # url -> stored item (to detect edits to recent official documents)
 if ($prev -and $prev.items) {
   $cutoff = $nowUtc.AddDays(-$KeepDays)
   foreach ($it in $prev.items) {
-    if ([datetime]::Parse($it.fetched).ToUniversalTime() -ge $cutoff) { [void]$items.Add($it); $seen[$it.url] = $true }
+    if ([datetime]::Parse($it.fetched).ToUniversalTime() -ge $cutoff) { [void]$items.Add($it); $seen[$it.url] = $true; $byUrl[$it.url] = $it }
   }
 }
 $skippedOld = New-Object System.Collections.ArrayList
@@ -156,6 +160,25 @@ function Add-Item($src, [string]$url, [string]$title, [string]$text, [string]$pu
     sourceId = $src.id; sourceName = $src.name; sourceType = $src.type; sourceCat = $src.cat; company = $src.company
     profileIds = @($src.profileIds); url = $url; title = $title.Trim(); text = $text; published = (ConvertTo-IsoDate $published)
     publishedRaw = $published; fetched = $runStamp; via = $extra })
+  return $true
+}
+
+# An official document we already stored was edited (e.g. corrected results, added data): keep the previous version
+# so the dashboard can show previous vs current. Only sentence-level changes count, not page furniture.
+function Get-SentenceSet([string]$t) { $h = @{}; foreach ($s in ([regex]::Split(($t -replace '\s+', ' '), '(?<=[.!?])\s+'))) { if ($s.Length -gt 40) { $h[$s.Trim()] = $true } }; return $h }
+function Update-Item($old, [string]$title, [string]$text) {
+  if (-not $text -or $text.Length -lt 300) { return $false }
+  if ($text.Length -gt 20000) { $text = $text.Substring(0, 20000) }
+  $a = Get-SentenceSet ([string]$old.text); $b = Get-SentenceSet $text
+  $diff = @($b.Keys | Where-Object { -not $a.ContainsKey($_) }).Count + @($a.Keys | Where-Object { -not $b.ContainsKey($_) }).Count
+  if ($diff -eq 0 -and ([string]$old.title).Trim() -eq $title.Trim()) { return $false }
+  $removed = @($a.Keys | Where-Object { -not $b.ContainsKey($_) }).Count
+  if ($removed -eq 0 -and ([string]$old.title).Trim() -eq $title.Trim()) { if ($text.Length -gt ([string]$old.text).Length) { $old.text = $text }; return $false }   # more of the same page, not an edit
+  $v = if ($old.versions) { [int]$old.versions + 1 } else { 2 }
+  foreach ($kv in @(@("prevTitle", [string]$old.title), @("prevText", [string]$old.text), @("prevFetched", [string]$(if ($old.updatedAt) { $old.updatedAt } else { $old.fetched })), @("updatedAt", $runStamp), @("versions", $v))) {
+    $old | Add-Member -NotePropertyName $kv[0] -NotePropertyValue $kv[1] -Force
+  }
+  $old.title = $title.Trim(); $old.text = $text
   return $true
 }
 
@@ -272,9 +295,24 @@ function Invoke-Newsroom($src) {
     } else { $sourceStatus[$src.id].method = "HTML link discovery (no article links found - page may need a browser; add an RSS feed or wire source)" }
   }
   $sourceStatus[$src.id].linksFound = $cands.Count
-  $n = 0; $fetched = 0
+  $n = 0; $fetched = 0; $rechecked = 0
   foreach ($c in $cands) {
-    if ($seen.ContainsKey($c.url)) { continue }
+    if ($seen.ContainsKey($c.url)) {
+      # re-read up to 3 recent (21 days) official documents per source to catch edits
+      $old = $byUrl[$c.url]
+      if ($old -and $rechecked -lt 3 -and $old.published -and ([datetime]::Parse($old.published).ToUniversalTime() -gt $nowUtc.AddDays(-21)) -and (Test-Robots $c.url)) {
+        $rechecked++
+        try {
+          $page = Get-Url $c.url
+          $t2 = Get-Meta $page "og:title"; if (-not $t2) { $t2 = $old.title }
+          $d2 = Get-Meta $page "og:description"; if (-not $d2) { $d2 = Get-Meta $page "description" }
+          $b2 = [regex]::Match($page, '(?is)<(article|main)\b.*?</\1>').Value; if (-not $b2) { $b2 = $page }
+          $x2 = Remove-Html $b2; if ($d2 -and -not $x2.StartsWith($d2)) { $x2 = $d2 + " " + $x2 }
+          if (Update-Item $old $t2 $x2) { $n++; $sourceStatus[$src.id].updatedDocs = 1 + [int]$sourceStatus[$src.id].updatedDocs; Write-Log ("   updated document: {0}" -f $c.url) }
+        } catch { }
+      }
+      continue
+    }
     if ($fetched -ge $MaxArticlesPerSource) { break }
     if (-not (Test-Robots $c.url)) { continue }
     $fetched++
@@ -297,6 +335,98 @@ function Invoke-Newsroom($src) {
   return $n
 }
 
+# ---------- SEC EDGAR: official filings of US-listed companies (8-K / 6-K press-release exhibits) ----------
+# The SEC allows automated access when the request names who is asking (a contact email), at most 10 requests
+# a second. The contact email is set in the dashboard (Settings > General) and written to config\profiles.json.
+function Get-SecText([string]$url) {
+  $u = [Uri]$url
+  if ($lastHit.ContainsKey($u.Host)) { $wait = 250 - ((Get-Date) - $lastHit[$u.Host]).TotalMilliseconds; if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) } }
+  $lastHit[$u.Host] = Get-Date
+  $r = Invoke-WebRequest -UseBasicParsing -Uri $url -Headers @{ "User-Agent" = "Pharma-CI-Monitor/0.2 $($config.secContact)"; "Accept-Encoding" = "gzip, deflate" } -TimeoutSec 30
+  $bytes = $r.RawContentStream.ToArray(); $txt = [Text.Encoding]::UTF8.GetString($bytes)
+  if ($txt.Contains([char]0xFFFD)) { $txt = [Text.Encoding]::GetEncoding(1252).GetString($bytes) }   # older filings are Windows-1252, not UTF-8
+  # old-style numeric quotes (&#147; &#148; &#146; …) are Windows-1252 code points, not real characters
+  $txt = $txt -replace '&#(147|148);', '"' -replace '&#(145|146);', "'" -replace '&#150;', '-' -replace '&#151;', '-'
+  $txt = $txt -replace '[\u0093\u0094]', '"' -replace '[\u0091\u0092]', "'" -replace '[\u0096\u0097]', '-'
+  return $txt
+}
+function Find-SecHeadline([string]$html, [string]$fallback) {
+  # the release headline is usually the first bold / centred line of the exhibit
+  foreach ($m in [regex]::Matches($html, '(?is)<(b|strong)\b[^>]*>(.*?)</\1>|<(p|div|font|span)\b[^>]*(font-weight:\s*(bold|700)|text-align:\s*center)[^>]*>(.*?)</\3>')) {
+    $t = Remove-Html ($m.Groups[2].Value + $m.Groups[6].Value)
+    if ($t.Length -ge 30 -and $t.Length -le 300 -and $t -cmatch "[a-z]" -and $t -notmatch '(?i)^(exhibit|press release|news release|for immediate release|contacts?:|media|investors?|united states|securities and exchange commission|form (6|8)-k|current report|report of foreign private issuer|pursuant to|unaudited|signatures?|commission file|the securities|under the|securities exchange act|date of report|check the appropriate box|registrant|address of principal)\b' -and $t -notmatch '(?i)securities exchange act' -and $t -match '[a-z]') { return $t }
+  }
+  return $fallback
+}
+function Invoke-Edgar($src) {
+  if (-not $config.secContact) { throw "NO_SEC_CONTACT" }
+  $j = (Get-SecText $src.url) | ConvertFrom-Json
+  $r = $j.filings.recent; $n = 0; $cut = $nowUtc.AddDays(-60); $cik = [int64]$src.cik
+  for ($i = 0; $i -lt @($r.form).Count -and $n -lt $MaxArticlesPerSource; $i++) {
+    $form = $r.form[$i]; if ($form -notin @("8-K", "6-K")) { continue }
+    if ([datetime]::Parse($r.filingDate[$i]) -lt $cut) { break }
+    $acc = $r.accessionNumber[$i] -replace '-', ''; $base = "https://www.sec.gov/Archives/edgar/data/$cik/$acc"
+    $filingUrl = "$base/$($r.primaryDocument[$i])"
+    if ($seen.ContainsKey($filingUrl) -or ($items | Where-Object { $_.url -like "$base/*" } | Select-Object -First 1)) { continue }
+    # 8-K: only news-type items - 2.02 results, 7.01 Regulation FD, 8.01 other events (skips governance filings)
+    if ($form -eq "8-K" -and $r.items[$i] -and $r.items[$i] -notmatch '2\.02|7\.01|8\.01') { $seen[$filingUrl] = $true; continue }
+    try {
+      $idx = (Get-SecText "$base/index.json") | ConvertFrom-Json
+      $htm = @($idx.directory.item | Where-Object { $_.name -match '(?i)\.html?$' -and $_.name -notmatch '(?i)index' -and $_.name -ne $r.primaryDocument[$i] })
+      $ex = @($htm | Where-Object { $_.name -match '(?i)(ex|exhibit|^a|^d|_)[-_]?99[-_.]?1|ex-?99\.?1\b|dex991' }) | Select-Object -First 1
+      if (-not $ex) { $ex = @($htm | Where-Object { $_.name -match '(?i)(ex|exhibit|^a|^d)[-_]?99' }) | Select-Object -First 1 }
+      if (-not $ex) { $ex = @($idx.directory.item | Where-Object { $_.name -eq $r.primaryDocument[$i] }) | Select-Object -First 1 }
+      $docUrl = if ($ex) { "$base/$($ex.name)" } else { $filingUrl }
+      $html = Get-SecText $docUrl
+      $text = Remove-Html $html
+      $text = $text -replace '(?is)^.{0,2500}?(?:Form 20-F or Form 40-F\.?|Indicate by check mark[^.]*\.|Item 9\.01[^.]*\.)\s*(?:Form 20-F\s*\S*\s*Form 40-F\s*\S*)?\s*', ''
+      if ($text.Length -lt 300) { $seen[$filingUrl] = $true; continue }
+      $title = $null
+      if ($text -match '(?i)INDEX TO EXHIBITS\s*1\.\s*(.{20,250}?)\s+\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+20\d\d') { $title = $Matches[1].Trim() }
+      if (-not $title -and $text -match '(?i)Item\s+(8\.01|7\.01|2\.02)\.?\s+[^.]{3,80}\.\s*(.{30,250}?\.)\s') { $title = $Matches[2].Trim() }   # 8-K without a separate release
+      if (-not $title) { $title = Find-SecHeadline $html ("{0} {1} filing - {2}" -f $src.company, $form, $r.filingDate[$i]) }
+      if (Add-Item $src $docUrl $title $text ($r.filingDate[$i] + "T12:00:00Z") ("SEC EDGAR " + $form)) { $n++ }
+      $seen[$filingUrl] = $true
+    } catch { Write-Log ("   filing failed: {0} ({1})" -f $filingUrl, $_.Exception.Message) }
+  }
+  return $n
+}
+
+# Fallback for a company newsroom that refuses automated access (HTTP 403 or a bot-check page):
+# the site itself is NOT retried or bypassed. Instead its pages are found through Google News limited to
+# that company's own site (titles, dates and links only - the same public index any reader can search).
+function Test-JobOrFiling([string]$t) {
+  # SEC filings and job adverts that a company's own site also publishes
+  if ($t -match '(?i)^(Form\s+)?(10-[KQ]|8-K|6-K|20-F|S-\d|DEF 14A)\b|\bfiled \d') { return $true }
+  $role = '(?i)\b(Director|Manager|Scientist|Specialist|Liaison|Recruiter|Associate|Engineer|Analyst|Intern(ship)?|Coordinator|Representative|Technician|Consultant|Administrator|Assistant|Lead|Head|Fellow|Planner|Partner|Sr\.?|Senior)\b'
+  $news = '(?i)\b(announc\w*|approv\w*|appoint\w*|names?|named|receiv\w*|reports?|results?|data|phase|trial|study|launch\w*|acquir\w*|agreement|collaborat\w*|presents?|granted|met|meets|positive|FDA|EMA|CHMP|quarter)\b'
+  if ($t -match $role -and $t -notmatch $news) { return $true }
+  if ($t -match '(?i)\s(at|-)\s+(AstraZeneca|Pfizer|BioNTech|Jazz|Zai Lab|Bristol|PharmaMar)\s*$' -and $t -notmatch $news) { return $true }
+  if ($t -match ' - [A-Z][a-z]+(\s[A-Z][a-z]+)?, [A-Z]{2}$') { return $true }   # "... - Erie, PA" = job location
+  return $false
+}
+function Invoke-SiteFallback($src) {
+  $h = ([Uri]$src.url).Host -replace '^www\.', ''
+  $parts = $h.Split('.'); $domain = if ($parts.Count -gt 2) { ($parts[-2..-1]) -join '.' } else { $h }
+  $noise = '(?i)\b(jobs?|careers?|job details|vacanc|privacy|cookie|terms of use|sec filings|annual reports?|investor relations$|home$|contact|sitemap|leadership team|board of directors|webcast|presentation|events? calendar|annual general meeting|dividend)\b'
+  $n = 0
+  foreach ($site in @($h, $domain) | Select-Object -Unique) {
+    $q = "site:$site when:30d"
+    $copy = $src.PSObject.Copy()
+    $copy.url = "https://news.google.com/rss/search?q=" + [Uri]::EscapeDataString($q) + "&hl=en-US&gl=US&ceid=US:en"
+    [xml]$x = Get-Url $copy.url
+    foreach ($e in @($x.rss.channel.item)) {
+      if (-not $e) { continue }
+      $title = (Remove-Html ([string]$e.title)) -replace '\s+[-–]\s+[^-–]{2,40}$', ''   # drop the " - Company" suffix Google adds
+      if ($title.Length -lt 25 -or $title -match $noise -or (Test-JobOrFiling $title)) { continue }
+      if (Add-Item $copy ([string]$e.link) $title "" ([string]$e.pubDate) "Google News (site:$site) - newsroom refuses automated access") { $n++ }
+    }
+    $sourceStatus[$src.id].method = "Google News, limited to $site (newsroom refuses automated access)"
+    if ($n -ge 3) { break }
+  }
+  return $n
+}
+
 # ---------- run ----------
 $run = [pscustomobject]@{ started = $runStamp; finished = ""; ok = 0; failed = 0; blocked = 0; newItems = 0 }
 foreach ($src in $config.sources) {
@@ -313,14 +443,23 @@ foreach ($src in $config.sources) {
   $sourceStatus[$src.id] = $st
   Write-Log ("{0}  ({1})" -f $src.name, $src.url)
   try {
-    $n = if ($src.method -eq "rss") { Invoke-Rss $src } else { Invoke-Newsroom $src }
+    $n = if ($src.method -eq "rss") { Invoke-Rss $src } elseif ($src.method -eq "edgar") { Invoke-Edgar $src } else {
+      try { Invoke-Newsroom $src } catch {
+        # 403/401, or a JavaScript bot-check page (shows up as an unfollowable 307/302 redirect)
+        if ($src.cat -eq "Company" -and $_.Exception.Message -match '\(40[13]\)|\(30[27]\)|BLOCKED_ROBOTS') {
+          Write-Log ("   Newsroom refused automated access ({0}) - using Google News limited to the company's site" -f $_.Exception.Message)
+          $st.linksFound = $null; Invoke-SiteFallback $src
+        } else { throw }
+      }
+    }
     $st.status = if ($src.method -ne "rss" -and $st.linksFound -eq 0) { "No articles found" } else { "OK" }
     if ($st.status -eq "OK") { $st.lastOk = $runStamp } else { $st.error = "Page reached, but no article links found (list is probably built by JavaScript and no sitemap/feed was found). Add the company's RSS feed or a press-release wire." }
     $st.newItems = $n; $run.ok++; $run.newItems += $n
     Write-Log ("   OK - {0} new item(s)" -f $n)
   } catch {
     $msg = $_.Exception.Message
-    if ($msg -eq "BLOCKED_ROBOTS") { $st.status = "Blocked"; $st.error = "robots.txt disallows this page - not collected. Use the company's RSS feed, a press-release wire, or add items manually."; $run.blocked++ }
+    if ($msg -eq "NO_SEC_CONTACT") { $st.status = "Needs contact email"; $st.error = "SEC EDGAR asks automated readers for a contact email - set it in the dashboard (Settings > General)."; $run.failed++ }
+    elseif ($msg -eq "BLOCKED_ROBOTS") { $st.status = "Blocked"; $st.error = "robots.txt disallows this page - not collected. Use the company's RSS feed, a press-release wire, or add items manually."; $run.blocked++ }
     elseif ($msg -match '\(429\)') { $st.status = "Rate-limited"; $st.error = "Site asked us to slow down (HTTP 429). Will retry on the next run."; $run.failed++ }
     elseif ($msg -match '\(403\)|\(401\)') { $st.status = "Blocked"; $st.error = "Site refused automated access ($msg). Not bypassed. Use the company's RSS feed, a press-release wire, or add items manually."; $run.blocked++ }
     else { $st.status = "Failed"; $st.error = $msg; $run.failed++ }

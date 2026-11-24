@@ -23,16 +23,16 @@ const cfgTab = t => () => { S.stab = t; rSettings(); };
 /* One primary location per feature. Tabs with a 4th element `true` are hidden routes (reached by a button, not shown as tabs). */
 const NAV = [
   { k: "dash", label: "Dashboard", tabs: [["main", "Dashboard", () => pDashboard()]] },
-  { k: "news", label: "News & Alerts", tabs: [["latest", "Latest News", () => rNews()], ["review", "Needs verification", () => rReview()], ["alerts", "Alert History", () => pAlertHistory()], ["saved", "Saved articles", () => pSaved()], ["search", "Search results", () => pSearch(), true]] },
+  { k: "news", label: "News & Alerts", tabs: [["latest", "Latest News", () => rNews()], ["alerts", "Alert History", () => pAlertHistory()], ["saved", "Saved articles", () => pSaved()], ["search", "Search results", () => pSearch(), true]] },
   { k: "intel", label: "Company & Asset Intelligence", tabs: [["companies", "Companies", () => rCompanies()], ["assets", "Assets", () => rAssets()], ["pipeline", "Pipeline", () => pPipeline()], ["earnings", "Earnings Calls", () => rEarnings()]] },
   { k: "reports", label: "Reports & Analytics", tabs: [["reports", "Reports", () => rReports()], ["trends", "Trends", () => pTrends()]] },
-  { k: "config", label: "Monitoring Setup", tabs: [["profiles", "Profiles", cfgTab("profiles")], ["sources", "Collector & Run Log", cfgTab("sources")], ["alerts", "Categories & Scoring", cfgTab("alerts")], ["import", "Import", cfgTab("import"), true]] }
+  { k: "config", label: "Monitoring Setup", tabs: [["profiles", "Profiles", cfgTab("profiles")], ["import", "Import", cfgTab("import"), true]] }
 ];
-const MORE = { k: "settings", label: "Settings", tabs: [["general", "General", () => pAppSettings()], ["data", "Data", () => wrapSettings("Data", "Backup, restore or clear the data stored on this PC.", sData)]] };
+const MORE = { k: "settings", label: "Settings", tabs: [["general", "General", () => pAppSettings()], ["summary", "Summary", () => pSummaryFormats()], ["rules", "Alert rules", () => pRules()], ["data", "Data", () => wrapSettings("Data", "Backup, restore or clear the data stored on this PC.", sData)]] };
 const ALL_SECTIONS = [...NAV, MORE];
 /* old page keys used by links inside pages (KPI tiles, "back" buttons) */
-const LEGACY = { overview: ["dash", "main"], dash: ["dash", "main"], news: ["news", "latest"], trials: ["news", "latest"], readouts: ["news", "latest"], regulatory: ["news", "latest"], bd: ["news", "latest"], earnings: ["intel", "earnings"], companies: ["intel", "companies"], assets: ["intel", "assets"], review: ["news", "review"], reports: ["reports", "reports"], settings: ["config", "profiles"] };
-const CFG_LEGACY = { collector: "sources", log: "sources", categories: "alerts", scoring: "alerts", companies: "profiles", keywords: "profiles", assets: "profiles", data: null };
+const LEGACY = { overview: ["dash", "main"], dash: ["dash", "main"], news: ["news", "latest"], trials: ["news", "latest"], readouts: ["news", "latest"], regulatory: ["news", "latest"], bd: ["news", "latest"], earnings: ["intel", "earnings"], companies: ["intel", "companies"], assets: ["intel", "assets"], review: ["news", "latest"], reports: ["reports", "reports"], settings: ["config", "profiles"] };
+const CFG_LEGACY = { collector: "sources", log: "sources", categories: "profiles", scoring: "profiles", companies: "profiles", keywords: "profiles", assets: "profiles", data: null };
 function parseRoute() {
   const [sec, tab, ...rest] = (location.hash.replace(/^#\/?/, "") || "dash/main").split("/");
   const S0 = ALL_SECTIONS.find(s => s.k === sec) || NAV[0];
@@ -49,13 +49,12 @@ window.addEventListener("hashchange", () => { closeDrawer(); render(); });
 function renderShell(route) {
   const collapsed = S.app && S.app.collapsed;
   $("#layout").classList.toggle("collapsed", !!collapsed);
-  const reviewN = S.events ? applyFilters(scopeEvents(), { keepAll: true }).filter(e => e.verification !== "Primary confirmed").length : 0;
   const alertsN = (S.alerts || []).filter(a => Date.now() - new Date(a.at) < 86400000 && (S.pid === "all" || a.profileId === S.pid)).length;
   $("#nav").innerHTML = `<div class="navlist">${NAV.map(n => `<button class="nb ${route.sec === n.k ? "active" : ""}" data-go="${n.k}" title="${esc(n.label)}">${ICON[n.k]}<span class="lbl">${esc(n.label)}</span></button>`).join("")}</div>
     <div class="navfoot"><button class="nb ${route.sec === "settings" ? "active" : ""}" data-go="settings/general" title="Settings">${ICON.settings}<span class="lbl">Settings</span></button>
     <button class="nb" id="collapseBtn" title="${collapsed ? "Expand sidebar" : "Collapse sidebar"}">${collapsed ? ICON.expand : ICON.collapse}<span class="lbl">Collapse</span></button></div>`;
   const sec = ALL_SECTIONS.find(s => s.k === route.sec);
-  $("#tabbar").innerHTML = `<span class="sect">${esc(sec.label)}</span>${sec.tabs.filter(t => !t[3]).length > 1 ? sec.tabs.filter(t => !t[3] || t[0] === route.tab).map(t => `<button class="${route.tab === t[0] && !route.ent ? "active" : ""}" data-go="${sec.k}/${t[0]}">${esc(t[1])}${sec.k === "news" && t[0] === "review" && reviewN ? ` <span class="tcnt">${reviewN}</span>` : ""}</button>`).join("") : ""}`;
+  $("#tabbar").innerHTML = `<span class="sect">${esc(sec.label)}</span>${sec.tabs.filter(t => !t[3]).length > 1 ? sec.tabs.filter(t => !t[3] || t[0] === route.tab).map(t => `<button class="${route.tab === t[0] && !route.ent ? "active" : ""}" data-go="${sec.k}/${t[0]}">${esc(t[1])}</button>`).join("") : ""}`;
   $("#collapseBtn").onclick = async () => { S.app.collapsed = !S.app.collapsed; await db.setMeta("appSettings", S.app); renderShell(route); };
 }
 document.addEventListener("click", e => {
@@ -106,6 +105,10 @@ function pSearch() {
 
 /* ---------------- Company & Asset Intelligence ---------------- */
 const PHASES = ["Phase 1", "Phase 2", "Phase 3", "Approved"];
+const PHASE_OPTS = ["Preclinical / Early assets", "Phase 1", "Phase 2", "Phase 3", "Approved"];
+/* "Preclinical / Early assets": preclinical, IND-stage, Phase 0 / Early Phase 1, or early-development events without a stated phase */
+const isEarly = (ph, et) => /preclinical|early phase 1|phase 0|\bIND\b|discovery/i.test(ph || "") || ((!ph || ph === "Not reported") && ["early_development", "pipeline_addition"].includes(et));
+const phaseMatch = (want, ph, et) => !want || (want === "Preclinical / Early assets" ? isEarly(ph, et) : (ph || "").includes(want));
 function assetStatus(a) {
   const names = assetNames(a);
   const trials = S.trials.filter(t => names.some(n => hasTerm([...t.current.interventions, ...t.current.interventionAliases, t.current.title].join(" | "), n)));
@@ -187,10 +190,13 @@ function pAppSettings() {
     <label>Collect automatically on open</label><label class="small"><input type="checkbox" id="asAuto" ${a.autoRun !== false ? "checked" : ""}> run due profiles when the dashboard opens</label>
     <label>Sidebar</label><label class="small"><input type="checkbox" id="asColl" ${a.collapsed ? "checked" : ""}> collapsed (icons only)</label>
     <label>Colour theme</label><div class="themes">${Object.entries(THEMES).map(([k, t]) => `<button class="theme ${themeKey() === k ? "on" : ""}" data-theme="${k}" title="${esc(t.name)}"><span class="sw"><i style="background:${t.hdr}"></i><i style="background:${t.accent}"></i><i style="background:${t.ramp[3]}"></i><i style="background:${t.soft}"></i></span>${esc(t.name)}</button>`).join("")}<div class="small muted" style="width:100%">Applies immediately; charts follow the theme.</div></div>
+    <label>Contact email for SEC filings</label><div><input class="in" id="asSec" type="email" value="${esc(a.secContact || "")}" placeholder="e.g. ci-team@yourcompany.com" style="width:280px"><div class="small muted">The SEC asks automated readers to say who is asking. This email is sent to sec.gov with each request for the official filings of Pfizer, BMS, Jazz, Zai Lab, BioNTech and AstraZeneca. A team mailbox is best. Leave empty to skip SEC filings.</div></div>
     <label></label><div><button class="btn primary" id="asSave">Save</button> <span id="asMsg" class="small"></span></div></div></div>`;
   if (a.defaultScope) $("#asScope").value = a.defaultScope;
   $$("[data-theme]").forEach(b => b.onclick = async () => { S.app.theme = b.dataset.theme; applyTheme(S.app.theme); await db.setMeta("appSettings", S.app); render(); });
-  $("#asSave").onclick = async () => { Object.assign(S.app, { defaultDate: $("#asDate").value, defaultScope: $("#asScope").value, autoRun: $("#asAuto").checked, collapsed: $("#asColl").checked }); await db.setMeta("appSettings", S.app); renderShell(parseRoute()); $("#asMsg").innerHTML = '<span class="pill v-ok">Saved</span>'; };
+  $("#asSave").onclick = async () => { const sec = $("#asSec").value.trim(); if (sec && !EMAIL_RX.test(sec)) { $("#asMsg").innerHTML = '<span class="pill v-bad">Check the SEC contact email</span>'; return; }
+    Object.assign(S.app, { defaultDate: $("#asDate").value, defaultScope: $("#asScope").value, autoRun: $("#asAuto").checked, collapsed: $("#asColl").checked, secContact: sec }); await db.setMeta("appSettings", S.app); renderShell(parseRoute());
+    const w = await writeCollectorConfig(); $("#asMsg").innerHTML = `<span class="pill v-ok">Saved</span>${sec && !w ? ' <span class="small muted">Allow sending from this browser (Email alerts below) so the collector receives the SEC email.</span>' : ""}`; };
   const box = document.createElement("div"); $("#main").appendChild(box);
   const drawMail = () => { box.innerHTML = mailSettingsCard(); bindMailSettings(drawMail); };
   loadOutbox().then(drawMail);

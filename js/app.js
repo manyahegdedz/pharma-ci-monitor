@@ -6,8 +6,8 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uniq = a => [...new Set(a.filter(x => x && x !== "Not reported"))].sort((a, b) => String(a).localeCompare(String(b)));
 /* plain-language labels for internal states (the stored values stay the same) */
-const BAND_T = { Critical: "Needs attention now – e.g. a major readout, approval or rejection, safety issue, trial stop or large deal",
-  High: "Important – e.g. phase progression, new trial, regulatory submission", Medium: "Worth knowing – e.g. conference data, corporate news", Low: "Background information", None: "" };
+const BAND_T = { High: "Emailed at once – e.g. a regulatory decision, pivotal readout, safety action, trial stopped, major deal or pivotal timeline shift",
+  Medium: "Daily digest – e.g. regulatory milestone, early-phase data, trial registry change, guideline update, earnings, smaller deal", Low: "Weekly digest – publications, company news, preclinical, biosimilars", Critical: "", None: "" };
 const VER_L = { "Primary confirmed": "Confirmed", "Secondary only": "Press only", "Conflicting": "Sources disagree", "Unverified": "Unverified" };
 const VER_T = { "Primary confirmed": "Confirmed by an official source: the company, a regulator or the trial registry",
   "Secondary only": "Reported only by trade press or news sites – not yet confirmed by an official source", "Conflicting": "Sources report different facts – check before use", "Unverified": "No source has confirmed this yet" };
@@ -39,22 +39,33 @@ async function boot() {
   for (const p of S.profiles) { migrateProfile(p); if (addCos && p.id === "P-sclc") addSclcCompanies(p); await db.put("profiles", p); }
   if (addCos) await db.setMeta("migr-sclc-companies", true);
   if (!S.profiles.some(p => p.kind === "global")) { const g = seedGlobalProfile(); await db.put("profiles", g); S.profiles.unshift(g); }
+  // one-time: a second indication profile (NSCLC) so the app is indication-wise out of the box
+  if (!(await db.getMeta("seed-nsclc", false))) {
+    if (!S.profiles.some(p => p.id === "P-nsclc" || /non-small/i.test(p.name))) { const n = migrateProfile(seedNsclcProfile()); await db.put("profiles", n); S.profiles.push(n); }
+    await db.setMeta("seed-nsclc", true);
+  }
   S.profiles.sort((a, b) => (a.kind === "global" ? -1 : b.kind === "global" ? 1 : a.name.localeCompare(b.name)));
-  applyEventCustomisation(await db.getMeta("eventCustom", null));
+  applyEventCustomisation(null);   // built-in categories and priority rules
   S.app = Object.assign({ defaultDate: "30", defaultScope: "", autoRun: true, collapsed: false }, await db.getMeta("appSettings", {}));
   applyTheme(S.app.theme);
   S.pid = S.app.defaultScope || await db.getMeta("activeProfile", S.profiles[0].id);
   S.f.date = S.app.defaultDate || "30";
-  S.cfg = Object.assign(structuredClone(DEFAULT_SCORING), await db.getMeta("scoring", {}));
+  S.cfg = structuredClone(DEFAULT_SCORING);
   S.views = await db.all("views");
+  S.sumTpl = await db.getMeta("summaryTemplates", {});
+  S.extTrials = await db.getMeta("extTrials", []);
+  await loadAreas();   // the user's own summary, tier map, rules and thresholds (empty = team default)
+  S.sumFormats = await db.getMeta("summaryFormats", { list: [], active: "default" });
+  if (!(S.app.email || {}).since) { S.app.email = { ...(S.app.email || {}), since: new Date().toISOString() }; await db.setMeta("appSettings", S.app); }   // email only alerts raised from now on
   S.welcomed = await db.getMeta("welcomed", false);
-  await syncSentLog();
+  await syncSentLog(); startMailWatch();
   await importCollected();
+  try { await autoImportRegistries(); } catch (e) { console.warn("registry files", e); }   // data/registry/*.csv|xlsx|xml
   await rebuild(); render();
   const last = await db.getMeta("lastBrowserRun", null);
   // each profile follows its own monitoring frequency
   const due = [];
-  for (const p of S.profiles.filter(p => p.active)) { const lr = await db.getMeta("lastRun-" + p.id, last); if (!lr || Date.now() - new Date(lr) > (p.frequencyHours || 6) * 3600000) due.push(p); }
+  for (const p of S.profiles.filter(p => p.active)) { const lr = await db.getMeta("lastRun-" + p.id, last); if (!lr || Date.now() - new Date(lr) > (p.frequencyHours || 12) * 3600000) due.push(p); }
   if (due.length && S.app.autoRun !== false) runNow(due);
 }
 
@@ -67,6 +78,7 @@ async function runNow(only) {
   if (first) $("#main").innerHTML = loadingCard("Starting…");
   try {
     say("Importing local collector output…"); await importCollected();
+    try { await autoImportRegistries(); } catch { /* no folder permission yet */ }
     await runBrowserCollection(only || S.profiles.filter(p => p.active), say); // paused profiles are not collected
     pr.textContent = "Analysing…"; await rebuild(); render();
   } catch (e) { alert("Collection error: " + e.message); }
@@ -88,17 +100,13 @@ async function rebuild() {
       // Global = its own scan of every stored article + all registry/label events of the indication profiles (referenced, not copied as new records)
       const own = buildNewsEvents(raws, p, S.cfg, byNct, S.notes, S.profiles);
       const reg = [...new Map(S.events.filter(e => e.kind !== "News" && !e.untracked).map(e => [e.id, { ...e, profileId: p.id, viaProfile: e.profileName }])).values()];
-      evs = [...own, ...reg];
-    } else evs = [...buildNewsEvents(raws, p, S.cfg, byNct, S.notes, S.profiles), ...buildTrialEvents(trials, S.snaps, p, S.cfg, S.notes), ...buildLabelEvents(labels, p, S.cfg, S.notes)];
+      const regIds = new Set(reg.map(e => e.id));
+      evs = [...own, ...reg, ...buildExtTrialEvents(p, S.cfg, S.notes).filter(e => !regIds.has(e.id))];
+    } else evs = [...buildNewsEvents(raws, p, S.cfg, byNct, S.notes, S.profiles), ...buildTrialEvents(trials, S.snaps, p, S.cfg, S.notes), ...buildLabelEvents(labels, p, S.cfg, S.notes), ...buildExtTrialEvents(p, S.cfg, S.notes)];
     evs = evs.filter(e => !e.untracked);   // categories switched off in the profile's event settings
     evs.forEach(e => {
       e.profileName = e.viaProfile ? `${p.name} (from ${e.viaProfile})` : p.name;
-      // notification preferences per profile: minimum priority and Real-time / Daily / Weekly delivery
-      const a = p.alerts || {};
-      if (e.route === "Immediate alert") {
-        if (RANK[e.band] < RANK[a.minBand || "High"] || (e.band === "Critical" && a.critical === false) || (e.band === "High" && a.high === false)) e.route = "Daily digest";
-        else if (a.frequency && a.frequency !== "Real-time") e.route = `${a.frequency} (alert batched)`;
-      }
+      // High items alert immediately (bell + email); Medium goes to the daily digest, Low to the weekly digest
     });
     S.events.push(...evs);
     S.discByProfile[p.id] = discover(trials, evs, p);
@@ -106,9 +114,10 @@ async function rebuild() {
   S.raws = raws.length; S.rawList = raws;
   S.earnings = await db.all("earnings");
   // alert history: every event that qualifies for an alert is logged once (first time it qualified)
-  const known = new Set((await db.all("alerts")).map(a => a.eventId));
-  const fresh = S.events.filter(e => /Immediate alert|alert batched/.test(e.route) && !known.has(e.id))
-    .map(e => ({ eventId: e.id, profileId: e.profileId, band: e.band, headline: e.headline, eventLabel: e.eventLabel, route: e.route, at: new Date().toISOString(), channel: "Email draft (review mode)", status: "Draft – not sent" }));
+  const known = new Map((await db.all("alerts")).map(a => [a.eventId, a]));
+  const isUpd = e => e.docUpdated && e.updatePriority && RANK[e.updatePriority] >= RANK.High && known.has(e.id) && known.get(e.id).updateKey !== e.updateKey;
+  const fresh = S.events.filter(e => /Immediate alert|alert batched/.test(e.route) && (!known.has(e.id) || isUpd(e)))
+    .map(e => ({ eventId: e.id, profileId: e.profileId, band: e.band, headline: (e.docUpdated && known.has(e.id) ? "Updated: " : "") + e.headline, eventLabel: e.eventLabel, route: e.route, at: new Date().toISOString(), channel: "Email draft (review mode)", status: "Draft – not sent", updateKey: e.updateKey || "" }));
   if (fresh.length) await db.putMany("alerts", fresh);
   S.alerts = (await db.all("alerts")).sort((a, b) => (a.at < b.at ? 1 : -1));
   try { await queueEmails(fresh); } catch (e) { console.warn("email queue", e); }
@@ -137,11 +146,11 @@ const evDate = e => e.published || e.firstSeen;
 function applyFilters(list, opt = {}) {
   // opt.ignore: filter keys a page does not use (e.g. ["date"] where the page has its own period)
   const f = opt.ignore ? { ...S.f, ...Object.fromEntries(opt.ignore.map(k => [k, k === "date" ? "all" : k === "sort" ? "date" : ""])) } : S.f, q = f.q.trim().toLowerCase(), since = f.date === "all" ? 0 : Date.now() - (+f.date) * 86400000;
-  return list.filter(e => (f.showAll || opt.keepAll || e.relevance === "Relevant") && !e.dismissed &&
+  return list.filter(e => (f.showAll || opt.keepAll || e.relevance === "Relevant") && !e.dismissed && e.verification === "Primary confirmed" &&
     (!since || new Date(evDate(e)) >= since || new Date(e.firstSeen) >= since) &&
     (!f.company || e.companies.includes(f.company)) && (!f.asset || e.assets.includes(f.asset) || e.trackedAssets.includes(f.asset)) &&
-    (!f.subtype || e.subtypes.includes(f.subtype)) && (!f.phase || (e.phase || "").includes(f.phase)) && (!f.etype || e.eventType === f.etype) &&
-    (!f.band || (f.band === "Critical & High" ? (e.band === "Critical" || e.band === "High") : e.band === f.band)) && (!f.stype || e.sources.some(s => s.type === f.stype) && (f.stype !== "Secondary" || e.verification === "Secondary only")) &&
+    (!f.subtype || e.subtypes.includes(f.subtype)) && phaseMatch(f.phase, e.phase, e.eventType) && (!f.etype || e.eventType === f.etype) &&
+    (!f.band || e.band === (f.band === "Critical & High" ? "High" : f.band)) && (!f.stype || e.sources.some(s => s.type === f.stype) && (f.stype !== "Secondary" || e.verification === "Secondary only")) &&
     (!f.novelty || e.novelty === f.novelty) && (!f.ver || e.verification === f.ver) && (!f.rev || (f.rev === "Saved" ? noteOf(e).saved : f.rev === "Reviewed" ? isReviewed(e) : !isReviewed(e))) && (!f.ta || (e.ta || "").includes(f.ta)) &&
     (!f.cat || (f.cat === "Trials" ? e.kind === "Registry" : e.category === f.cat && e.kind !== "Registry")) && (!f.kw || (e.matched || []).some(m => m.term.toLowerCase() === f.kw.toLowerCase())) && (!f.src || e.sources.some(s => s.name.includes(f.src))) &&
     (!q || [e.headline, e.companies.join(" "), e.assets.join(" "), e.trialIds.join(" "), e.text || "", e.targets.join(" ")].join(" ").toLowerCase().includes(q)))
@@ -152,7 +161,7 @@ function applyFilters(list, opt = {}) {
 /* shared filters applied to ClinicalTrials.gov records (trials have no priority, event type, keyword or source) */
 function trialMatch(t, ps = activeProfiles()) {
   const f = S.f, r = t.current;
-  if (f.phase && !r.phase.includes(f.phase)) return false;
+  if (f.phase && !phaseMatch(f.phase, r.phase)) return false;
   if (f.company) { const c = S.profiles.flatMap(p => p.companies).find(x => x.name === f.company), names = c ? companyNames(c) : [f.company];
     if (!names.some(n => [r.sponsor, ...r.collaborators].some(x => x.toLowerCase().includes(n.toLowerCase())))) return false; }
   if (f.asset) { const a = S.profiles.flatMap(p => p.assets).find(x => x.name === f.asset), names = a ? assetNames(a) : [f.asset];
@@ -174,27 +183,25 @@ const fc = (key, cap, on, options) => `<label class="fc ${on ? "on" : ""}"><span
 function filterBar() {
   // source, source type, sort order and "include mention-only" were removed from the bar: keep them neutral
   // (a saved view or older state could still carry them and would otherwise filter invisibly)
-  Object.assign(S.f, { src: "", stype: "", sort: "date", showAll: false, ta: "", ver: "", rev: "" });   // filters no longer offered in the bar
+  Object.assign(S.f, { src: "", stype: "", sort: "date", showAll: false, ta: "", ver: "", rev: "", novelty: "" });   // filters no longer offered in the bar
   const ev = scopeEvents(), f = S.f;
   const views = (S.views || []).filter(v => v.profileId === S.pid);
   // every filter is always visible; filters that are set turn into blue pills and are listed as removable chips below
   const DATE_L = { "1": "Last 24 h", "7": "Last 7 days", "30": "Last 30 days", "90": "Last 90 days", "365": "Last 12 months", all: "All history" };
   const CHIP = [["date", f.date !== "30" ? DATE_L[f.date] : ""], ["band", f.band && f.band + " priority"], ["company", f.company], ["asset", f.asset],
-    ["etype", f.etype && ((EVENT_TYPES[f.etype] || {}).label || f.etype)], ["kw", f.kw && `Keyword: ${f.kw}`], ["subtype", f.subtype], ["phase", f.phase],
-    ["novelty", f.novelty && (NOV_L[f.novelty] || f.novelty)]].filter(([, l]) => l);
+    ["etype", f.etype && ((EVENT_TYPES[f.etype] || {}).label || f.etype)], ["kw", f.kw && `Keyword: ${f.kw}`], ["subtype", f.subtype], ["phase", f.phase]].filter(([, l]) => l);
   const summary = CHIP.length ? `<span class="fsum-l">Showing</span>${CHIP.map(([k, l]) => `<span class="fchip">${esc(l)}<button data-fx="${k}" title="Remove this filter">×</button></span>`).join("")}<button class="flink" id="clearF">Clear all</button>` : "";
   return `<div class="fbar noprint">
     <span class="flabel"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Filters</span>
     <div class="fgrid">
     ${fc("date", "Period", f.date !== "30", [["1", "Last 24 h"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["365", "Last 12 months"], ["all", "All history"]].map(([v, l]) => `<option value="${v}" ${f.date === v ? "selected" : ""}>${l}</option>`).join(""))}
-    ${fc("band", "Priority", f.band, opts(["Critical & High", ...BANDS], f.band, "All"))}
+    ${fc("band", "Priority", f.band, opts(BANDS, f.band, "All"))}
     ${fc("company", "Company", f.company, opts(uniq(ev.flatMap(e => e.companies)), f.company, "All"))}
     ${fc("asset", "Drug", f.asset, opts(uniq(ev.flatMap(e => e.trackedAssets.concat(e.assets))), f.asset, "All"))}
     ${fc("etype", "Event type", f.etype, opts(uniq(ev.map(e => e.eventType)), f.etype, "All").replace(/>([a-z_]+)</g, (m, k) => ">" + esc((EVENT_TYPES[k] || {}).label || k) + "<"))}
     ${fc("kw", "Keyword", f.kw, opts(scopeKeywords(), f.kw, "All"))}
     ${fc("subtype", "Subtype", f.subtype, opts(uniq(activeProfiles().flatMap(p => p.indications.flatMap(i => i.subtypes.map(s => s.name)))), f.subtype, "All"))}
-    ${fc("phase", "Phase", f.phase, opts(["Phase 1", "Phase 2", "Phase 3", "Approved"], f.phase, "All"))}
-    ${fc("novelty", "Status", f.novelty, opts(NOVELTY, f.novelty, "All").replace(/>([^<]+)<\/option>/g, (m, l) => ">" + esc(NOV_L[l] || l) + "</option>"))}
+    ${fc("phase", "Phase", f.phase, opts(PHASE_OPTS, f.phase, "All"))}
     </div>
     <span class="fviews" title="Save the current filters as a preset and reuse them later"><label class="fc fcp"><span class="fcap">Preset</span><select id="viewSel" title="Filter presets">${opts(views.map(v => v.name), S.curView || "", views.length ? `None (${views.length} saved)` : "None")}</select></label>${S.curView ? `<button id="delView" class="vdel" title="Delete the preset “${esc(S.curView)}”">${IC.trash}</button>` : ""}<button id="saveView" title="Save the current filters as a preset">${IC.bookmark}</button></span>
   </div>
@@ -223,7 +230,7 @@ function render() {
   $("#profileSel").value = S.pid;
   const lastB = S.runs[0], col = S.collector;
   const ch = collectorHealth();
-  $("#hstatus").innerHTML = `Last API update: ${lastB ? fmtIST(lastB.finished) : "not run yet"}<br><a href="#/config/sources" class="hcol ${ch.level}" title="${esc(ch.text)} – click for the setup guide">Last collector run: ${col ? fmtIST(col.generatedAt) : "never"}${ch.level === "ok" ? "" : " " + IC.warn}</a>`;
+  $("#hstatus").innerHTML = `Last API update: ${lastB ? fmtIST(lastB.finished) : "not run yet"}<br><a href="#/settings/general" class="hcol ${ch.level}" title="${esc(ch.text)} – click for the setup guide">Last collector run: ${col ? fmtIST(col.generatedAt) : "never"}${ch.level === "ok" ? "" : " " + IC.warn}</a>`;
   const route = parseRoute();
   renderShell(route); updateBell();
   // one shared filter bar, frozen under the tabs on every data page (not on setup/settings pages)
@@ -320,7 +327,9 @@ function bars(map, type) { const e = Object.entries(map).sort((a, b) => b[1] - a
 const countBy = (arr, f) => arr.reduce((m, x) => { [].concat(f(x)).filter(Boolean).forEach(k => (m[k] = (m[k] || 0) + 1)); return m; }, {});
 
 const catChips = () => `<div class="steps noprint" style="margin-bottom:8px">${[["", "All"], ["Clinical", "Clinical"], ["Regulatory", "Regulatory"], ["BD", "Deals"], ["Commercial", "Commercial"], ["Scientific", "Scientific"], ["Corporate", "Corporate"], ["Trials", "Trial updates"]].map(([k, l]) => `<button data-cat="${k}" class="${(S.f.cat || "") === k ? "active" : ""}" ${k === "Trials" ? 'title="Changes detected in ClinicalTrials.gov records: new trials, status changes, date or enrolment changes, results posted, terminations"' : ""}>${l}</button>`).join("")}</div>`;
-const rNews = () => sectionPage("Latest news", "All relevant news, regulatory updates and trial-registry changes. Duplicate reports are merged – the official source is listed first.", e => true, { bd: S.f.cat === "BD", top: catChips(), bind: () => { $$("[data-cat]").forEach(b => b.onclick = () => { S.f.cat = b.dataset.cat; render(); }); } });
+const tierTabs = () => { const ev = applyFilters(scopeEvents(), { ignore: ["band"] });
+  return `<div class="ttabs noprint">${[["", "All"], ...BANDS.map(b => [b, b])].map(([k, l]) => `<button data-tier="${k}" class="${(S.f.band || "") === k ? "active" : ""} ${k ? "t-" + k : ""}">${l} <span class="tcnt">${k ? ev.filter(e => e.band === k).length : ev.length}</span></button>`).join("")}</div>`; };
+const rNews = () => sectionPage("Latest news", "All relevant news, regulatory updates and trial-registry changes. Duplicate reports are merged – the official source is listed first.", e => true, { bd: S.f.cat === "BD", top: tierTabs() + catChips(), bind: () => { $$("[data-cat]").forEach(b => b.onclick = () => { S.f.cat = b.dataset.cat; render(); }); $$("[data-tier]").forEach(b => b.onclick = () => { S.f.band = b.dataset.tier; S.curView = null; render(); }); } });
 
 /* ---- companies & assets ---- */
 function latestOf(ev, pred) { return ev.filter(pred).sort((a, b) => new Date(evDate(b)) - new Date(evDate(a)))[0]; }
@@ -333,7 +342,7 @@ function rCompanies() {
     return { c, n: mine.length, hi: mine.filter(x => RANK[x.band] >= 3).length, trials: S.trials.filter(t => names.some(n => t.current.sponsor.toLowerCase().includes(n.split(" ")[0]))).length, last: latestOf(mine, () => true) }; })
     .sort((a, b) => b.n - a.n || a.c.name.localeCompare(b.c.name));
   $("#main").innerHTML = `<h2>Companies</h2><p class="lead">Activity of the companies on your watchlist in the selected period. Click a company for its timeline, trials and sources. Newsroom URLs and other settings are in Monitoring Setup › Profiles.</p>
-    <div class="tablewrap"><table class="evt"><thead><tr><th>Company</th><th>Developments</th><th>Critical / High</th><th>Trials</th><th>Latest development</th><th>Profile</th></tr></thead><tbody>
+    <div class="tablewrap"><table class="evt"><thead><tr><th>Company</th><th>Developments</th><th>High</th><th>Trials</th><th>Latest development</th><th>Profile</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td><b>${ent("company", r.c.name)}</b></td><td>${r.n || '<span class="muted">0</span>'}</td><td>${r.hi ? `<span class="pill p-High">${r.hi}</span>` : '<span class="muted">0</span>'}</td><td>${r.trials || '<span class="muted">0</span>'}</td><td class="hl">${latestCell(r.last)}</td><td class="small muted">${esc(r.c.profile)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No companies on the watchlist yet.</td></tr>'}</tbody></table></div>
     ${disc.length ? `<details class="card fold" style="margin-top:12px"><summary><b>Discovered sponsors</b> <span class="muted">· ${disc.length} companies running trials in this indication that you don't track yet</span></summary>
     <div class="tablewrap" style="max-height:340px;margin-top:10px"><table><tr><th>Company</th><th>Trials</th><th>Phases</th><th></th></tr>
@@ -349,7 +358,7 @@ function rAssets() {
   $("#main").innerHTML = `<h2>Assets</h2><p class="lead">The drugs on your watchlist: highest development stage, activity in the selected period and the latest development. Click a drug for its timeline, trials and sources. Names, codes and targets are edited in Monitoring Setup › Profiles.</p>
     <div class="tablewrap"><table class="evt"><thead><tr><th>Drug</th><th>Company</th><th>Target</th><th>Highest stage</th><th>Developments</th><th>Active trials</th><th>Latest development</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td><b>${ent("asset", r.a.name)}</b>${r.a.focus ? ' <span class="tag">focus</span>' : ""}</td><td class="small">${ent("company", r.a.company) || '<span class="muted">—</span>'}</td><td class="small">${esc(r.a.target || "—")}</td>
-      <td><span class="stage s${Math.max(0, PHASES.indexOf(r.st.top))}">${esc(r.st.top)}</span></td><td>${r.n || '<span class="muted">0</span>'}${r.hi ? ` <span class="pill p-High" title="Critical or high">${r.hi}</span>` : ""}</td><td>${r.st.active.length || '<span class="muted">0</span>'}</td><td class="hl">${latestCell(r.last)}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">No drugs on the watchlist yet.</td></tr>'}</tbody></table></div>
+      <td><span class="stage s${Math.max(0, PHASES.indexOf(r.st.top))}">${esc(r.st.top)}</span></td><td>${r.n || '<span class="muted">0</span>'}${r.hi ? ` <span class="pill p-High" title="High priority">${r.hi}</span>` : ""}</td><td>${r.st.active.length || '<span class="muted">0</span>'}</td><td class="hl">${latestCell(r.last)}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">No drugs on the watchlist yet.</td></tr>'}</tbody></table></div>
     ${disc.length ? `<details class="card fold" style="margin-top:12px"><summary><b>Discovered drugs</b> <span class="muted">· ${disc.length} found in trials or news that you don't track yet</span></summary>
     <div class="tablewrap" style="max-height:360px;margin-top:10px"><table><tr><th>Drug / intervention</th><th>Sponsor</th><th>Trials</th><th>News</th><th>Phases</th><th></th></tr>
     ${disc.slice(0, 120).map(a => `<tr><td>${ent("asset", a.name)}</td><td class="small">${esc(a.sponsor)}</td><td>${a.trials}</td><td>${a.news}</td><td class="small">${esc(a.phases)}</td><td><button class="btn sm" data-addas="${esc(a.name)}" data-co="${esc(a.sponsor)}" data-p="${a.profileId}">+ Track</button></td></tr>`).join("")}</table></div></details>` : ""}`;
@@ -365,6 +374,7 @@ function entityView(kind, name) {
   const trials = S.trials.filter(t => ps.some(p => t.profileIds.includes(p.id))).filter(t => kind === "asset" ? names.some(n => hasTerm([...t.current.interventions, ...t.current.interventionAliases, t.current.title].join(" | "), n)) : names.some(n => t.current.sponsor.toLowerCase().includes(n.toLowerCase()) || t.current.collaborators.some(x => x.toLowerCase().includes(n.toLowerCase()))));
   const companyAssets = kind === "company" ? ps.flatMap(p => p.assets).filter(x => x.company === name || (x.partners || []).includes(name)) : [];
   $("#main").innerHTML = `<div class="flex"><button class="btn sm" data-sec="${kind === "asset" ? "assets" : "companies"}">← back</button><h2 style="margin:0">${esc(name)}</h2><span class="tag">${kind}</span>${(a && !a.name) || (!a && !c) ? '<span class="tag">not on watchlist</span>' : ""}</div>
+    ${kind === "asset" ? `<div class="card" style="margin-top:10px">${registryLinks([...((a && a.codes) || []), name])}</div>` : ""}
     <div class="grid two" style="margin-top:10px"><div class="card"><h3>Profile</h3><div class="kv">
       ${kind === "asset" ? `<div>Aliases / codes</div><div>${esc(((a && a.aliases) || []).join(", ") || "—")}</div><div>Company</div><div>${a ? ent("company", a.company) : "—"} ${a && a.partners ? "with " + a.partners.map(x => ent("company", x)).join(", ") : ""}</div><div>Target / MoA</div><div>${esc((a && a.target) || uniq(ev.flatMap(e => e.targets)).join(", ") || "Not reported")}</div><div>Modality</div><div>${esc((a && a.modality) || "Not reported")}</div>`
       : `<div>Aliases</div><div>${esc(((c && c.aliases) || []).join(", ") || "—")}</div><div>Newsroom</div><div>${c && c.newsroom ? `<a href="${esc(c.newsroom)}" target="_blank" rel="noopener">${esc(c.newsroom)}</a>` : "—"}</div><div>Tracked assets</div><div>${companyAssets.map(x => ent("asset", x.name)).join(", ") || "—"}</div>`}
@@ -402,7 +412,7 @@ function rReview() {
 /* ---- reports & alerts ---- */
 /* report document: inline styles only, so it renders the same in Outlook, the preview and print */
 function reportHtml(title, list, note) {
-  const t = T(), BC = { Critical: "#8a1c2b", High: "#b42318", Medium: "#a1550f", Low: "#667085" };
+  const t = T(), BC = { High: "#b42318", Medium: "#a1550f", Low: "#667085" };
   const sec = b => list.filter(e => e.band === b);
   const row = e => `<tr><td style="padding:12px 0;border-bottom:1px solid #eef0f3;vertical-align:top">
     <div style="font-size:11px;color:#667085;margin-bottom:3px"><span style="font-weight:700;color:${BC[e.band]};letter-spacing:.04em">${e.band.toUpperCase()}</span> &nbsp;·&nbsp; ${esc(e.eventLabel)} &nbsp;·&nbsp; ${fmtIST(e.published, true) || "date not reported"}</div>
@@ -420,7 +430,7 @@ function reportHtml(title, list, note) {
     <div style="background:#fafbfc;border-top:1px solid #eef0f3;padding:10px 24px;font-size:10.5px;color:#98a2b3">Generated ${fmtIST(new Date().toISOString())} · facts are quoted from the linked sources · priorities are rule-based · only developments confirmed by an official source are included.</div></div>`;
 }
 /* Reports: choose a report on the left, preview it on the right */
-const REPORT_TYPES = [["daily", "Daily digest", "Confirmed developments first detected in the last 24 hours"], ["weekly", "Weekly summary", "The last 7 days, grouped by priority"],
+const REPORT_TYPES = [["daily", "Daily digest", "Everything published in the last 24 hours"], ["weekly", "Weekly summary", "Everything published in the last 7 days, by priority"],
   ["quarterly", "Quarterly report", "Last 3 months, plus the latest earnings call"], ["custom", "Custom report", "Exactly what the header filters show"]];
 function reportPrint(title, html) {
   const w = window.open("", "_blank"); if (!w) { alert("Allow pop-ups for this page to open the PDF view."); return; }
@@ -432,7 +442,8 @@ function rReports() {
   const ps = activeProfiles(), name = S.pid === "all" ? "All indication profiles" : ps[0].name;
   const base = scopeEvents().filter(e => !e.dismissed && e.relevance === "Relevant" && e.verification === "Primary confirmed");
   const baseF = applyFilters(base, { ignore: ["date"] });   // every report honours the shared filters; digests use their own period
-  const since = d => baseF.filter(e => Date.now() - new Date(e.firstSeen) < d * 86400000 && !/Old item/.test(e.novelty));
+  // a report covers what was published in its period (news, trials, regulatory – everything), not only what was collected in it
+  const since = d => baseF.filter(e => Date.now() - new Date(evDate(e)) < d * 86400000);
   const CHIP_L = { band: "priority", company: "company", asset: "drug", etype: "event type", kw: "keyword", subtype: "subtype", phase: "phase", novelty: "status", cat: "category" };
   const fdesc = Object.entries(S.f).filter(([kk, v]) => v && CHIP_L[kk]).map(([kk, v]) => `${CHIP_L[kk]}: ${kk === "etype" ? (EVENT_TYPES[v] || {}).label || v : v}`).join(" · ");
   const kinds = { daily: ["Daily digest", since(1), `${name} · last 24 hours`], weekly: ["Weekly summary", since(7), `${name} · last 7 days`],
@@ -445,7 +456,7 @@ function rReports() {
     if (lastCall) html += `<div style="font-family:Inter,'Segoe UI',Arial,sans-serif;color:#18243a;max-width:780px;border:1px solid #e5e8ed;border-radius:10px;margin-top:12px;padding:16px 24px;background:#fff"><div style="font-size:16px;font-weight:650">Earnings calls – ${lastCall.q} ${lastCall.fy}</div><div style="font-size:11px;color:#667085">Quoted from company documents; quarter-on-quarter changes are rule-based interpretations.</div>${quarterlyEarningsReport(lastCall.fy, lastCall.q)}</div>`;
   }
   const recips = uniq(ps.flatMap(p => peopleOf(p).map(x => x.email)));
-  const BC = { Critical: "p-Critical", High: "p-High", Medium: "p-Medium", Low: "p-Low" };
+  const BC = { High: "p-High", Medium: "p-Medium", Low: "p-Low" };
   $("#main").innerHTML = `<h2>Reports</h2><p class="lead">Reports include only relevant developments confirmed by an official source. Download as an Outlook draft (nothing is sent), Excel, or PDF.</p>
     <div class="rgrid">
       <div class="rside">
@@ -476,15 +487,16 @@ function openDrawer(type, id, silent) {
   if (type === "trial") { d.innerHTML = trialDrawer(id); d.classList.add("open"); bindDrawer(); return; }
   const e = S.events.find(x => x.id === id); if (!e) { closeDrawer(); return; }
   const n = S.notes[e.id] || {};
-  const dims = e.score != null ? Object.keys(S.cfg.weights).map(k => `<div class="bar"><div class="n" style="width:230px">${DIM_LABELS[k]} <span class="muted">(${S.cfg.weights[k]})</span></div><div class="t"><div class="f" style="width:${e.scores[k]}%"></div></div><div class="c">${e.scores[k]}</div></div>`).join("") : "";
+  const dims = "";   // no numeric scores are shown (Design Guide)
   const related = scopeEvents().filter(x => x.id !== e.id && !x.dismissed && x.trackedAssets.some(a => e.trackedAssets.includes(a))).sort((a, b) => new Date(evDate(b)) - new Date(evDate(a))).slice(0, 8);
   const kf = (l, v) => `<div>${l}</div><div>${v}</div>`;
   d.innerHTML = `<div class="flex"><button class="btn sm" id="dClose">${IC.x} Close</button><span class="right flex">${pill(e.band)}${novPill(e.novelty)}${verPill(e.verification)}</span></div>
     <h3 style="margin-top:10px;font-size:15px">${esc(e.headline)}</h3>${drawerActions(e)}
     <div class="small muted">${esc(e.eventLabel)}${e.relevance !== "Relevant" ? ` · ${esc(relLabel(e.relevance))}` : ""}</div>
     ${e.conflictNote ? `<div class="banner" style="margin-top:8px">${esc(e.conflictNote)}</div>` : ""}
-    ${e.changes && e.changes.length ? `<h4>What changed in the trial registry</h4><div class="small muted">Compared with the previous check (${fmtIST(e.previousSnapshot)})</div><table><tr><th>Field</th><th>Before</th><th>Now</th><th>Change</th><th>Priority</th></tr>${e.changes.map(c => `<tr><td>${esc(c.field)}</td><td class="small">${esc(String(c.prev).slice(0, 300))}</td><td class="small"><b>${esc(String(c.curr).slice(0, 300))}</b></td><td class="small">${esc(c.change)}<div class="muted">${esc(c.why)}</div></td><td>${pill(c.priority)}</td></tr>`).join("")}</table>` : ""}
-    <h4>Summary – quoted from the source</h4>${(e.summary || []).length ? e.summary.map(f => `<div class="extract small">${esc(f)}</div>`).join("") : '<div class="small muted">Not available – the source text could not be read (headline only).</div>'}
+    ${e.changes && e.changes.length ? `<h4>${e.kind === "Registry" ? "What changed in the trial registry" : "What changed in the source document"}</h4><div class="small muted">Compared with the previous check (${fmtIST(e.previousSnapshot)})</div><table><tr><th>Field</th><th>Before</th><th>Now</th><th>Change</th><th>Priority</th></tr>${e.changes.map(c => `<tr><td>${esc(c.field)}</td><td class="small">${esc(String(c.prev).slice(0, 300))}</td><td class="small"><b>${esc(String(c.curr).slice(0, 300))}</b></td><td class="small">${esc(c.change)}<div class="muted">${esc(c.why)}</div></td><td>${pill(c.priority)}</td></tr>`).join("")}</table>` : ""}
+    <div class="cibox">${renderSummary(e)}</div>
+    <h4>Source sentences</h4>${(e.summary || []).length ? e.summary.map(f => `<div class="extract small">${esc(f)}</div>`).join("") : '<div class="small muted">Not available – the source text could not be read (headline only).</div>'}
     <h4>Key facts</h4><div class="kv">
       ${kf("Key development", `<span class="small">${esc(e.keyDevelopment || "Not reported")}</span>`)}
       ${/readout/.test(e.eventType) ? kf("Result", `${esc(e.resultDirection || "Not stated")} <span class="small muted">(as stated in the source)</span>`) : ""}
@@ -501,8 +513,7 @@ function openDrawer(type, id, silent) {
     ${e.confirmedUrl ? `<div class="src"><span class="pill v-ok">Confirmed by analyst</span> <a href="${esc(e.confirmedUrl)}" target="_blank" rel="noopener">${esc(e.confirmedUrl)}</a></div>` : ""}
     <h4>Why is this relevant?</h4>${whyRelevant(e)}${crossProfiles(e).length > 1 ? `<div class="small" style="margin-top:4px">Also matched by: ${esc(crossProfiles(e).join(", "))} – one article record, linked to each profile.</div>` : ""}
     <details class="dmore" id="dMore" ${S.drawerMore ? "open" : ""}><summary>More details <span class="small muted">– priority reasoning, interpretation, history, feedback and analyst tools</span></summary>
-    <h4>Why this priority</h4><div class="small">${esc(e.reason)}${e.override ? `<br><b>Adjusted by an analyst</b> from ${e.computedBand} to ${e.band}: “${esc(e.override.reason)}”` : ""}</div>
-    ${dims ? `<div class="small muted" style="margin:6px 0 2px">How the priority score was calculated (0–100 per factor; the weight is in brackets)</div>${dims}` : ""}
+    <h4>Why this level</h4><div class="small">${esc(e.reason)}${e.override ? `<br><b>Moved by an analyst</b> from ${e.computedBand} to ${e.band}: “${esc(e.override.reason)}”` : ""}</div>
     <h4>Why it matters – interpretation</h4><div class="interp small"><b>Rule-based interpretation – not a reported fact, verify before use.</b><br>${esc(e.whyItMatters)}<br><i>Suggested next check:</i> ${esc(e.ciImplication)}</div>
     ${compareEarlier(e)}
     <h4>Other extracted details</h4><div class="kv">
@@ -546,7 +557,7 @@ async function saveNote(id, fn) { const n = S.notes[id] || { eventId: id, tags: 
 function bindDrawer(e) {
   $("#dClose").onclick = () => { closeDrawer(); $$("tr.sel").forEach(r => r.classList.remove("sel")); };
   if (!e) return;
-  $("#ovSave").onclick = () => { const b = $("#ovBand").value, r = $("#ovReason").value.trim(); if (b && !r) return alert("Please give a reason for the override."); saveNote(e.id, n => { n.override = b ? { band: b, reason: r, at: new Date().toISOString(), from: e.computedBand } : null; }); };
+  $("#ovSave").onclick = async () => { const b = $("#ovBand").value, r = $("#ovReason").value.trim(); if (b && !r) return alert("Please give a reason for the move."); await saveNote(e.id, n => { n.override = b ? { band: b, reason: r, at: new Date().toISOString(), from: e.computedBand } : null; }); if (b) await offerRuleFromMove(e, b); };
   $("#cfSave") && ($("#cfSave").onclick = () => { const u = $("#cfUrl").value.trim(); if (!/^https?:\/\//.test(u)) return alert("Enter the official source URL."); saveNote(e.id, n => { n.confirmedUrl = u; n.comments.push({ text: "Confirmed with primary source " + u, at: new Date().toISOString() }); }); });
   $("#tagAdd").onclick = () => { const t = $("#tagIn").value.trim(); if (t) saveNote(e.id, n => { n.tags = [...new Set([...(n.tags || []), t])]; }); };
   $$("[data-untag]").forEach(x => x.onclick = () => saveNote(e.id, n => { n.tags = n.tags.filter(t => t !== x.dataset.untag); }));
@@ -576,13 +587,13 @@ function trialDrawer(nct) {
 
 /* ================= settings ================= */
 /* Monitoring Setup – 3 tabs, each topic edited in exactly one place:
-   Profiles (list + 7-step wizard for everything per profile) · Collector & Run Log (all profiles) · Categories & Scoring (all profiles) */
+   Profiles (list + 7-step wizard for everything per profile) · Collector & Run Log (all profiles) */
 async function renderInto(el, fn) { const st = $("#stbody"); st.id = "stbody-main"; el.id = "stbody"; try { await fn(); } finally { el.id = el.dataset.box; st.id = "stbody"; } }
 function rSettings() {
   if (S.stab in CFG_LEGACY) { const m = CFG_LEGACY[S.stab]; if (!m) return go("settings", "data"); S.stab = m; }
   const tab = S.stab || "profiles", r = parseRoute();
   if (r.sec !== "config" || r.tab !== tab) { history.replaceState(null, "", `#/config/${tab}`); renderShell(parseRoute()); }
-  const titles = { profiles: ["Profiles", "Global Monitoring plus one profile per indication or client project. Edit a profile to change its keywords, assets, companies, sources and alerts."],
+  const titles = { profiles: ["Profiles", "One profile per indication. Each is a watchlist of names; High news is emailed at once, Medium in a daily digest and Low in a weekly digest."],
     sources: ["Collector & run log", "The local collector (company websites, RSS feeds) and the run log, for all profiles. Each profile's own sources are edited in Profiles › Edit › step 4."],
     alerts: ["Categories & scoring", "Development categories and priority scoring, shared by all profiles. Each profile's alert preferences are in Profiles › Edit › step 6."], import: ["Import", "Load a client Excel / CSV list into a profile."] }[tab] || ["Monitoring setup", ""];
   $("#main").innerHTML = `<h2>${titles[0]}</h2><p class="lead">${titles[1]}</p><div id="cfgTop"></div><div id="stbody"></div><div id="cfgExtra"></div>`;
@@ -600,7 +611,7 @@ function rSettings() {
   if (tab === "import") { S.edOnly = null; return sImport(); }
   S.editor = null; S.edOnly = null;
   if (tab === "sources") { extra("colBox", "Local collector – setup and run commands", sCollector); extra("logBox", "Run log – API and collector runs, source errors", sLog); return; }
-  if (tab === "alerts") { extra("catBox", "Category definitions (all profiles)", sCategories); extra("scBox", "Priority scoring weights (all profiles)", sScoring); return; }
+  if (tab === "alerts") { S.stab = "profiles"; return rSettings(); }
 }
 /* profile list, editor, keyword/asset/company tables and import wizard live in js/config.js */
 
@@ -619,6 +630,9 @@ function sSources() {
     <p class="small muted">A source is only shown as monitored if its last run succeeded. Blocked means the site refused automated access (HTTP 403) or robots.txt disallows it – the collector does not bypass this. Use the company's RSS feed, a press-release wire (PR Newswire / Business Wire) or add items manually.</p>`;
 }
 
+/* US-listed companies whose own newsrooms refuse automated readers: their press releases are also filed with the SEC */
+const SEC_CIK = { "pfizer": "78003", "bristol myers squibb": "14272", "jazz pharmaceuticals": "1232524", "zai lab": "1704292", "biontech": "1776985", "astrazeneca": "901832" };
+const secCik = name => SEC_CIK[String(name || "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim()];
 function collectorConfig() {
   const map = {};
   const manual = [];
@@ -626,12 +640,24 @@ function collectorConfig() {
     for (const s of p.sources) {
       if (!s.enabled) continue;
       const url = s.auto ? googleNewsUrl(p, s.auto) : s.url; if (!url) continue;
-      const key = s.id; map[key] = map[key] || { id: s.id, name: s.name, url, method: s.method, type: s.type, cat: s.cat, company: s.company || "", enabled: true, frequencyHours: s.frequencyHours || p.frequencyHours || 6, scope: s.scope || "page", profileIds: [] };
+      const key = s.id; map[key] = map[key] || { id: s.id, name: s.name, url, method: s.method, type: s.type, cat: s.cat, company: s.company || "", enabled: true, frequencyHours: s.frequencyHours || 0.25, scope: s.scope || "page", profileIds: [] };
       map[key].profileIds.push(p.id);
     }
     for (const u of p.manualUrls || []) manual.push({ url: u.url || u, type: u.type || "Secondary", cat: u.cat || "News", profileId: p.id });
+    for (const co of p.companies) { const cik = secCik(co.name); if (!cik) continue;   // official SEC filings (8-K / 6-K press-release exhibits)
+      const key = "S-sec-" + cik; map[key] = map[key] || { id: key, name: `${co.name} – SEC filings (8-K / 6-K)`, url: `https://data.sec.gov/submissions/CIK${cik.padStart(10, "0")}.json`, method: "edgar", cik, type: "Primary", cat: "Company", company: co.name, enabled: true, frequencyHours: 0.25, scope: "page", profileIds: [] };
+      if (!map[key].profileIds.includes(p.id)) map[key].profileIds.push(p.id); }
   }
-  return { note: "Written by the CI Monitor dashboard (Monitoring configuration > Local collector). The collector reads 'sources' and 'manualUrls'.", generatedAt: new Date().toISOString(), sources: Object.values(map), manualUrls: manual };
+  return { note: "Written by the CI Monitor dashboard. The collector reads 'sources', 'manualUrls' and 'secContact'.", generatedAt: new Date().toISOString(), sources: Object.values(map), manualUrls: manual };
+}
+/* save config/profiles.json for the website collector whenever profiles change (needs the folder permission given once for email) */
+async function writeCollectorConfig() {
+  try { const h = await folderHandle(false); if (!h) return false;
+    const dir = await h.getDirectoryHandle("config", { create: true }), fh = await dir.getFileHandle("profiles.json", { create: true }), w = await fh.createWritable();
+    await w.write(JSON.stringify(collectorConfig(), null, 2)); await w.close();
+    // the SEC contact email stays in its own file (kept out of git), never in profiles.json
+    const sec = (S.app && S.app.secContact) || ""; if (sec) { const sf = await dir.getFileHandle("sec-contact.txt", { create: true }), sw = await sf.createWritable(); await sw.write(sec); await sw.close(); }
+    return true; } catch { return false; }
 }
 function sCollector() {
   const cfg = collectorConfig(), c = S.collector;
@@ -654,61 +680,6 @@ function sCollector() {
       msg.innerHTML = `<span class="pill v-ok">Saved</span> ${esc(h.name)}\\config\\profiles.json – ${cfg.sources.length} sources.`;
     } catch (e) { msg.textContent = "Not saved: " + e.message; }
   };
-}
-
-/* ---- user-customisable categories & priorities ---- */
-async function sCategories() {
-  const custom = (await db.getMeta("eventCustom", null)) || { overrides: {}, added: [] };
-  const floors = ["", "Critical", "High", "Medium", "Low"];
-  const rows = Object.entries(EVENT_TYPES).filter(([k]) => k !== "news_mention");
-  $("#stbody").innerHTML = `<div class="card"><h3>News categories and minimum priority</h3>
-    <p class="small muted">Rename a category, change its minimum priority, or switch it off (items then fall back to “General news”). The score can still raise an item above the minimum; mandatory overrides (e.g. Phase 3 termination → Critical) always apply.</p>
-    <div class="tablewrap"><table><tr><th>Category</th><th>Group</th><th>Minimum priority</th><th>On</th><th>Built-in rule / keywords</th></tr>
-    ${rows.map(([k, e]) => `<tr><td><input class="in" data-cl="${k}" value="${esc(e.label)}" style="width:320px"></td><td class="small">${esc(e.cat)}</td>
-      <td><select class="in" data-cf="${k}">${floors.map(f => `<option value="${f}" ${(e.floor || "") === f ? "selected" : ""}>${f || "Score decides"}</option>`).join("")}</select></td>
-      <td><input type="checkbox" data-cd="${k}" ${e.disabled ? "" : "checked"}></td>
-      <td class="small muted">${e.custom ? "Custom – keywords: " + esc((e.keywords || []).join(", ")) + ` <button class="btn sm danger" data-cdel="${k}">Delete</button>` : [e.mandatory && "Mandatory: " + e.mandatory, e.lateStage && "Critical if Phase 3+", e.trackedCritical && "Critical if a tracked asset is involved", e.midLateOnly && "Medium for early phase"].filter(Boolean).join(" · ") || "Built-in pattern"}</td></tr>`).join("")}</table></div>
-    <h3 style="margin-top:12px">Add a custom category</h3>
-    <div class="flex"><input class="in" id="ncLabel" placeholder="Name, e.g. Biomarker strategy"><select class="in" id="ncCat">${["Clinical", "Regulatory", "BD", "Commercial", "Scientific", "Corporate"].map(c => `<option>${c}</option>`).join("")}</select>
-      <select class="in" id="ncFloor">${floors.map(f => `<option value="${f}">${f || "Score decides"}</option>`).join("")}</select><input class="in" id="ncKw" placeholder="keywords, comma-separated" style="flex:1"><button class="btn primary" id="ncAdd">Add</button></div>
-    <div class="flex" style="margin-top:12px"><button class="btn primary" id="catSave">Save changes</button><button class="btn" id="catReset">Reset to built-in</button><span id="catMsg" class="small"></span></div></div>`;
-  const save = async () => { await db.setMeta("eventCustom", custom); applyEventCustomisation(custom); await rebuild(); S.editor = null; render(); };
-  $("#catSave").onclick = async () => {
-    for (const [k] of rows) {
-      const label = $(`[data-cl="${k}"]`).value.trim(), floor = $(`[data-cf="${k}"]`).value, disabled = !$(`[data-cd="${k}"]`).checked;
-      const add = custom.added.find(a => a.key === k);
-      if (add) Object.assign(add, { label, floor, disabled });
-      else { const b = BUILTIN_EVENT_TYPES[k]; const o = {}; if (label !== b.label) o.label = label; if ((b.floor || "") !== floor) o.floor = floor; if (disabled) o.disabled = true; if (Object.keys(o).length) custom.overrides[k] = o; else delete custom.overrides[k]; }
-    }
-    await save();
-  };
-  $("#ncAdd").onclick = async () => { const label = $("#ncLabel").value.trim(), kw = $("#ncKw").value.split(",").map(s => s.trim()).filter(Boolean); if (!label || !kw.length) return alert("Give the category a name and at least one keyword."); custom.added.push({ key: "custom_" + Date.now().toString(36), label, cat: $("#ncCat").value, floor: $("#ncFloor").value, keywords: kw }); await save(); };
-  $$("[data-cdel]").forEach(b => b.onclick = async () => { custom.added = custom.added.filter(a => a.key !== b.dataset.cdel); await save(); });
-  $("#catReset").onclick = async () => { if (!confirm("Remove all category customisations?")) return; custom.overrides = {}; custom.added = []; await save(); };
-}
-
-/* ---- monitoring log: runs and errors ---- */
-function sLog() {
-  const c = S.collector;
-  $("#stbody").innerHTML = `<div class="card"><h3>Official API runs (browser)</h3><div class="tablewrap" style="max-height:320px"><table><tr><th>Finished</th><th>Profile</th><th>Source</th><th>Result</th><th>Details</th></tr>
-    ${S.runs.map(r => `<tr><td class="small">${fmtIST(r.finished)}</td><td class="small">${esc((S.profiles.find(p => p.id === r.profileId) || {}).name || r.profileId)}</td><td>${esc(r.source)}</td><td><span class="pill ${r.ok ? "v-ok" : "v-bad"}">${r.ok ? "OK" : "Error"}</span></td><td class="small">${esc(r.note)}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">No runs yet.</td></tr>'}</table></div></div>
-  <div class="card" style="margin-top:10px"><h3>Local collector runs</h3>${c ? `<table><tr><th>Started</th><th>Finished</th><th>OK</th><th>Blocked</th><th>Failed</th><th>New items</th></tr>${(c.runs || []).map(r => `<tr><td class="small">${fmtIST(r.started)}</td><td class="small">${fmtIST(r.finished)}</td><td>${r.ok}</td><td>${r.blocked}</td><td>${r.failed}</td><td>${r.newItems}</td></tr>`).join("")}</table>
-    <h3 style="margin-top:10px">Source errors from the last collector run</h3>${Object.values(c.sources || {}).filter(s => s.status !== "OK").map(s => `<div class="src"><span class="pill ${s.status === "Blocked" ? "v-bad" : "v-warn"}">${esc(s.status)}</span> <b>${esc(s.name)}</b> <span class="small muted">${esc(s.error || "")}</span></div>`).join("") || '<div class="muted small">None.</div>'}` : '<div class="muted">No collector output yet.</div>'}</div>`;
-}
-
-function sScoring() {
-  const c = S.cfg, sl = (label, key, min, max, step = 1) => `<div class="slider"><div>${label}</div><input type="range" min="${min}" max="${max}" step="${step}" value="${c[key]}" data-sc="${key}"><div>${c[key]}</div></div>`;
-  $("#stbody").innerHTML = `<div class="grid two"><div class="card"><h3>100-point model</h3>${Object.keys(c.weights).map(k => `<div class="slider"><div>${DIM_LABELS[k]}</div><input type="range" min="0" max="50" value="${c.weights[k]}" data-w="${k}"><div>${c.weights[k]}</div></div>`).join("")}
-    <h3 style="margin-top:12px">Bands</h3>${sl("CRITICAL if score ≥", "critical", 70, 100)}${sl("HIGH if score ≥", "high", 50, 90)}${sl("MEDIUM if score ≥", "medium", 10, 70)}</div>
-    <div class="card"><h3>Registry, novelty and duplicate rules</h3>${sl("Date shift → HIGH (months)", "dateHighMonths", 3, 12, 0.5)}${sl("Date shift → MEDIUM (months)", "dateMediumMonths", 1, 6, 0.5)}${sl("Below this = administrative (months)", "dateLowMonths", 0.5, 3, 0.5)}
-      ${sl("Enrolment change → HIGH (%)", "enrollHighPct", 10, 60)}${sl("Enrolment change → MEDIUM (%)", "enrollMediumPct", 5, 30)}${sl("“New” window (hours)", "newWindowHours", 6, 72, 6)}${sl("Old item if published > N days before first seen", "oldItemDays", 1, 30)}${sl("Same-event window for duplicates (days)", "dupWindowDays", 1, 7)}
-      <button class="btn" id="scReset" style="margin-top:8px">Reset to defaults</button></div></div>
-    <div class="card" style="margin-top:10px"><h3>Event taxonomy and minimum priority</h3><table><tr><th>Event type</th><th>Category</th><th>Minimum priority</th><th>Rule</th></tr>${Object.entries(EVENT_TYPES).map(([k, e]) => `<tr><td>${esc(e.label)}</td><td>${e.cat}</td><td>${e.floor ? pill(e.floor) : '<span class="muted small">score decides</span>'}</td><td class="small muted">${[e.mandatory && "Mandatory: " + e.mandatory, e.lateStage && "Critical if Phase 3+: " + e.lateStage, e.trackedCritical && "Critical if it involves a tracked asset", e.midLateOnly && "Medium for Phase 1/early", e.assetOnly && "Only when a tracked asset is linked"].filter(Boolean).join(" · ")}</td></tr>`).join("")}</table>
-    <p class="small muted">Items where the indication is only mentioned in passing are capped at Low. Registry changes use the field rules on the right instead of the score.</p></div>`;
-  const save = async () => { await db.setMeta("scoring", S.cfg); await rebuild(); };
-  $$("[data-w]").forEach(s => { s.oninput = e => { c.weights[s.dataset.w] = +e.target.value; e.target.nextElementSibling.textContent = e.target.value; }; s.onchange = save; });
-  $$("[data-sc]").forEach(s => { s.oninput = e => { c[s.dataset.sc] = +e.target.value; e.target.nextElementSibling.textContent = e.target.value; }; s.onchange = save; });
-  $("#scReset").onclick = async () => { S.cfg = structuredClone(DEFAULT_SCORING); await save(); render(); };
 }
 
 function sData() {

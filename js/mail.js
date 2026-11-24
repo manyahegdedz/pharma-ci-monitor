@@ -13,25 +13,21 @@
 
 const EMAIL_RX = /^[^\s@;,]+@[^\s@;,]+\.[^\s@;,]{2,}$/;
 const peopleOf = p => ((p.alerts || {}).people || []).filter(x => x.email && EMAIL_RX.test(x.email));
-const mailCfg = () => Object.assign({ on: false, method: "flow" }, (S.app && S.app.email) || {});   // method: "flow" = Power Automate (works with new Outlook), "classic" = classic Outlook via PowerShell
+const mailCfg = () => Object.assign({}, (S.app && S.app.email) || {}, { on: true, method: "flow" });   // one way: per-email files in data/outbox, sent by Outlook on this PC (collector/send-alerts.ps1)   // method: "flow" = Power Automate (works with new Outlook), "classic" = classic Outlook via PowerShell
 
-/* ---------------- recipients editor (profile wizard › Alert preferences) ---------------- */
+/* ---------------- recipients (one list of emails per indication) ---------------- */
 function recipientsEditor(p) {
-  const ppl = p.alerts.people || [];
-  return `<div class="recips"><div class="flex" style="margin-bottom:6px"><b>Recipients for this indication</b><span class="small muted">who receives emails for ${esc(p.name || "this profile")}</span></div>
-    <div class="tablewrap"><table class="qtable"><tr><th>Name</th><th>Email</th><th title="Sent as soon as the alert is detected">Immediate alerts</th><th>Daily digest</th><th>Weekly summary</th><th></th></tr>
-    ${ppl.map((x, i) => { const bad = x.email && !EMAIL_RX.test(x.email);
-      return `<tr><td>${inp(`alerts.people.${i}.name`, "Name (optional)", "160px")}</td><td><input class="in ${bad ? "bad" : ""}" data-bind="alerts.people.${i}.email" value="${esc(x.email || "")}" placeholder="name@company.com" style="width:230px">${bad ? '<div class="small" style="color:#b42318">Check this address</div>' : ""}</td>
-        <td><select class="in" data-bind="alerts.people.${i}.instant">${[["Critical", "Critical only"], ["High", "Critical & High"], ["", "Off"]].map(([v, l]) => `<option value="${v}" ${(x.instant ?? "High") === v ? "selected" : ""}>${l}</option>`).join("")}</select></td>
-        <td style="text-align:center"><input type="checkbox" data-bindchk="alerts.people.${i}.daily" ${x.daily ? "checked" : ""}></td><td style="text-align:center"><input type="checkbox" data-bindchk="alerts.people.${i}.weekly" ${x.weekly ? "checked" : ""}></td>
-        <td><button class="btn sm danger" data-rm="alerts.people|${i}" title="Remove">${IC.x}</button></td></tr>`; }).join("") || '<tr><td colspan="6" class="muted small">No recipients yet – add the people who should receive this indication\'s alerts.</td></tr>'}</table></div>
-    <div class="flex" style="margin-top:8px"><button class="btn sm primary" id="rcAdd">+ Add person</button><input class="in" id="rcBulk" placeholder="or paste several emails, separated by ; or ," style="flex:1;min-width:240px"><button class="btn sm" id="rcBulkAdd">Add</button></div>
-    <div class="small muted" style="margin-top:6px">${mailCfg().on ? `${IC.check} Emails are sent automatically (${mailCfg().method === "flow" ? "Power Automate" : "classic Outlook"}).` : `Automatic sending is off – switch it on in Settings › Email alerts. Until then alerts are logged and can be downloaded as Outlook drafts.`}</div></div>`;
+  const ppl = (p.alerts.people || []).filter(x => x.email);
+  return `<div class="recips"><b>Who gets this indication's emails</b>
+    <div class="qrec-list" style="margin-top:8px">${ppl.map((x, i) => `<span class="qrec-chip ${EMAIL_RX.test(x.email) ? "" : "badmail"}">${esc(x.email)}<button data-rcdel="${i}" title="Remove">${IC.x}</button></span>`).join("") || '<span class="muted small">Nobody yet.</span>'}
+      <input class="in sm" id="rcIn" placeholder="add email(s), press Enter" style="width:240px"></div>
+    <div class="small muted" style="margin-top:8px">${IC.mail} <b>High</b> items are emailed at once; <b>Medium</b> go in a daily digest (08:00 weekdays), <b>Low</b> in a weekly digest (Monday 08:00).</div></div>`;
 }
 function bindRecipients(p, redraw) {
-  const add = (email, name = "") => { p.alerts.people = p.alerts.people || []; if (email && p.alerts.people.some(x => (x.email || "").toLowerCase() === email.toLowerCase())) return; p.alerts.people.push({ name, email, instant: "High", daily: false, weekly: true }); };
-  $("#rcAdd") && ($("#rcAdd").onclick = () => { add(""); redraw(); });
-  $("#rcBulkAdd") && ($("#rcBulkAdd").onclick = () => { String($("#rcBulk").value).split(/[;,\s]+/).map(x => x.trim()).filter(x => EMAIL_RX.test(x)).forEach(x => add(x)); redraw(); });
+  const add = s => { p.alerts.people = (p.alerts.people || []).filter(x => x.email); String(s).split(/[;,\s]+/).map(x => x.trim()).filter(x => EMAIL_RX.test(x)).forEach(m => { if (!p.alerts.people.some(x => x.email.toLowerCase() === m.toLowerCase())) p.alerts.people.push({ name: "", email: m, instant: "High" }); }); };
+  $("#rcIn") && ($("#rcIn").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(e.target.value); redraw(); } });
+  $("#rcIn") && ($("#rcIn").onblur = e => { if (e.target.value.trim()) { add(e.target.value); redraw(); } });
+  $$("[data-rcdel]").forEach(b => b.onclick = () => { p.alerts.people = (p.alerts.people || []).filter(x => x.email); p.alerts.people.splice(+b.dataset.rcdel, 1); redraw(); });
 }
 /* keep the plain recipients string in sync (used for .eml drafts and older code paths) */
 function syncRecipients(p) { p.alerts.people = (p.alerts.people || []).filter(x => (x.email || "").trim() || (x.name || "").trim()); p.alerts.recipients = peopleOf(p).map(x => x.email).join("; "); }
@@ -39,74 +35,153 @@ function syncRecipients(p) { p.alerts.people = (p.alerts.people || []).filter(x 
 /* ---------------- queueing ---------------- */
 async function loadOutbox() { S.outbox = S.outbox || await db.getMeta("outbox", []); S.mailStatus = S.mailStatus || await db.getMeta("mailStatus", {}); return S.outbox; }
 async function saveOutbox() { await db.setMeta("outbox", S.outbox || []); }
-function alertMailHtml(e, p) {
-  return reportHtml(`${e.band} alert – ${p.name}`, [e], `${e.eventLabel} · detected ${fmtIST(e.firstSeen, true)}`);
+/* the alert email is Template B of the summary prompt (js/brief.js) */
+function alertMailHtml(e, p) { return briefAlert(e, p).html; }
+function alertMailHtmlOld(e, p) {
+  const t = T();
+  return `<div style="font-family:Inter,'Segoe UI',Arial,sans-serif;max-width:780px;border:1px solid #e5e8ed;border-radius:10px;overflow:hidden;background:#fff">
+    <div style="background:${t.hdr};color:#fff;padding:14px 22px;border-bottom:4px solid ${t.accent}"><div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;opacity:.7">${esc(p.name)} · ${e.band} alert${e.docUpdated ? " · updated document" : ""}</div>
+      <div style="font-size:16px;font-weight:650;margin-top:4px">${esc(e.headline)}</div></div>
+    <div style="padding:14px 22px">${renderCard(e)}
+      <div style="margin-top:14px">${e.sources[0] && e.sources[0].url ? `<a href="${esc(e.sources[0].url)}" style="display:inline-block;background:${t.accent};color:#fff;text-decoration:none;padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;margin-right:8px">Read source</a>` : ""}<span style="font-size:12px;color:#667085">To move this alert to Medium / Low or mute a keyword, open it in the Pharma CI Monitor dashboard.</span></div></div></div>`;
 }
-/* called after every rebuild: immediate alerts for newly logged alerts, digests when due */
+/* Alert delivery (Design Guide): High is emailed within minutes; Medium waits for the daily digest
+   (08:00 weekdays) and Low for the weekly digest (Monday 08:00), so inboxes stay quiet.
+   Subject: [HIGH] Company | Asset — event. One story, one email. More than 3 High items for the same
+   recipients within 30 minutes are combined into one email. */
+const highSubject = ev => typeof briefData === "function" ? (d => `[HIGH] ${d.tags.companies.join(" × ") || "Company not reported"}${d.tags.assets[0] ? " | " + d.tags.assets[0].replace(/\s*\(.*\)$/, "") : ""} — ${d.cat}${d.tags.ind[0] ? " in " + bInSentence(d.tags.ind[0]) : ""}`)(briefData(ev)) : highSubjectOld(ev);
+const highSubjectOld = ev => `[HIGH] ${ev.companies[0] || "Company not reported"}${(ev.trackedAssets[0] || ev.assets[0]) ? " | " + (ev.trackedAssets[0] || ev.assets[0]) : ""} — ${ev.eventLabel}`;
 async function queueEmails(freshAlerts) {
   const cfg = mailCfg(); if (!cfg.on) return;
   const box = await loadOutbox(), have = new Set(box.map(x => x.id)), since = cfg.since || new Date().toISOString(), now = Date.now();
+  const perProfile = {};
   for (const a of freshAlerts || []) {
     if (a.at < since) continue;
-    const e = S.events.find(x => x.id === a.eventId); if (!e) continue;
-    // the same development can belong to several profiles: each profile's people decide for themselves
     const pids = uniq(S.events.filter(x => x.id === a.eventId).map(x => x.profileId));
     for (const pid of pids) {
       const p = S.profiles.find(x => x.id === pid); if (!p || p.archived || p.draft) continue;
-      const to = peopleOf(p).filter(x => x.instant && RANK[e.band] >= RANK[x.instant]).map(x => x.email);
-      const id = `A-${pid}-${a.eventId}`; if (!to.length || have.has(id)) continue;
-      box.push({ id, kind: "alert", profileId: pid, eventId: a.eventId, to, subject: `[${e.band.toUpperCase()}] ${p.name} – ${e.companies[0] ? e.companies[0] + " – " : ""}${e.eventLabel}`, html: alertMailHtml(e, p), createdAt: new Date().toISOString() });
+      const ev = S.events.find(x => x.id === a.eventId && x.profileId === pid);
+      if (!ev || ev.band !== "High" || ev.relevance !== "Relevant" || ev.feedOnly) continue;   // only High for THIS watchlist is emailed at once
+      const id = `A-${pid}-${a.eventId}${a.updateKey ? "-u" + String(a.updateKey).replace(/\D/g, "").slice(0, 14) : ""}`;
+      if (!peopleOf(p).length || have.has(id)) continue;
+      (perProfile[pid] = perProfile[pid] || []).push({ id, ev, a });
+    }
+  }
+  for (const [pid, items] of Object.entries(perProfile)) {
+    const p = S.profiles.find(x => x.id === pid), to = peopleOf(p).map(x => x.email);
+    const recent = box.filter(x => x.profileId === pid && x.kind === "alert" && now - new Date(x.createdAt) < 30 * 60000).length;
+    if (items.length + recent > 3 && items.length > 1) {   // burst protection: one combined email
+      const bid = `B-${pid}-${new Date().toISOString().slice(0, 16).replace(/\D/g, "")}`;
+      const dg = briefDigest(p, items.map(x => x.ev), new Date(now - 30 * 60000), new Date(now), "HIGH alerts");
+      box.push({ id: bid, kind: "alert", burst: items.map(x => x.id), profileId: pid, eventId: items[0].ev.id, eventIds: items.map(x => x.ev.id), to,
+        subject: `[HIGH] ${items.length} developments – ${p.name}`, html: dg.html, createdAt: new Date().toISOString() });
+      items.forEach(x => have.add(x.id));
+    } else for (const { id, ev, a } of items) {
+      box.push({ id, kind: "alert", profileId: pid, eventId: ev.id, to, subject: `${highSubject(ev)}${a.updateKey ? " [UPDATED]" : ""}`, html: alertMailHtml(ev, p), createdAt: new Date().toISOString() });
       have.add(id);
     }
   }
-  // digests: daily (24 h) and weekly (7 days), per profile, only when there is something to report
-  for (const p of S.profiles.filter(x => !x.archived && !x.draft)) {
-    for (const [kind, days, label] of [["daily", 1, "Daily digest"], ["weekly", 7, "Weekly summary"]]) {
-      const to = peopleOf(p).filter(x => x[kind]).map(x => x.email); if (!to.length) continue;
-      const key = `digest-${kind}-${p.id}`, last = await db.getMeta(key, null);
-      if (!last) { await db.setMeta(key, new Date().toISOString()); continue; }   // first period starts when sending is switched on
-      if (now - new Date(last) < days * 86400000) continue;
-      const list = S.events.filter(e => e.profileId === p.id && !e.dismissed && e.relevance === "Relevant" && e.verification === "Primary confirmed" && now - new Date(e.firstSeen) < days * 86400000 && !/Old item/.test(e.novelty));
-      await db.setMeta(key, new Date().toISOString());
-      if (!list.length) continue;
-      const id = `D-${kind}-${p.id}-${new Date().toISOString().slice(0, 10)}`; if (have.has(id)) continue;
-      box.push({ id, kind, profileId: p.id, to, subject: `[CI ${label.toUpperCase()}] ${p.name} – ${new Date().toISOString().slice(0, 10)}`, html: reportHtml(`${label} – ${p.name}`, list, `${p.name} · last ${days === 1 ? "24 hours" : "7 days"}`), createdAt: new Date().toISOString() });
-      have.add(id);
-    }
-  }
+  await queueDigests(box, have);
   S.outbox = box.slice(-500); await saveOutbox(); await flushOutbox();
+}
+/* daily (Medium, 08:00 Mon–Fri) and weekly (Low, Monday 08:00) digests per watchlist; only when there is something to report */
+async function queueDigests(box, have) {
+  const cfg = mailCfg(); if (!cfg.on) return;
+  const d = new Date(), day = d.getDay(), today = d.toISOString().slice(0, 10), hour = d.getHours(), since = cfg.since || today;
+  const plan = [];
+  // Template A: the daily digest carries High (already alerted, shown first) + Medium; the weekly one covers all three levels.
+  // Template C (one row per item) replaces the weekly digest when "weeklyStyle" is "roundup".
+  if (hour >= 8 && day >= 1 && day <= 5) plan.push(["daily", ["High", "Medium"], 1, "CI Digest"]);
+  if (hour >= 8 && day === 1) plan.push(["weekly", ["High", "Medium", "Low"], 7, cfg.weeklyStyle === "roundup" ? "CI Roundup" : "CI Weekly Digest"]);
+  for (const p of S.profiles.filter(x => !x.archived && !x.draft && x.active)) {
+    const to = peopleOf(p).map(x => x.email); if (!to.length) continue;
+    for (const [kind, band, days, label] of plan) {
+      const key = `digest-${kind}-${p.id}`, last = await db.getMeta(key, null);
+      if (last === today) continue;
+      const from = Math.max(new Date(since), Date.now() - days * 86400000);
+      const list = S.events.filter(e => e.profileId === p.id && band.includes(e.band) && e.relevance === "Relevant" && !e.dismissed && !e.feedOnly && !e.untracked
+        && e.verification === "Primary confirmed" && new Date(e.firstSeen) >= from && !/Old item/.test(e.novelty));
+      await db.setMeta(key, today);
+      if (!list.length || (kind === "daily" && !list.some(e => e.band === "Medium"))) continue;   // High alone was already emailed
+      const id = `D-${kind}-${p.id}-${today}`; if (have.has(id)) continue;
+      const m = label === "CI Roundup" ? briefRoundup(p, list, new Date(from), d) : briefDigest(p, list, new Date(from), d, label);
+      box.push({ id, kind, profileId: p.id, to, subject: m.subject, html: m.html, createdAt: new Date().toISOString() });
+      have.add(id);
+    }
+  }
+}
+/* digest / combined email: one card per item, High first, each with its source link */
+function digestHtml(title, list, p, note) {
+  const t = T(), order = { High: 0, Medium: 1, Low: 2 };
+  const items = list.slice().sort((a, b) => order[a.band] - order[b.band] || new Date(evDate(b)) - new Date(evDate(a)));
+  return `<div style="font-family:Inter,'Segoe UI',Arial,sans-serif;max-width:780px;border:1px solid #e5e8ed;border-radius:10px;overflow:hidden;background:#fff">
+    <div style="background:${t.hdr};color:#fff;padding:14px 22px;border-bottom:4px solid ${t.accent}"><div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;opacity:.7">${esc(p.name)}</div>
+      <div style="font-size:16px;font-weight:650;margin-top:4px">${esc(title)}</div><div style="font-size:12px;opacity:.8">${esc(note)}</div></div>
+    <div style="padding:6px 22px 14px">${items.map(e => `<div style="padding:12px 0;border-bottom:1px solid #eef0f3">${renderCard(e, { compact: true })}</div>`).join("")}</div></div>`;
 }
 
 /* ---------------- outbox files + sent status ---------------- */
 // sent status comes from two places: the classic Outlook sender's log (data/sent-log.js) and,
 // for Power Automate, the dashboard noticing that the flow removed an email's file after sending it
 const sentLog = () => Object.assign({}, window.CI_SENT || {}, S.mailStatus || {});
-const pendingMail = () => (S.outbox || []).filter(x => !(sentLog()[x.id] && sentLog()[x.id].status === "sent"));
+function mailStillValid(it) {
+  if (it.kind !== "alert" || !(S.events || []).length) return true;
+  const ev = S.events.find(x => x.id === it.eventId && x.profileId === it.profileId); if (!ev) return false;
+  if (it.burst) return true;   // a combined email stays valid once queued
+  if (ev.band !== "High" || ev.relevance !== "Relevant" || ev.dismissed || ev.feedOnly) return false;
+  if (/-u\d+$/.test(it.id) && !ev.docUpdated) return false;   // the "update" was withdrawn
+  return true;
+}
+const pendingMail = () => (S.outbox || []).filter(x => !(sentLog()[x.id] && ["sent", "cancelled"].includes(sentLog()[x.id].status)));
 const mailFile = it => String(it.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".json";
-async function folderHandle(ask) {
-  let h = await db.getMeta("folderHandle", null);
-  if (h && (await h.queryPermission({ mode: "readwrite" })) === "granted") return h;
+/* the project folder is the one that contains index.html; if a parent folder was picked, use its project subfolder */
+async function projectDir(h) {
+  const has = async (d, n) => { try { await d.getFileHandle(n); return true; } catch { return false; } };
+  if (await has(h, "index.html")) return h;
+  for await (const [name, sub] of h.entries()) if (sub.kind === "directory" && /pharma-ci-demo/i.test(name) && await has(sub, "index.html")) return sub;
+  return null;
+}
+async function folderHandle(ask, change) {
+  let h = change ? null : await db.getMeta("folderHandle", null);
+  if (h && (await h.queryPermission({ mode: "readwrite" })) === "granted") {
+    const p = await projectDir(h); if (p && p !== h && p.name !== h.name) { await db.setMeta("folderHandle", p); return p; } return p ? h : null;
+  }
   if (!ask) return null;
-  if (h && (await h.requestPermission({ mode: "readwrite" })) === "granted") return h;
+  if (h && (await h.requestPermission({ mode: "readwrite" })) === "granted") { const p = await projectDir(h); if (p) { if (p.name !== h.name) await db.setMeta("folderHandle", p); return p; } }
   if (!window.showDirectoryPicker) return null;
-  h = await showDirectoryPicker({ mode: "readwrite" }); await db.setMeta("folderHandle", h); return h;
+  h = await showDirectoryPicker({ mode: "readwrite" });
+  const p = await projectDir(h);
+  if (!p) { alert("That folder doesn't contain the dashboard. Please pick the pharma-ci-demo folder – the one with index.html in it."); return null; }
+  await db.setMeta("folderHandle", p); return p;
+}
+/* read Outlook's send log again (data/sent-log.js is written by collector/send-alerts.ps1 after each email) */
+async function reloadSentLog() {
+  await new Promise(res => { const sc = document.createElement("script"); sc.src = "data/sent-log.js?t=" + Date.now(); sc.onload = sc.onerror = () => { sc.remove(); res(); }; document.head.appendChild(sc); });
 }
 async function flushOutbox(ask) {
-  await loadOutbox();
+  await loadOutbox(); await reloadSentLog();
   let h = null; try { h = await folderHandle(ask); } catch { h = null; }
   if (!h) { S.mailState = { written: false, pending: pendingMail().length }; return S.mailState; }
+  if (!(S.events || []).length) { S.mailState = { written: true, pending: pendingMail().length, folder: h.name }; return S.mailState; }   // wait until the data is analysed
   const data = await h.getDirectoryHandle("data", { create: true }), cfg = mailCfg(), now = new Date().toISOString();
   if (cfg.method === "flow") {
     const dir = await data.getDirectoryHandle("outbox", { create: true });
     for (const it of pendingMail()) {
       const name = mailFile(it);
-      if (it.fileWritten) {   // written earlier: if the file is gone, the flow has sent it
-        try { await dir.getFileHandle(name); } catch { S.mailStatus[it.id] = { status: "sent", at: now, via: "Power Automate" }; }
-        continue;
+      if (!mailStillValid(it)) {   // no longer Critical/High for this indication: cancel, and remove its file if one was written
+        S.mailStatus[it.id] = { status: "cancelled", at: now }; try { await dir.removeEntry(name); } catch { /* not written */ } continue;
+      }
+      if (it.fileWritten && it.writtenTo && it.writtenTo !== h.name) it.fileWritten = false;   // written to another folder: write it again here
+      if (it.fileWritten) {   // written earlier: still waiting if the file is there; if it is gone, Outlook's log decides
+        let there = true; try { await dir.getFileHandle(name); } catch { there = false; }
+        if (there) continue;
+        const L = (window.CI_SENT || {})[it.id];
+        if (L && L.status === "sent") { S.mailStatus[it.id] = { status: "sent", at: L.at || now, via: "Outlook" }; continue; }
+        it.fileWritten = false;   // gone but not sent (e.g. removed by hand): write it again
       }
       const fh = await dir.getFileHandle(name, { create: true }), w = await fh.createWritable();
       await w.write(JSON.stringify({ id: it.id, to: it.to.join("; "), subject: it.subject, html: it.html }));
-      await w.close(); it.fileWritten = true; it.writtenAt = now;
+      await w.close(); it.fileWritten = true; it.writtenAt = now; it.writtenTo = h.name;
     }
     await db.setMeta("mailStatus", S.mailStatus); await saveOutbox();
   } else {
@@ -122,57 +197,105 @@ function mailStatusOf(a) {
   const st = items.map(x => sentLog()[x.id]).filter(Boolean);
   if (st.some(x => x.status === "failed")) { const f = st.find(x => x.status === "failed"); return `<span class="pill v-bad" title="${esc(f.error || "")}">Failed</span>`; }
   if (st.length === items.length) return `<span class="pill v-ok" title="Sent${st[0].via ? " via " + esc(st[0].via) : " by Outlook"} – ${esc(fmtIST(st[0].at))}">${IC.check} Sent</span><div class="small muted">${fmtIST(st[0].at, true)}</div>`;
-  return `<span class="pill v-warn" title="${mailCfg().method === "flow" ? "Waiting for the Power Automate flow" : "Waiting for the Outlook sender"}">Queued</span>`;
+  return `<span class="pill v-warn" title="Waiting for Outlook on this PC (every 15 minutes)">Queued</span>`;
 }
 
 /* ---------------- Settings › Email alerts ---------------- */
 const FLOW_SCHEMA = `{"type":"object","properties":{"id":{"type":"string"},"to":{"type":"string"},"subject":{"type":"string"},"html":{"type":"string"}}}`;
-const FLOW_CONTENT = "json(base64ToString(triggerBody()?['$content']))";
+// OneDrive may hand the file over as base64 ($content) or as text/JSON – this expression accepts all three
+const FLOW_CONTENT = "json(if(contains(string(triggerBody()), '$content'), base64ToString(triggerBody()?['$content']), string(triggerBody())))";
+
+/* quick recipients per indication, right in Settings (the same list as the profile wizard's step 6) */
+function quickRecipients() {
+  return `<div class="qrec">${S.profiles.filter(p => !p.archived && !p.draft).map(p => {
+    const ppl = peopleOf(p);
+    return `<div class="qrec-row"><div class="qrec-name">${esc(p.name)}</div><div class="qrec-list">
+      ${ppl.map(x => `<span class="qrec-chip" title="Immediate: ${x.instant === "Critical" ? "Critical only" : x.instant ? "Critical & High" : "off"}${x.daily ? " · daily digest" : ""}${x.weekly ? " · weekly summary" : ""}">${esc(x.email)}<button data-qrdel="${esc(p.id)}|${esc(x.email)}" title="Remove">${IC.x}</button></span>`).join("") || '<span class="muted small">nobody yet</span>'}
+      <input class="in sm" data-qradd="${esc(p.id)}" placeholder="add email(s), press Enter" style="width:200px"></div></div>`; }).join("")}
+    <div class="small muted">Type an email and press Enter.</div></div>`;
+}
+function bindQuickRecipients(rerender) {
+  $$("[data-qradd]").forEach(i => i.onkeydown = async e => {
+    if (e.key !== "Enter") return;
+    const p = S.profiles.find(x => x.id === i.dataset.qradd); if (!p) return;
+    const mails = String(i.value).split(/[;,\s]+/).map(x => x.trim()).filter(x => EMAIL_RX.test(x));
+    if (!mails.length) { i.classList.add("bad"); return; }
+    p.alerts.people = p.alerts.people || [];
+    for (const m of mails) if (!p.alerts.people.some(x => (x.email || "").toLowerCase() === m.toLowerCase())) p.alerts.people.push({ name: "", email: m, instant: "High", daily: false, weekly: true });
+    syncRecipients(p); await db.put("profiles", p); rerender();
+  });
+  $$("[data-qrdel]").forEach(b => b.onclick = async () => {
+    const [pid, mail] = b.dataset.qrdel.split("|"), p = S.profiles.find(x => x.id === pid); if (!p) return;
+    p.alerts.people = (p.alerts.people || []).filter(x => (x.email || "").toLowerCase() !== mail.toLowerCase());
+    syncRecipients(p); await db.put("profiles", p); rerender();
+  });
+}
+/* setup progress shown at the top of the card */
+function mailSetupSteps() {
+  const cfg = mailCfg(), ms = S.mailState || {}, log = sentLog();
+  const nPeople = S.profiles.filter(p => !p.archived && !p.draft).reduce((s, p) => s + peopleOf(p).length, 0);
+  const flowOk = Object.values(log).some(x => x.status === "sent");
+  const steps = [["Recipients added", nPeople > 0], ["Switched on", cfg.on], ["Project folder connected", !!ms.written], ["First email delivered", flowOk]];
+  const done = steps.filter(x => x[1]).length;
+  return `<div class="msetup"><div class="msetup-bar"><span style="width:${done * 25}%"></span></div><div class="msetup-steps">${steps.map(([l, ok], i) => `<span class="${ok ? "ok" : ""}">${ok ? IC.check : `<b>${i + 1}</b>`} ${l}</span>`).join("")}</div>
+    <div class="small ${done === 4 ? "" : "muted"}">${done === 4 ? `${IC.check} Email alerts are working. Keep the dashboard open on one PC so new alerts are emailed as soon as the collector finds them.` : `${done} of 4 done.`}</div></div>`;
+}
 function mailSettingsCard() {
-  const cfg = mailCfg(), box = S.outbox || [], log = sentLog();
-  const sent = box.filter(x => (log[x.id] || {}).status === "sent").length, failed = box.filter(x => (log[x.id] || {}).status === "failed").length, pend = pendingMail().length;
-  const people = S.profiles.filter(p => !p.archived).map(p => [p, peopleOf(p).length]);
-  const ms = S.mailState || {}, flow = cfg.method === "flow";
-  const copy = (id, c) => `<div class="cmd"><code id="${id}">${esc(c)}</code><button class="btn sm" data-copy="${id}">Copy</button></div>`;
-  const folderStep = `<li><b>Connect the project folder</b> so the dashboard can hand emails over: ${ms.written ? `<span class="pill v-ok">${IC.check} connected (${esc(ms.folder || "")})</span>` : `<button class="btn sm primary" id="mailFolder">Connect folder…</button> <span class="muted">pick the <b>pharma-ci-demo</b> folder</span>`}</li>`;
-  const testStep = `<li><b>Send a test email</b> to yourself: <input class="in" id="mailTestTo" placeholder="you@company.com" style="width:220px"> <button class="btn sm" id="mailTest">Queue test email</button> <span id="mailMsg" class="small"></span></li>`;
-  const flowSteps = `<ol class="steps-list small">${folderStep}
-      <li><b>Create the flow once</b> in <b>make.powerautomate.com</b> (sign in with your work account) › <b>Create</b> › <b>Automated cloud flow</b>:
-        <ol type="a" class="sub">
-          <li>Trigger: <b>OneDrive for Business – When a file is created</b>. Folder: <code>/AI in Action/pharma-ci-demo (2)/pharma-ci-demo/data/outbox</code> (the folder appears after step 1).</li>
-          <li>Add <b>Data Operation – Parse JSON</b>. Content (as an expression):${copy("fCont", FLOW_CONTENT)}Schema:${copy("fSchema", FLOW_SCHEMA)}</li>
-          <li>Add <b>Office 365 Outlook – Send an email (V2)</b>: To = <code>to</code>, Subject = <code>subject</code>, Body = <code>html</code> (from Parse JSON).</li>
-          <li>Add <b>OneDrive for Business – Delete file</b>, File = <b>File identifier</b> from the trigger. (This tells the dashboard the email was sent.)</li>
-          <li>Save. Emails then go out within a few minutes of being queued, from your own mailbox, and appear in your Sent Items.</li>
-        </ol></li>
-      ${testStep}</ol>
-    <div class="small muted">Works with the new Outlook: emails are sent by Microsoft 365, not the desktop app. Uses standard connectors (no premium licence). If your organisation restricts Power Automate connectors, ask IT to allow OneDrive for Business and Office 365 Outlook.</div>`;
-  const classicSteps = `<ol class="steps-list small">${folderStep}
-      <li><b>Check Outlook is reachable</b> – a dry run lists what would be sent, without sending:${copy("mCmd1", "powershell -ExecutionPolicy Bypass -File collector\\send-alerts.ps1 -DryRun")}</li>
-      <li><b>Send automatically every 15 minutes</b>:${copy("mCmd2", "powershell -ExecutionPolicy Bypass -File collector\\schedule-alerts.ps1 -Minutes 15")}</li>
-      ${testStep}</ol>
-    <div class="small muted">Needs the classic Outlook desktop app (the new Outlook cannot be automated this way). Classic Outlook may ask once to allow a program to send email.</div>`;
-  return `<div class="card mailcard" style="margin-top:14px"><div class="flex"><h3 style="margin:0">${IC.mail} Email alerts</h3>
-      <label class="switch right"><input type="checkbox" id="mailOn" ${cfg.on ? "checked" : ""}><span></span><b>${cfg.on ? "On" : "Off"}</b></label></div>
-    <p class="small muted" style="margin:6px 0 10px">Alerts and digests go to the recipients of each indication (Monitoring Setup › Profiles › Edit › Alert preferences), sent from your own mailbox. No passwords are stored in this app.</p>
-    <div class="seg" style="margin-bottom:10px"><button class="${flow ? "on" : ""}" data-mmethod="flow">Power Automate · new Outlook</button><button class="${!flow ? "on" : ""}" data-mmethod="classic">Classic Outlook desktop</button></div>
-    <div class="mstats"><div><b>${people.reduce((s2, x) => s2 + x[1], 0)}</b><span>recipients</span></div><div><b>${pend}</b><span>waiting</span></div><div><b>${sent}</b><span>sent</span></div><div><b>${failed}</b><span>failed</span></div></div>
-    <div class="small" style="margin:8px 0">${people.map(([p, n]) => `<span class="tag">${esc(p.name)}: ${n} recipient${n === 1 ? "" : "s"}</span>`).join(" ")}${ms.written ? ` <button class="btn sm" id="mailCheck">${IC.refresh} Check status</button>` : ""}</div>
-    ${flow ? flowSteps : classicSteps}</div>`;
+  const ms = S.mailState || {}, pend = pendingMail().length;
+  return `<div class="card mailcard" style="margin-top:14px"><h3 style="margin:0 0 4px">${IC.mail} Email alerts</h3>
+    <p class="small muted" style="margin:0 0 10px">High news is emailed at once; the daily digest (08:00, weekdays) lists High and Medium; the weekly email (Monday 08:00) covers all three levels.</p>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin:0 0 10px">Weekly email <select id="mailWeekly" class="sm"><option value="digest"${mailCfg().weeklyStyle !== "roundup" ? " selected" : ""}>Full digest – cards grouped by priority</option><option value="roundup"${mailCfg().weeklyStyle === "roundup" ? " selected" : ""}>Quick-scan roundup – one row per item (for leadership)</option></select> <a href="#" id="mailPreview">Preview emails</a></label>
+    ${ms.written ? "" : `<div class="banner" style="margin-bottom:10px"><button class="btn sm primary" id="mailFolder">Allow sending from this browser</button> <span class="small">One time: pick the <b>pharma-ci-demo</b> folder and choose <b>Allow on every visit</b>.${pend ? ` ${pend} email${pend === 1 ? " is" : "s are"} waiting.` : ""}</span></div>`}
+    ${quickRecipients()}${ms.written ? `<div class="small muted" style="margin-top:10px">${IC.check} Sending through Outlook on this PC · folder: <b>${esc(ms.folder || "")}</b> · <a href="#" id="mailChange">Change folder</a></div>` : ""}</div>`;
 }
 function bindMailSettings(rerender) {
   $("#mailOn") && ($("#mailOn").onchange = async e => { S.app.email = { ...mailCfg(), on: e.target.checked, since: e.target.checked ? new Date().toISOString() : mailCfg().since }; await db.setMeta("appSettings", S.app); if (e.target.checked) await flushOutbox(); rerender(); });
-  $$("[data-mmethod]").forEach(b => b.onclick = async () => { S.app.email = { ...mailCfg(), method: b.dataset.mmethod }; await db.setMeta("appSettings", S.app); rerender(); });
   $("#mailCheck") && ($("#mailCheck").onclick = async () => { await flushOutbox(); rerender(); });
-  $("#mailFolder") && ($("#mailFolder").onclick = async () => { try { await flushOutbox(true); } catch (e) { alert("Folder not connected: " + e.message); } rerender(); });
+  bindQuickRecipients(rerender);
+  $("#mailWeekly") && ($("#mailWeekly").onchange = async ev => { S.app.email = { ...mailCfg(), weeklyStyle: ev.target.value }; await db.setMeta("appSettings", S.app); });
+  $("#mailPreview") && ($("#mailPreview").onclick = ev => { ev.preventDefault(); previewEmails(); });
+  $("#mailChange") && ($("#mailChange").onclick = async ev => { ev.preventDefault(); try { await folderHandle(true, true); await flushOutbox(); } catch (e) { alert("Not changed: " + e.message); } rerender(); });
+  $("#mailFolder") && ($("#mailFolder").onclick = async () => { try { await flushOutbox(true); } catch (e) { alert("Not allowed: " + e.message); } rerender(); });
   $("#mailTest") && ($("#mailTest").onclick = async () => { const to = $("#mailTestTo").value.trim(); if (!EMAIL_RX.test(to)) { $("#mailMsg").innerHTML = '<span style="color:#b42318">Enter a valid email address.</span>'; return; }
-    await loadOutbox(); S.outbox.push({ id: "T-" + Date.now(), kind: "test", to: [to], subject: "Pharma CI Monitor – test email", html: reportHtml("Test email", [], "If you can read this, email alerts through Outlook are working."), createdAt: new Date().toISOString() });
-    await saveOutbox(); const st = await flushOutbox(true); $("#mailMsg").innerHTML = st.written ? `<span class="pill v-ok">Queued</span> ${mailCfg().method === "flow" ? "the flow sends it within a few minutes; press Check status afterwards." : "it is sent on the next run of the Outlook sender."}` : '<span class="pill v-warn">Queued</span> connect the project folder (step 1) so it can be sent.'; });
+    await loadOutbox(); S.outbox.push({ id: "T-" + Date.now(), kind: "test", to: [to], subject: "Pharma CI Monitor – test email", html: reportHtml("Test email", [], "If you can read this, email alerts are working."), createdAt: new Date().toISOString() });
+    await saveOutbox(); const st = await flushOutbox(true); $("#mailMsg").innerHTML = st.written ? '<span class="pill v-ok">Queued</span> Outlook sends it within 15 minutes.' : '<span class="pill v-warn">Queued</span> connect the project folder first.'; });
   bindCollectorCard();
 }
+/* while the dashboard is open:
+   - every minute, if emails are waiting, check whether the flow has sent them (their files disappear)
+   - every 15 minutes, pick up a newer data/collected.js from the scheduled collector, analyse it and
+     email any new alerts – so leaving the dashboard open on one PC is enough for automatic emails */
+let mailTick = 0;
+function startMailWatch() {
+  if (window.__mailWatch) return;
+  window.__mailWatch = setInterval(async () => {
+    mailTick++;
+    try {
+      if (mailCfg().on && (S.outbox || []).some(x => x.fileWritten && pendingMail().includes(x))) {
+        const before = pendingMail().length; await flushOutbox();
+        if (pendingMail().length !== before && typeof render === "function") { updateBell && updateBell(); if (/settings|alerts/.test(location.hash)) render(); }
+      }
+      if (mailTick % 15 === 0) await refreshCollected();
+      if (mailCfg().on && (S.events || []).length) { const box = await loadOutbox(), have = new Set(box.map(x => x.id)), n = box.length; await queueDigests(box, have); if (box.length !== n) { S.outbox = box.slice(-500); await saveOutbox(); await flushOutbox(); } }
+    } catch (e) { console.warn("mail watch", e); }
+  }, 60000);
+}
+async function refreshCollected() {
+  const was = (window.CI_COLLECTED || {}).generatedAt;
+  await new Promise(res => { const s = document.createElement("script"); s.src = "data/collected.js?t=" + Date.now(); s.onload = s.onerror = () => { s.remove(); res(); }; document.head.appendChild(s); });
+  const now = (window.CI_COLLECTED || {}).generatedAt;
+  let reg = 0; try { reg = await autoImportRegistries(); } catch { reg = 0; }   // new or changed files in data/registry
+  const r = now && now !== was ? await importCollected() : { items: 0 };
+  if (r.items || reg) { await rebuild(); render(); }   // rebuild logs new alerts and queues their emails
+  return !!(r.items || reg);
+}
+
 /* on start: read the sender's results and drop sent items older than 30 days from the queue */
 async function syncSentLog() {
-  await loadOutbox(); const log = sentLog(), cut = Date.now() - 30 * 86400000;
+  await loadOutbox();
+  for (const [id, st] of Object.entries(S.mailStatus || {})) if (st.status === "sent" && /Outlook|Power Automate/.test(st.via || "") && !((window.CI_SENT || {})[id] || {}).status) delete S.mailStatus[id];
+  await db.setMeta("mailStatus", S.mailStatus || {});
+  const log = sentLog(), cut = Date.now() - 30 * 86400000;
   S.outbox = S.outbox.filter(x => !(log[x.id] && log[x.id].status === "sent" && new Date(log[x.id].at) < cut));
   await saveOutbox();
   if (mailCfg().on) { try { await flushOutbox(); } catch { /* folder not connected yet */ } }

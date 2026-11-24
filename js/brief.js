@@ -1,0 +1,284 @@
+/* =====================================================================
+   CLINICAL NEWS SUMMARY (Pharma Clinical News Summary prompt template)
+   Card: priority badge (High orange / Medium blue / Low grey, no score) ·
+   event category | event date · Company | Asset | Indication tags ·
+   What happened? · Key findings / update (event-specific) · Next reported ·
+   Significance [Analysis] · Source. Supporting evidence sits in a collapsed
+   "View details". Only source-reported facts; nothing repeated; fields that
+   don't apply are left out.
+   Emails: A = digest grouped by priority, B = instant High alert,
+           C = one-row-per-item roundup.
+   ===================================================================== */
+const BRIEF_COL = { High: ["#E8590C", "#FFF4EC"], Medium: ["#2563EB", "#EEF3FF"], Low: ["#6B7280", "#F3F4F6"] };
+const BRIEF_FONT = "Inter,'Segoe UI',Calibri,Arial,sans-serif";
+const DISEASE_NOUN = /\b(cancers?|carcinomas?|lymphomas?|leuka?emias?|myelomas?|melanomas?|sarcomas?|gliomas?|glioblastoma|malignancies|tumou?rs|NSCLC|SCLC|CLL|AML|HIV(?:-1)?|hepatitis [BCD]|nephropathy|vitiligo|psoriasis|arthritis|dermatitis|colitis|Crohn['’]s disease|myasthenia gravis|lupus|sclerosis|urticaria|cholangitis|fibrosis|obesity|diabetes|Alzheimer['’]s disease|Parkinson['’]s disease|schizophrenia|psychosis|depression|asthma|COPD|hypertension|heart failure|ha?emophilia [AB]|sickle cell disease|thalassa?emia)\b/;
+const DISEASE_QUAL = /^(advanced|metastatic|recurrent|relapsed|refractory|relapsed\/refractory|chronic|acute|small|non-small|cell|squamous|cutaneous|lung|breast|prostate|ovarian|gastric|colorectal|pancreatic|bladder|urothelial|renal|hepatocellular|lymphocytic|myeloid|lymphoblastic|large|b-cell|t-cell|diffuse|follicular|mantle|multiple|triple-negative|her2-positive|her2-low|hr-positive|early|early-stage|extensive-stage|limited-stage|neck|non-hodgkin|hodgkin|endometrial|cervical|thyroid|liver|biliary|plaque|atopic|ulcerative|rheumatoid|psoriatic|spontaneous|idiopathic|pulmonary|systemic|generalized|generalised|primary|esophageal|oesophageal|brain|skin|muscle-invasive|non-muscle-invasive|amyotrophic|lateral|solid|neuroendocrine|type|1|2|kidney|head|and)$/i;
+const MONEY_TERMS_RX = /\b(upfront|up-front|milestones?|royalt(?:y|ies)|equity|option fee|purchase price|per share|acquisition price|total (?:deal|transaction) value|contingent value)\b/i;
+const FORECAST_RX = /\b(market|sales|revenue)\b[^.]{0,80}\b(projected|forecast|expected to (reach|grow|increase)|is estimated|to reach)\b|\bby 20[3-9]\d\b|\bCAGR\b/i;
+const BOILER_RX = /\b(focuses on|is a (global|leading|biopharmaceutical|clinical-stage)|headquartered|founded in|our mission|employees|for more information|forward-looking|visit (us|www)|follow us|accounts? for (approximately|about|nearly|around|up to|more than)|are diagnosed|affects? (approximately|about|more than|an estimated|millions)|leading cause of)\b/i;
+const NOISE_ASSET_RX = /^(USD|EUR|GBP|CHF|JPY|NYSE|NASDAQ|SIX|ISO|PMID)\b/i;
+const B_INN_RX = /\b([A-Z]?[a-z]{3,}(?:mab|nib|vir|deg|cel|stat|platin|taxel|lisib|parib|ciclib|zomib|limus|gliflozin|glutide|ercept|vec|tug|sertib|strant|tecan|vedotin|gene)(?:\s?\/\s?[A-Z]?[a-z]{3,}(?:mab|nib|vir|deg|cel|stat|vec|tug|platin))?)\b/g;
+const B_INN_STOP = /^(Covid|Positive|Leucel|Gene)$/i;
+
+/* ---------------- small helpers ---------------- */
+const bOverlap = (a, b) => { const A = new Set(a.toLowerCase().match(/[a-z0-9.%]{4,}/g) || []), B = b.toLowerCase().match(/[a-z0-9.%]{4,}/g) || []; return B.length ? B.filter(w => A.has(w)).length / B.length : 0; };
+const bNotDup = (list, s) => !list.filter(Boolean).some(x => bOverlap(x, s) > 0.55 || bOverlap(s, x) > 0.55);
+const bClip = (s, n = 260) => s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "").replace(/[,;:(]$/, "") + "…" : s;
+const bDay = d => { if (!d) return ""; if (/T/.test(d)) return fmtIST(d, true); const x = new Date(d + "T12:00:00Z"); return isNaN(x) ? d : x.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }); };
+const bSrcName = s => ((s || {}).name || "Source").replace(/ \(via .*$/, "").trim();
+const bEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/* clean source sentences: no dateline, wire tag, tickers, headings, executive quotes or market forecasts */
+function briefSentences(e) {
+  const raw = typeof sumSentences === "function" ? sumSentences({ text: (e.text || "").replace(/([.!?])[¹²³⁴⁵⁶⁷⁸⁹⁰]+\s+/g, "$1 ").replace(/\s+[-–—]\s+(?=[A-Z])/g, ". ") }) : [];
+  return studySents(raw).map(s => s
+      .replace(/^.*?(?:--\s*\(BUSINESS WIRE\)\s*--|\/PRNewswire\/\s*[-–—]*|GLOBE NEWSWIRE\s*[-–—]*)\s*/i, "")
+      .replace(/^[A-Z][A-Za-z .,'()&-]{2,60},\s*(?:\d{1,2}\s+\w+\s+20\d\d|\w+\.? \d{1,2},? 20\d\d)\s*[-–—]\s*/, "")
+      .replace(/^.*(?:…|\.\.\.)\s*(?=[A-Z])/, "")
+      .replace(/\s*\((?=[^()]*\b(?:NYSE|Nasdaq|NASDAQ|SIX|OTCQX|LSE|TSX|Euronext|ASX|TSE|HKEX)\b)[^()]*\)/g, "")
+      .replace(/^(?:Terms of the agreement|Key findings|Results|About [A-Z][\w-]*(?: [A-Z][\w-]*)?)\s+(?=[A-Z])/, "")
+      .replace(/\s+,/g, ",").replace(/\s{2,}/g, " ").replace(/([^.])\.\.$/, "$1.").trim())
+    .filter(s => s.length > 40 && !/^(Back|News Releases?|Press Release)\b/i.test(s) && !/[:,]\s*[“"]/.test(s) && !FORECAST_RX.test(s) && !BOILER_RX.test(s)
+      && !/(…|\.\.\.)$/.test(s)                                                                                   // truncated teaser lines
+      && (s.match(/\b[A-Z][a-z]+/g) || []).length < 0.5 * s.split(" ").length);                                // Title Case sub-headlines
+}
+/* when no full sentence survives (headline-only items, one-line wire snippets): the cleaned snippet, unless it just repeats the headline */
+function bSnippet(e) {
+  const t = String(e.text || "").replace(/\s+/g, " ").replace(/^.*?(?:--\s*\(BUSINESS WIRE\)\s*--|\/PRNewswire\/\s*[-–—]*|GLOBE NEWSWIRE\s*[-–—]*)\s*/i, "")
+    .replace(/\s*\((?=[^()]*\b(?:NYSE|Nasdaq|NASDAQ|SIX|OTCQX|LSE|TSX|Euronext|ASX)\b)[^()]*\)/g, "").trim();
+  return t.length > 40 && bOverlap(e.headline, t) < 0.85 && bOverlap(t, e.headline) < 0.85 ? t : "";
+}
+/* a disease name inside a sentence: lower case, except acronyms and names */
+const bInSentence = d => d.split(" ").map(w => /^[A-Z]{2,}|['’]s$|^(Hodgkin|Crohn|Alzheimer|Parkinson)/.test(w) ? w : w.toLowerCase()).join(" ");
+/* disease phrase around a disease noun, extended backwards over qualifier words only */
+function findDiseases(text, max = 2) {
+  const out = [], words = String(text || "").replace(/\s+/g, " ");
+  const rx = new RegExp(DISEASE_NOUN.source, "g"); let m;
+  while ((m = rx.exec(words)) && out.length < max) {
+    const before = words.slice(Math.max(0, m.index - 80), m.index).split(" ").filter(Boolean), q = [];
+    for (let i = before.length - 1; i >= 0 && q.length < 5; i--) { const w = before[i].replace(/^\(/, ""); if (!DISEASE_QUAL.test(w)) break; q.unshift(w); if (w !== before[i]) break; }
+    while (q.length && /^(and|type|1|2)$/i.test(q[0])) q.shift();
+    if (q[0] && /^head$/i.test(q[0]) && q[1] !== "and") q.shift();
+    let d = [...q, m[1]].join(" ");
+    if (/^(cancers?|tumou?rs|malignancies)$/i.test(d)) continue;   // bare "cancer" says nothing
+    d = d.charAt(0).toUpperCase() + d.slice(1);
+    if (!out.some(x => x.toLowerCase() === d.toLowerCase())) out.push(d);
+  }
+  return out;
+}
+function briefAssets(e) {
+  const inn = [...new Set([...`${e.headline} . ${(e.text || "").slice(0, 1500)}`.matchAll(B_INN_RX)].map(m => m[1].replace(/\s*\/\s*/g, "/")))].filter(x => !B_INN_STOP.test(x));
+  const codes = uniq([...(e.trackedAssets || []), ...(e.assets || [])]).filter(a => !NOISE_ASSET_RX.test(a) && !/^\w+ \d+$/.test(a));
+  if (!inn.length) return codes.slice(0, 1);
+  const name = inn[0].charAt(0).toUpperCase() + inn[0].slice(1);
+  if (codes.length) { const m = (e.text || "").match(new RegExp(`${bEsc(inn[0].split("/")[0])}\\s*\\((${codes.map(bEsc).join("|")})\\)`, "i")); if (m) return [`${name} (${m[1]})`]; }
+  return [name];
+}
+function briefCategory(e) {
+  const t = e.guideType || "", h = e.headline;
+  if (e.kind === "Registry") return /terminat|suspend|withdrawn|stopped/i.test(h) || /stopped/.test(t) ? "Trial status change" : (e.changes || []).some(c => /pcd|scd|start/i.test(c.key || "")) ? "Timeline change" : /new .*trial registered/i.test(h) ? "New trial registered" : "Trial update";
+  return { reg_decision: /accelerat/i.test(h) ? "Regulatory approval (accelerated)" : /complete response|\bcrl\b|reject|refus/i.test(h) ? "Regulatory rejection" : /opinion|chmp/i.test(h) ? "Regulatory opinion" : "Regulatory approval",
+    pivotal_readout: "Clinical readout", early_data: /present|congress|abstract|conference/i.test(h) ? "Conference data" : "Clinical readout", safety_action: "Safety action", trial_stopped: "Trial discontinued",
+    major_deal: /acqui/i.test(h) ? "Acquisition" : "BD deal", small_deal: /acqui/i.test(h) ? "Acquisition" : "BD deal", timeline_shift: "Timeline change", reg_milestone: "Regulatory milestone", registry_change: "Trial update",
+    guideline: "Guideline update", earnings: "Earnings call", publication: "Publication", company_news: "Company news", preclinical: "Preclinical", biosimilar: "Biosimilar approval" }[t] || e.eventLabel || "News";
+}
+
+/* ---------------- the summary data (one place; every view renders from it) ---------------- */
+function briefData(e) {
+  const cat = briefCategory(e), ss = briefSentences(e), tr = e.trial || null, deal = /deal|Acquisition/i.test(cat);
+  // tags: the trial's own condition, then the disease named in the headline / text, then the profile label
+  let ind = tr && (tr.conditions || []).length ? [tr.conditions[0]] : findDiseases(e.headline, 2);
+  if (!ind.length) ind = findDiseases((e.text || "").slice(0, 3000), deal ? 3 : 1);
+  if (!ind.length && e.indication && !/^Not specific/i.test(e.indication)) ind = [e.indication.split(",")[0].trim()];
+  const companies = (e.companies || []).slice(0, 2), assets = briefAssets(e);
+  if (deal && companies.length === 1) {   // the partner is often not a tracked company: take it from the text
+    const m = (e.text || "").match(/\b(?:with|from|acquire|acquisition of)\s+([A-Z][\w&.-]*(?:\s[A-Z][\w&.-]*){0,3}?)(?:,?\s+(?:Inc|Ltd|AG|plc|Corp|SA|GmbH|Co)\b\.?|\s+\()/);
+    if (m && m[1] !== companies[0] && !/^The\b/.test(m[1])) companies.push(m[1]);
+  }
+  const iso = /^\d{4}-\d\d-\d\d/.test(e.eventDate || "") ? e.eventDate : "", pub = e.published || (e.sources[0] || {}).published || "";
+  const dateTxt = iso ? bDay(iso) : pub ? bDay(pub) + "*" : "";
+  const dateNote = !iso && pub ? (e.kind === "Registry" ? "* Registry update date; the record gives no separate date for the change." : "* Publication date; the source gives no separate event date.") : "";
+
+  const what = e.kind === "Registry" && tr
+    ? `ClinicalTrials.gov now lists ${tr.sponsor ? tr.sponsor + "’s " : ""}${tr.phase && tr.phase !== "Not reported" ? tr.phase + " " : ""}study of ${assets[0] || "the asset"}${ind[0] ? " in " + bInSentence(ind[0]) : ""} as ${String(tr.status || "updated").toLowerCase()}.`
+    : bClip(ss.find(s => /\b(today|announced)\b/i.test(s)) || ss.find(s => /\b(reported|entered|approved|granted|accepted|met|signed|agreed|acquire)\b/i.test(s)) || ss[0] || bSnippet(e), 300);
+  const used = [what], F = [];
+  const pick = pred => ss.find(s => pred(s) && bNotDup([...used, ...F.map(x => x[1])], s));
+  const push = (label, s, n = 240) => { if (s && bNotDup([...used, ...F.map(x => x[1])], s)) F.push([label, bClip(s, n)]); };
+
+  if (e.kind === "Registry" && tr) {
+    const ch = e.changes || [];
+    if (ch.length) ch.filter(c => c.nature === "Material" || ch.length < 4).slice(0, 3).forEach(c => F.push([c.field, `${c.prev || "–"} → ${c.curr || "–"}`]));
+    else F.push(["Status", `${tr.status} (previous status not captured; first time the monitor saw this record)`]);
+    if (tr.whyStopped) F.push(["Reason given", `“${bClip(tr.whyStopped, 300)}”`]);
+    const en = tr.enrollment ? `${tr.enrollment}${tr.enrollmentType ? " (" + tr.enrollmentType.toLowerCase() + ")" : ""}` : "", pc = tr.pcd ? `${bDay(tr.pcd)}${tr.pcdType ? " (" + tr.pcdType.toLowerCase() + ")" : ""}` : "";
+    if (en || pc) F.push(["Enrolment", [en, pc ? "primary completion " + pc : ""].filter(Boolean).join(" · ")]);
+  } else if (/readout|Conference/.test(cat)) {
+    push("Trial", pick(s => /\b(randomi[sz]ed|double-blind|open-label|phase\s?(3|iii|2|ii))\b/i.test(s) && /\b(trial|study)\b/i.test(s) && !/primary (efficacy )?end ?point was/i.test(s)));
+    ss.filter(s => /\b(non-inferior|superior|HR|hazard ratio|ORR|response rate|median|p\s?[<=]|copies\/mL|statistically significant|primary (efficacy )?end ?point)\b/i.test(s)).slice(0, 3).forEach(s => push("Efficacy", s));
+    push("Safety", pick(s => /\b(safety profile|adverse|grade\s?≥?\s?3|discontinu\w+ due|no new safety|well tolerated)\b/i.test(s)));
+  } else if (/Regulatory|Biosimilar/.test(cat)) {
+    push("Trial", pick(s => /\b(based on|supported by)\b/i.test(s) && /\b(trial|study|phase)\b/i.test(s)));
+    push("Efficacy", pick(s => /\b(HR|hazard ratio|ORR|response rate|median|reduc\w+ the risk|primary endpoint|%)\b/i.test(s) && /\d/.test(s) && !/\b(adverse|discontinu)/i.test(s)));
+    push("Safety", pick(s => /\b(boxed warning|safety profile|adverse)\b/i.test(s)));
+  } else if (deal) {
+    push("Structure", pick(s => /\b(licens|co-develop|co-commerciali|collaborat|acqui|option|merger)\w*/i.test(s) && /\b(will|under|terms|agree)\w*/i.test(s)));
+    push("Financial terms", pick(s => MONEY_TERMS_RX.test(s) && /\$|€|£|USD|CHF|EUR/.test(s)), 300);
+    push("Scope", pick(s => /\b(development plan|indications?|territor|worldwide|rights|spanning)\b/i.test(s)));
+  } else if (/Earnings/.test(cat)) {
+    ss.filter(s => /\b(expect|guidance|anticipat|outlook|on track)\w*/i.test(s)).slice(0, 2).forEach(s => push("Management guidance", s));
+  } else {
+    ss.filter(s => /\d/.test(s)).slice(0, 2).forEach(s => push("Key update", s));
+  }
+  used.push(...F.map(x => x[1]));
+  const nx = ss.find(s => /\b(plans? to|planned|will (present|file|submit|initiate|report|begin|start)|anticipat\w+|expected (in|by|to (begin|start|initiate|read out|complete))|is planned|on track to|(start|begin|initiat\w+) in (early |mid-|late |the )?(spring|summer|autumn|fall|winter|first|second|20\d\d))\b/i.test(s) && bNotDup(used, s));
+  return { e, cat, ss, tags: { companies, assets, ind }, dateTxt, dateNote, pub, what, findings: F.slice(0, 4), next: nx ? bClip(nx, 220) : "",
+    sig: briefSignificance(e, cat, assets, companies, ind, tr), src: e.sources[0] || {} };
+}
+function briefSignificance(e, cat, assets, companies, ind, tr) {   // [Analysis] – interpretation of reported facts, never a new fact
+  const a = assets[0] || "the asset", where = ind[0] ? ` in ${ind[0]}` : "";
+  if (/readout|Conference/i.test(cat)) return e.resultDirection === "Negative" ? `A negative result for ${a}${where}; watch for the company’s next step for the programme.` : `${/phase\s?3|pivotal|registrational/i.test(`${e.phase} ${e.headline}`) ? "A positive pivotal result" : "Supportive data"} for ${a}${where}; the full dataset will show how it compares with current options.`;
+  if (/status|discontinued/i.test(cat)) { const why = `${(tr || {}).whyStopped || ""} ${e.stopReason || ""}`;
+    return /no safety|not (related|due) to safety|business|strateg|portfolio|priorit/i.test(why) ? `A business-driven stop, not a safety one; watch whether ${a} continues in other trials or is being deprioritised.`
+      : /safety|toxicit|adverse/i.test(why) ? "Stopped for safety reasons; check for read-across to other drugs in the class." : `${companies[0] || "The sponsor"} has stopped this study; the registry gives no clear reason yet.`; }
+  if (/Timeline/i.test(cat)) return `Changes the expected timing for ${a}${where}; compare with competitor timelines.`;
+  if (/deal|Acquisition/i.test(cat)) return `${companies[0] || "The buyer"} adds ${a} to its pipeline${companies[1] ? ` and ${companies[1]} gains a large partner` : ""}; development speed and priority may change under the new structure.`;
+  if (/Regulatory|Biosimilar/i.test(cat)) return `Changes treatment options or market access for ${a}${where}; check the label scope against tracked competitors.`;
+  if (/Earnings/i.test(cat)) return "Management guidance, not an achieved milestone; track it against the next quarterly update.";
+  return "";
+}
+
+/* ---------------- renderers ---------------- */
+const bTag = t => `<span style="display:inline-block;background:#F2F4F7;color:#344054;border-radius:999px;padding:2px 10px;font-size:12px;margin:0 6px 4px 0">${esc(t)}</span>`;
+const bBadge = band => `<span style="display:inline-block;background:${(BRIEF_COL[band] || BRIEF_COL.Low)[0]};color:#fff;font-weight:700;font-size:11px;letter-spacing:.05em;border-radius:5px;padding:2px 8px">${String(band).toUpperCase()}</span>`;
+const bTagList = d => [...(d.tags.companies.length > 1 ? [d.tags.companies.join(" × ")] : d.tags.companies), ...d.tags.assets, d.tags.ind.join(" · ")].filter(Boolean);
+const bRow = (l, v, analysis) => `<div style="margin:8px 0 0"><div style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#667085">${l}</div><div style="font-size:13.5px;color:#1D2939;line-height:1.5">${analysis ? '<span style="color:#6941C6;font-weight:600">[Analysis]</span> ' : ""}${v}</div></div>`;
+const bSourceLine = (d, col) => `<div style="margin-top:10px;font-size:12.5px;color:#475467"><b style="color:#1D2939">Source</b>&nbsp; ${esc(bSrcName(d.src))} &nbsp;·&nbsp; ${esc(d.pub ? bDay(d.pub) : "")} &nbsp;·&nbsp; <a href="${esc(d.src.url || "#")}" target="_blank" rel="noopener" style="color:${col};font-weight:600;text-decoration:none">Read source ›</a></div>`;
+function briefDetails(d) {
+  const e = d.e, used = [d.what, ...d.findings.map(f => f[1]), d.next], more = d.ss.filter(s => bNotDup(used, s));
+  const codes = uniq([...(e.trackedAssets || []), ...(e.assets || [])]).filter(a => !NOISE_ASSET_RX.test(a) && !/^\w+ \d+$/.test(a) && !d.tags.assets.join(" ").includes(a));
+  return [
+    e.trialIds.length ? `<div><b>Trial identifiers:</b> ${e.trialIds.map(esc).join(", ")}</div>` : "",
+    codes.length ? `<div><b>Codes also used:</b> ${esc(codes.join(", "))}</div>` : "",
+    e.sources.length > 1 ? `<div><b>Also reported by:</b> ${e.sources.slice(1, 6).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(bSrcName(s))}</a>`).join(", ")}</div>` : "",
+    more.length ? `<div><b>More from the source:</b><ul style="margin:4px 0 0 18px;padding:0">${more.slice(0, 3).map(s => `<li>“${esc(bClip(s, 240))}”</li>`).join("")}</ul></div>` : "",
+    d.dateNote ? `<div>${esc(d.dateNote)}</div>` : "",
+    e.reason ? `<div><b>Why ${esc(e.band)}:</b> ${esc(e.reason.split(/(?<=\.)\s/)[0])}</div>` : ""
+  ].filter(Boolean).join("");
+}
+/* full card – feed, pop-up, and High items in emails (opt.email: no <details>, Outlook-safe) */
+function renderBrief(e, opt = {}) {
+  const d = briefData(e), col = (BRIEF_COL[e.band] || BRIEF_COL.Low)[0], tags = bTagList(d), det = opt.email ? "" : briefDetails(d);
+  return `<div class="ci-brief" style="display:block;font-family:${BRIEF_FONT};background:#fff;border:1px solid #E4E7EC;border-left:4px solid ${col};border-radius:10px;padding:14px 18px;max-width:760px;text-align:left">
+    <div style="margin-bottom:6px">${bBadge(e.band)}&nbsp;&nbsp;<span style="font-size:13px;color:#475467"><b style="color:#1D2939">${esc(d.cat)}</b>${d.dateTxt ? ` &nbsp;|&nbsp; ${esc(d.dateTxt)}` : ""}</span></div>
+    <div style="font-size:15.5px;font-weight:650;color:#101828;line-height:1.35;margin-bottom:6px">${esc(e.headline)}</div>
+    ${tags.length ? `<div style="margin-bottom:2px">${tags.map(bTag).join("")}</div>` : ""}
+    ${d.what ? bRow("What happened?", esc(d.what)) : ""}
+    ${d.findings.length ? bRow("Key findings / update", `<ul style="margin:2px 0 0 18px;padding:0">${d.findings.map(([l, v]) => `<li style="margin:2px 0"><b>${esc(l)}:</b> ${esc(v)}</li>`).join("")}</ul>`) : ""}
+    ${d.next ? bRow("Next reported", esc(d.next)) : ""}
+    ${d.sig ? bRow("Significance", esc(d.sig), true) : ""}
+    ${bSourceLine(d, col)}
+    ${det ? `<details style="margin-top:10px;font-size:12.5px;color:#475467"><summary style="cursor:pointer;color:#344054;font-weight:600">View details</summary><div style="margin-top:6px;display:grid;gap:6px">${det}</div></details>` : ""}</div>`;
+}
+/* Medium in emails: headline, one or two lines, source */
+function briefCondensed(e) {
+  const d = briefData(e), tags = bTagList(d), line = [d.what, d.findings[0] ? d.findings[0][1] : ""].filter(Boolean).join(" ");
+  return `<div style="font-family:${BRIEF_FONT};padding:10px 0;border-bottom:1px solid #EEF0F3">
+    <div>${bBadge(e.band)}&nbsp;&nbsp;<span style="font-size:12.5px;color:#475467"><b style="color:#1D2939">${esc(d.cat)}</b>${d.dateTxt ? ` &nbsp;|&nbsp; ${esc(d.dateTxt)}` : ""}</span></div>
+    <div style="font-size:14px;font-weight:650;color:#101828;margin:4px 0 2px">${esc(e.headline)}</div>
+    ${tags.length ? `<div style="font-size:12px;color:#475467">${esc(tags.join("  |  "))}</div>` : ""}
+    ${line ? `<div style="font-size:13px;color:#344054;line-height:1.45;margin-top:3px">${esc(bClip(line, 300))}</div>` : ""}
+    <div style="font-size:12px;color:#475467;margin-top:3px">${esc(bSrcName(d.src))} · ${esc(d.pub ? bDay(d.pub) : "")} &nbsp;<a href="${esc(d.src.url || "#")}" style="color:${BRIEF_COL.Medium[0]};font-weight:600;text-decoration:none">Read source ›</a></div></div>`;
+}
+/* Low in emails: one line – category, company, headline, source link */
+function briefOneLine(e) {
+  const d = briefData(e);
+  return `<div style="font-family:${BRIEF_FONT};font-size:13px;color:#344054;padding:5px 0">▪&nbsp; <b>${esc(d.cat)}</b> — ${d.tags.companies.length ? esc(d.tags.companies.join(" × ")) + ": " : ""}${esc(e.headline)} &nbsp;<span style="color:#667085">${esc(bSrcName(d.src))} · ${esc(d.pub ? bDay(d.pub) : "")}</span> <a href="${esc(d.src.url || "#")}" style="color:${BRIEF_COL.Low[0]};text-decoration:none">›</a></div>`;
+}
+
+/* ---------------- emails ---------------- */
+const bCount = list => ({ High: list.filter(e => e.band === "High").length, Medium: list.filter(e => e.band === "Medium").length, Low: list.filter(e => e.band === "Low").length });
+const bRange = (from, to) => { const a = bDay(new Date(from).toISOString().slice(0, 10)), b = bDay(new Date(to).toISOString().slice(0, 10)); if (a === b) return b; const [ad, am, ay] = a.split(" "), [, bm, by] = b.split(" "); return `${ay !== by ? a : am !== bm ? `${ad} ${am}` : ad}–${b}`; };
+const bCountSubject = c => `${c.High} High · ${c.Medium} Medium · ${c.Low} Low`;
+const bTiles = c => `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:12px 0 4px;border-collapse:separate;border-spacing:0 0"><tr>${["High", "Medium", "Low"].map(b => `<td style="background:${BRIEF_COL[b][1]};border-radius:8px;padding:8px 18px;text-align:center"><div style="font-size:22px;font-weight:700;color:${BRIEF_COL[b][0]}">${c[b]}</div><div style="font-size:10.5px;font-weight:700;letter-spacing:.08em;color:${BRIEF_COL[b][0]}">${b.toUpperCase()}</div></td><td style="width:8px"></td>`).join("")}</tr></table>`;
+const bShell = (kicker, title, sub, body, foot) => `<div style="font-family:${BRIEF_FONT};max-width:780px;margin:0 auto;background:#fff;border:1px solid #E4E7EC;border-radius:10px;overflow:hidden">
+  <div style="padding:18px 24px 10px;border-bottom:1px solid #EEF0F3"><div style="font-size:11px;font-weight:700;letter-spacing:.12em;color:#667085">${kicker}</div>
+    <div style="font-size:19px;font-weight:700;color:#101828;margin-top:2px">${esc(title)}</div>${sub ? `<div style="font-size:12.5px;color:#475467;margin-top:2px">${sub}</div>` : ""}</div>
+  <div style="padding:6px 24px 16px">${body}</div>
+  <div style="padding:12px 24px;background:#F9FAFB;border-top:1px solid #EEF0F3;font-size:11.5px;color:#667085;line-height:1.5">${foot}<br>Lines marked [Analysis] are interpretation, not source-reported fact.</div></div>`;
+const bSection = (band, n) => `<div style="margin:18px 0 6px;padding-bottom:4px;border-bottom:2px solid ${BRIEF_COL[band][0]};font-size:12px;font-weight:700;letter-spacing:.08em;color:${BRIEF_COL[band][0]}">${band.toUpperCase()} PRIORITY &nbsp;·&nbsp; ${n} item${n === 1 ? "" : "s"}</div>`;
+const bSort = list => { const o = { High: 0, Medium: 1, Low: 2 }; return list.slice().sort((a, b) => o[a.band] - o[b.band] || new Date(evDate(b)) - new Date(evDate(a))); };
+const bProfileLine = p => `Monitored profile: ${esc(p.name)} &nbsp;·&nbsp; Sources: regulators, company press releases, trial registries, trade press`;
+
+/* Template A – CI digest, grouped by priority */
+function briefDigest(p, list, from, to, label = "CI Digest") {
+  const items = bSort(list), c = bCount(items), range = bRange(from, to), tops = items.filter(e => e.band === "High").slice(0, 5);
+  const body = bTiles(c)
+    + (tops.length ? `<div style="margin:14px 0 4px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#667085">TOP LINES</div>${tops.map(e => `<div style="font-size:13px;color:#1D2939;padding:3px 0">${bBadge("High")}&nbsp; ${esc(e.headline)}</div>`).join("")}` : "")
+    + ["High", "Medium", "Low"].map(b => { const l = items.filter(e => e.band === b); if (!l.length) return "";
+        return bSection(b, l.length) + l.map(e => b === "High" ? `<div style="margin:10px 0">${renderBrief(e, { email: true })}</div>` : b === "Medium" ? briefCondensed(e) : briefOneLine(e)).join(""); }).join("");
+  return { subject: `[${label}] ${range} | ${bCountSubject(c)}`,
+    html: bShell(esc(label.toUpperCase()), p.name, `${esc(new Date(to).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))} &nbsp;·&nbsp; Coverage: ${esc(range)}`, body, bProfileLine(p)) };
+}
+/* Template B – instant alert for one High item */
+function briefAlert(e, p) {
+  const d = briefData(e), tags = bTagList(d), known = ["Trial", "Efficacy", "Safety"];
+  const sec = (l, v, an) => v ? `<div style="margin:12px 0 0"><div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085">${l}</div><div style="font-size:14px;color:#1D2939;line-height:1.55">${an ? '<span style="color:#6941C6;font-weight:600">[Analysis]</span> ' : ""}${esc(v)}</div></div>` : "";
+  const grp = l => d.findings.filter(f => f[0] === l).map(f => f[1]).join(" ");
+  const body = `<div style="margin-top:10px">${tags.length ? `<div style="font-size:13px;font-weight:600;color:#344054">${esc(tags.join("   |   "))}</div>` : ""}
+      <div style="font-size:12.5px;color:#475467;margin-top:2px">${esc(d.cat)}${d.dateTxt ? ` &nbsp;·&nbsp; Event date ${esc(d.dateTxt)}` : ""}</div>
+      <div style="margin-top:10px;padding:8px 12px;background:${BRIEF_COL.High[1]};border-radius:6px;font-size:12.5px;color:#7A2E0E">${bBadge("High")}&nbsp; ${esc((e.reason || "High under the alert rules.").split(/(?<=\.)\s/)[0])}</div></div>
+    ${sec("What happened?", d.what)}${known.map(l => sec(l, grp(l))).join("")}
+    ${d.findings.filter(([l]) => !known.includes(l)).map(([l, v]) => sec(l, v)).join("")}${sec("Next reported", d.next)}${sec("Significance", d.sig, true)}
+    <div style="margin:12px 0 0"><div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085">Source</div><div style="font-size:13.5px;color:#1D2939">${esc(bSrcName(d.src))} &nbsp;·&nbsp; ${esc(d.pub ? bDay(d.pub) : "")}${e.sources.length > 1 ? ` &nbsp;·&nbsp; also reported by ${e.sources.length - 1} other source${e.sources.length > 2 ? "s" : ""}` : ""}</div></div>
+    ${d.src.url ? `<div style="margin:16px 0 4px"><a href="${esc(d.src.url)}" style="display:inline-block;background:${BRIEF_COL.High[0]};color:#fff;text-decoration:none;padding:9px 16px;border-radius:6px;font-size:13px;font-weight:600">Read source ›</a></div>` : ""}
+    ${d.dateNote ? `<div style="font-size:11.5px;color:#667085;margin-top:6px">${esc(d.dateNote)}</div>` : ""}`;
+  return { subject: highSubject(e), html: bShell("PRIORITY ALERT &nbsp;·&nbsp; HIGH", e.headline, "", body, `This item will also appear at the top of the HIGH section in the next digest.<br>Alert rule: High items for ${esc(p.name)}. To move it to Medium / Low or mute a keyword, open it in the Pharma CI Monitor dashboard.`) };
+}
+/* Template C – quick-scan roundup, one row per item, with a short [Analysis] period summary */
+function briefRoundup(p, list, from, to) {
+  const items = bSort(list), c = bCount(items), range = bRange(from, to), D = new Map(items.map(e => [e, briefData(e)]));
+  const byCat = {}, byCo = {}; D.forEach(d => { byCat[d.cat] = (byCat[d.cat] || 0) + 1; d.tags.companies.slice(0, 1).forEach(x => byCo[x] = (byCo[x] || 0) + 1); });
+  const topCat = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3), topCo = Object.entries(byCo).filter(x => x[1] > 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const brief = [
+    c.High ? `${c.High} High item${c.High === 1 ? "" : "s"} this period, led by “${bClip(items[0].headline, 110)}”.` : "No High items this period.",
+    topCat.length ? `Most activity: ${topCat.map(([k, n]) => `${k.toLowerCase()} (${n})`).join(", ")}.` : "",
+    topCo.length ? `Most active companies: ${topCo.map(([k, n]) => `${k} (${n})`).join(", ")}.` : ""
+  ].filter(Boolean);
+  const th = t => `<th style="text-align:left;font-size:10.5px;letter-spacing:.07em;color:#667085;padding:6px 8px;border-bottom:1px solid #E4E7EC">${t}</th>`;
+  const rows = ["High", "Medium", "Low"].map(b => { const l = items.filter(e => e.band === b); if (!l.length) return "";
+    return `<tr><td colspan="5" style="padding:12px 8px 4px;font-size:11.5px;font-weight:700;letter-spacing:.08em;color:${BRIEF_COL[b][0]}">${b.toUpperCase()} &nbsp;·&nbsp; ${l.length} item${l.length === 1 ? "" : "s"}</td></tr>` + l.map(e => { const d = D.get(e);
+      return `<tr style="vertical-align:top">${[esc(d.dateTxt.replace(/ \d{4}\*?$/, "")), esc([d.tags.companies[0], d.tags.assets[0]].filter(Boolean).join(" | ") || "–"), esc(d.cat), esc(e.headline), `<a href="${esc(d.src.url || "#")}" style="color:${BRIEF_COL[b][0]};text-decoration:none;font-weight:600">Link ›</a>`].map((x, i) => `<td style="padding:6px 8px;border-bottom:1px solid #F2F4F7;font-size:12.5px;color:#1D2939;${i === 0 ? "white-space:nowrap;" : ""}">${x}</td>`).join("")}</tr>`; }).join(""); }).join("");
+  const body = bTiles(c) + `<div style="margin:14px 0 4px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#667085">PERIOD IN BRIEF &nbsp;<span style="color:#6941C6">[Analysis]</span></div>${brief.map(s => `<div style="font-size:13px;color:#1D2939;padding:2px 0">▪&nbsp; ${esc(s)}</div>`).join("")}
+    <table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-top:12px"><tr>${["DATE", "COMPANY / ASSET", "EVENT", "HEADLINE", "SOURCE"].map(th).join("")}</tr>${rows}</table>`;
+  return { subject: `[CI Roundup] ${range} | ${bCountSubject(c)}`, html: bShell("CI ROUNDUP", `${p.name}, at a glance`, esc(range), body, bProfileLine(p)) };
+}
+
+/* the summary shown everywhere (feed row, pop-up, Settings › Summary preview) is this card;
+   the detailed field sheet stays available when a template is passed */
+if (typeof renderSummaryDetailed === "function") renderSummary = (e, tpl) => tpl ? renderSummaryDetailed(e, tpl) : renderBrief(e);
+
+/* preview of the three email layouts on real items (nothing is sent) */
+function previewEmails() {
+  const profs = S.profiles.filter(p => !p.archived && !p.draft && p.active);
+  let pid = (profs.find(p => p.id === S.pid) || profs[0] || {}).id, which = "A";
+  const build = () => {
+    const p = S.profiles.find(x => x.id === pid); if (!p) return { subject: "", html: '<p class="muted">No active profile.</p>' };
+    const to = new Date(), from = new Date(Date.now() - 7 * 86400000);
+    const rel = S.events.filter(e => e.profileId === pid && e.relevance === "Relevant" && !e.dismissed && !e.feedOnly && !e.untracked);
+    const recent = rel.filter(e => new Date(evDate(e)) >= from);
+    const pick = recent.length ? recent : rel.slice().sort((a, b) => new Date(evDate(b)) - new Date(evDate(a))).slice(0, 12);
+    const span = recent.length ? [from, to] : [new Date(Math.min(...pick.map(e => +new Date(evDate(e))))), to];
+    if (which === "B") { const hs = bSort(pick).filter(e => e.band === "High"), h = hs.find(e => (e.companies || []).length && (e.text || "").length > 400) || hs[0]; return h ? briefAlert(h, p) : { subject: "", html: '<p class="muted">No High item to show.</p>' }; }
+    return which === "C" ? briefRoundup(p, pick, ...span) : briefDigest(p, pick, ...span);
+  };
+  const draw = () => { const m = build(); $("#epSub").textContent = m.subject || "–"; $("#epBody").innerHTML = m.html; };
+  modalShell("sum", `<div class="cim-title">Email preview</div>`,
+    `<div class="flex" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><select id="epProf" class="sm">${profs.map(p => `<option value="${esc(p.id)}"${p.id === pid ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
+      ${[["A", "Digest"], ["B", "High alert"], ["C", "Roundup"]].map(([k, l]) => `<button class="btn sm${k === which ? " primary" : ""}" data-ep="${k}">${l}</button>`).join("")}</div>
+     <div class="small muted" style="margin-bottom:8px">Subject: <b id="epSub"></b></div><div id="epBody" style="background:#F5F6F8;padding:12px;border-radius:8px"></div>`,
+    `<span class="small muted">Preview only – built from the last 7 days (or the latest items). Nothing is sent.</span>`);
+  $("#epProf").onchange = ev => { pid = ev.target.value; draw(); };
+  $$("[data-ep]").forEach(b => b.onclick = () => { which = b.dataset.ep; $$("[data-ep]").forEach(x => x.classList.toggle("primary", x === b)); draw(); });
+  draw();
+}

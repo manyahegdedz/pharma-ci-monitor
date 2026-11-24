@@ -30,7 +30,7 @@ function applyTheme(k) {
 /* ---------------- chart helpers ---------------- */
 const DCAT = [["Clinical", "Clinical"], ["Regulatory", "Regulatory"], ["BD", "Deals"], ["Commercial", "Commercial"], ["Scientific", "Scientific"], ["Corporate", "Corporate"]];
 const DCOL = { Clinical: "#2a78d6", Regulatory: "#eb6834", BD: "#1baf7a", Commercial: "#eda100", Scientific: "#e87ba4", Corporate: "#008300" };   // fixed order, never re-assigned by rank
-const BAND_COL = { Critical: "#8a1c2b", High: "#d14b42", Medium: "#e3a54a", Low: "#c9cfd8" };
+const BAND_COL = { High: "#c0392b", Medium: "#e3a54a", Low: "#c9cfd8" };
 const SEQ_ = () => T().ramp;   // one hue, light → dark (follows the theme)
 const GRID = "#e6eaf0", INK2 = "#5b6b80";
 const DAY = 86400000;
@@ -121,15 +121,15 @@ function heatmap(evs) {
 }
 function keyTimeline(evs) {
   const end = Date.now(), start = end - 90 * DAY, W = 640, L = 86, Rr = 12, lane = 26, H = DCAT.length * lane + 30;
-  const pts = evs.filter(e => ["Critical", "High"].includes(e.band)).map(e => ({ e, t: +new Date(evDate(e)) })).filter(p => p.t >= start && p.t <= end);
+  const pts = evs.filter(e => e.band === "High").map(e => ({ e, t: +new Date(evDate(e)) })).filter(p => p.t >= start && p.t <= end);
   const X = t => L + ((t - start) / (end - start)) * (W - L - Rr);
   let s = DCAT.map(([k, l], i) => `<line x1="${L}" x2="${W - Rr}" y1="${14 + i * lane}" y2="${14 + i * lane}" stroke="${GRID}"/><text x="${L - 10}" y="${18 + i * lane}" text-anchor="end" class="vt">${l}</text>`).join("");
   [0, 30, 60, 90].forEach(d => { const t = end - d * DAY; s += `<text x="${X(t)}" y="${H - 6}" text-anchor="middle" class="vt">${d ? fmtDay(new Date(t)) : "Today"}</text>`; });
-  pts.sort((a, b) => (a.e.band === "Critical") - (b.e.band === "Critical")).forEach(p => { const i = DCAT.findIndex(([k]) => k === p.e.category); if (i < 0) return;
-    const r = p.e.band === "Critical" ? 7 : 5;
-    s += `<circle cx="${X(p.t).toFixed(1)}" cy="${14 + i * lane}" r="${r}" fill="${p.e.band === "Critical" ? T().dark : T().light}" stroke="#fff" stroke-width="2" data-ev="${esc(p.e.id)}" class="vdot" ${tipAttr(`${p.e.band} · ${fmtIST(evDate(p.e), true)}\n${p.e.headline.slice(0, 110)}\nClick for details`)}/>`; });
-  return `${legend([[T().dark, "Critical"], [T().light, "High"]])}
-    <svg viewBox="0 0 ${W} ${H}" class="vchart" role="img" aria-label="Critical and high-priority developments over the last 90 days">${s}</svg>`;
+  pts.forEach(p => { const i = DCAT.findIndex(([k]) => k === p.e.category); if (i < 0) return;
+    const r = 6;
+    s += `<circle cx="${X(p.t).toFixed(1)}" cy="${14 + i * lane}" r="${r}" fill="${T().dark}" stroke="#fff" stroke-width="2" data-ev="${esc(p.e.id)}" class="vdot" ${tipAttr(`${p.e.band} · ${fmtIST(evDate(p.e), true)}\n${p.e.headline.slice(0, 110)}\nClick for details`)}/>`; });
+  return `${legend([[T().dark, "High priority"]])}
+    <svg viewBox="0 0 ${W} ${H}" class="vchart" role="img" aria-label="High-priority developments over the last 90 days">${s}</svg>`;
 }
 
 /* ---------------- "in brief": plain sentences built from the data (no AI) ---------------- */
@@ -156,7 +156,7 @@ const periodLabel = () => ({ "1": "last 24 hours", "7": "last 7 days", "30": "la
 function openBriefing() {
   const cur = dashEvents(true), all = dashEvents(false), ps = activeProfiles(), scope = S.pid === "all" ? "All indication profiles" : (ps[0] || {}).name || "";
   const kpi = (l, v) => `<div class="k"><div class="kv">${v}</div><div class="kl">${l}</div></div>`;
-  const top = cur.filter(e => ["Critical", "High"].includes(e.band)).slice(0, 8);
+  const top = cur.filter(e => e.band === "High").slice(0, 8);
   const t = T(), when = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>CI briefing – ${esc(scope)} – ${when}</title>
   <style>@page{size:A4;margin:14mm} *{box-sizing:border-box} body{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#18243a;font-size:11.5px;margin:0}
@@ -166,10 +166,10 @@ function openBriefing() {
   h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#667085;margin:14px 0 6px} .g{display:grid;grid-template-columns:1fr 1fr;gap:14px} svg{width:100%;height:auto}
   .vt{font-size:10px;fill:#8a94a6} .vl{font-size:11px;fill:#344054} .vlegend{display:flex;gap:10px;font-size:10px;margin-bottom:4px} .vlegend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
   .it{border-top:1px solid #eef0f3;padding:7px 0;break-inside:avoid} .it .t{font-weight:600;font-size:12px} .it .m{color:#667085;font-size:10.5px;margin:2px 0} .it q{color:#344054}
-  .p{display:inline-block;font-size:9.5px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px} .p-Critical{background:#8a1c2b;color:#fff} .p-High{background:#fdeceb;color:#b42318}
+  .p{display:inline-block;font-size:9.5px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px} .p-High{background:#fdeceb;color:#b42318}
   .ft{margin-top:14px;border-top:1px solid #e5e8ed;padding-top:6px;color:#98a2b3;font-size:9.5px}</style></head><body>
   <div class="hd"><div><div class="s">Competitive intelligence briefing</div><h1>${esc(scope)}</h1></div><div class="s">${esc(periodLabel())} · generated ${when}</div></div>
-  <div class="ks">${kpi("Developments", cur.length)}${kpi("Critical & high", cur.filter(e => ["Critical", "High"].includes(e.band)).length)}${kpi("Trial updates", cur.filter(e => e.kind === "Registry").length)}${kpi("Regulatory", cur.filter(e => e.category === "Regulatory").length)}${kpi("Deals & M&A", cur.filter(e => e.category === "BD").length)}${kpi("Unverified", cur.filter(e => e.verification !== "Primary confirmed").length)}</div>
+  <div class="ks">${kpi("Developments", cur.length)}${kpi("High priority", cur.filter(e => e.band === "High").length)}${kpi("Trial updates", cur.filter(e => e.kind === "Registry").length)}${kpi("Regulatory", cur.filter(e => e.category === "Regulatory").length)}${kpi("Deals & M&A", cur.filter(e => e.category === "BD").length)}${kpi("Unverified", cur.filter(e => e.verification !== "Primary confirmed").length)}</div>
   <div class="br"><b>In brief:</b> ${briefItems(cur).map(it => it.raw ? `${esc(it.text)} (${it.v})` : `<b>${it.v}</b> ${esc(it.text)}`).join(" · ") || "a quiet period."}</div>
   <div class="g"><div><h2>Activity by week</h2>${weeklyStack(all)}</div><div><h2>Pipeline race</h2>${pipelineRace()}</div></div>
   <h2>Key developments</h2>${top.map(e => `<div class="it"><div class="t"><span class="p p-${e.band}">${e.band}</span>${esc(e.headline)}</div><div class="m">${esc(e.companies[0] || "")}${e.companies[0] ? " · " : ""}${esc(e.eventLabel)} · ${fmtIST(evDate(e), true)} · ${esc(e.sources[0].name)}</div>${(e.summary || [])[0] ? `<q>${esc(e.summary[0].slice(0, 320))}</q>` : ""}</div>`).join("") || "<p>No critical or high-priority developments in this period.</p>"}
@@ -198,27 +198,27 @@ function pDashboard() {
     ${briefStrip(cur, periodLabel())}
     <div class="stiles">
       ${tile("All developments", () => true, "news/latest|", "Every relevant development in the period")}
-      ${tile("Critical & high", e => ["Critical", "High"].includes(e.band), "news/latest|hi", "Items that need attention now")}
+      ${tile("High priority", e => e.band === "High", "news/latest|hi", "Items that need attention now")}
       ${tile("Trial updates", e => e.kind === "Registry", "news/latest|Trials", "Changes detected in ClinicalTrials.gov records")}
       ${tile("Regulatory", e => e.category === "Regulatory", "news/latest|Regulatory", "Approvals, submissions, designations, label changes")}
       ${tile("Deals & M&A", e => e.category === "BD", "news/latest|BD", "Licensing, partnerships, acquisitions")}
-      ${tile("Needs verification", e => e.verification !== "Primary confirmed", "news/review|", "Not yet confirmed by an official source")}
+      ${tile("Clinical readouts", e => e.eventType === "topline_readout", "news/latest|et:topline_readout", "Topline and registry results")}
     </div>
     <div class="dgrid">
       <div class="card dspan2"><div class="ch"><h3>Activity by week</h3><span class="small muted">12 weeks</span></div>${weeklyStack(all)}</div>
       <div class="card"><div class="ch"><h3>Priority mix</h3><span class="small muted">this period</span></div>${priorityMix(cur)}
         <div class="ch" style="margin-top:16px"><h3>Most active companies</h3></div>${topCompanies(cur)}</div>
-      <div class="card dspan2"><div class="ch"><h3>Key developments – last 90 days</h3><span class="small muted">Critical &amp; high</span></div>${keyTimeline(all)}</div>
+      <div class="card dspan2"><div class="ch"><h3>Key developments – last 90 days</h3><span class="small muted">High priority</span></div>${keyTimeline(all)}</div>
       <div class="card"><div class="ch"><h3>Who is doing what</h3><span class="small muted">this period</span></div>${heatmap(cur)}</div>
       <div class="card dspan2"><div class="ch"><h3>Pipeline race</h3><span class="small muted">highest stage</span></div>${pipelineRace()}</div>
-      <div class="card"><div class="ch"><h3>Latest critical &amp; high</h3><a href="#" data-dgo="news/latest|hi" class="small">See all →</a></div>
-        ${cur.filter(e => ["Critical", "High"].includes(e.band)).slice(0, 6).map(e => `<div class="dlist" data-ev="${esc(e.id)}">${pill(e.band)}<div><b>${esc(e.headline.length > 110 ? e.headline.slice(0, 108) + "…" : e.headline)}</b><div class="small muted">${esc(e.companies[0] || "")}${e.companies[0] ? " · " : ""}${esc(e.eventLabel)} · ${fmtIST(evDate(e), true)}</div></div></div>`).join("") || '<div class="small muted">Nothing critical or high in this period.</div>'}</div>
+      <div class="card"><div class="ch"><h3>Latest high priority</h3><a href="#" data-dgo="news/latest|hi" class="small">See all →</a></div>
+        ${cur.filter(e => e.band === "High").slice(0, 6).map(e => `<div class="dlist" data-ev="${esc(e.id)}">${pill(e.band)}<div><b>${esc(e.headline.length > 110 ? e.headline.slice(0, 108) + "…" : e.headline)}</b><div class="small muted">${esc(e.companies[0] || "")}${e.companies[0] ? " · " : ""}${esc(e.eventLabel)} · ${fmtIST(evDate(e), true)}</div></div></div>`).join("") || '<div class="small muted">Nothing High in this period.</div>'}</div>
     </div>`;
   bindDashboard();
 }
 function bindDashboard() {
   $$("[data-dgo]").forEach(b => b.onclick = ev => { ev.preventDefault(); const [route, x] = b.dataset.dgo.split("|"); const [sec, tab] = route.split("/");
-    S.f.cat = ""; S.curView = null; if (x === "hi") S.f.band = "Critical & High"; if (["Trials", "Regulatory", "BD"].includes(x)) S.f.cat = x;
+    S.f.cat = ""; S.curView = null; if (x === "hi") S.f.band = "High"; if (["Trials", "Regulatory", "BD"].includes(x)) S.f.cat = x; if (x && x.startsWith("et:")) S.f.etype = x.slice(3);
     go(sec, tab); });
   $$("[data-dband]").forEach(b => b.onclick = () => { S.f.band = b.dataset.dband; S.curView = null; go("news", "latest"); });
   $$("[data-dco]").forEach(b => b.onclick = () => { S.f.company = b.dataset.dco; S.curView = null; go("news", "latest"); });
@@ -238,22 +238,96 @@ function bindDashboard() {
 })();
 
 /* ---------------- news tables: click a headline to read its summary in place ---------------- */
-function inlineSummary(e) {
-  const sum = (e.summary || []).slice(0, 3), n = noteOf(e), assets = (e.trackedAssets.length ? e.trackedAssets : e.assets).slice(0, 4);
-  return `<div class="xin">
-    ${sum.length ? sum.map(f => `<p class="xq">“${esc(f)}”</p>`).join("") : '<p class="small muted">No summary available – only the headline could be read from the source.</p>'}
-    <div class="xfacts small">${e.keyDevelopment ? `<span><b>Key development:</b> ${esc(e.keyDevelopment)}</span>` : ""}${assets.length ? `<span><b>Drug:</b> ${assets.map(a => ent("asset", a)).join(", ")}</span>` : ""}${e.trialIds.length ? `<span><b>Trial:</b> ${e.trialIds.slice(0, 3).join(", ")}</span>` : ""}<span><b>Event date:</b> ${esc(e.eventDate)}</span><span><b>Source:</b> ${esc(e.sources[0].name)}${e.sources.length > 1 ? ` + ${e.sources.length - 1} more` : ""}</span></div>
-    <div class="flex" style="margin-top:8px"><button class="btn sm primary" data-xopen="${esc(e.id)}">Open full details</button>${e.sources[0].url ? `<a class="btn sm" href="${esc(e.sources[0].url)}" target="_blank" rel="noopener">Read the original ↗</a>` : ""}<button class="btn sm" data-xsave="${esc(e.id)}">${n.saved ? IC.starFill + " Saved" : IC.star + " Save"}</button><span class="small muted right" data-tip="Summary sentences are quoted from the source, never written by the tool.">${IC.info} Quoted from source</span></div></div>`;
+/* pop-ups: summary and tags */
+const scopedEvent = id => (typeof scopeEvents === "function" && scopeEvents().find(x => x.id === id)) || S.events.find(x => x.id === id);
+function closePops() { $$(".cimodal").forEach(x => x.remove()); $$("tr.row.msel").forEach(r => r.classList.remove("msel")); }
+function modalShell(cls, head, body, foot) {
+  closePops();
+  const m = document.createElement("div"); m.className = "cimodal " + cls;
+  m.innerHTML = `<div class="cim-box" role="dialog" aria-modal="true"><div class="cim-head">${head}<button class="cim-x" title="Close (Esc)">${IC.x}</button></div><div class="cim-body">${body}</div>${foot ? `<div class="cim-foot">${foot}</div>` : ""}</div>`;
+  document.body.appendChild(m);
+  m.onclick = ev => { if (ev.target === m || ev.target.closest(".cim-x")) m.remove(); };
+  return m;
 }
-function toggleInline(row) {
+function openSummaryModal(id) {
+  const e = scopedEvent(id); if (!e) return; const n = noteOf(e);
+  const m = modalShell("sum", `<div class="cim-title">Summary</div>`,
+    renderSummary(e),
+    `<button class="btn sm primary" data-mopen>Open full details</button>${e.sources[0].url ? `<a class="btn sm" href="${esc(e.sources[0].url)}" target="_blank" rel="noopener">${IC.ext} Open source</a>` : ""}<button class="btn sm" data-mtags>${IC.bookmark} Edit tags</button><button class="btn sm" data-msave>${n.saved ? IC.starFill + " Saved" : IC.star + " Save"}</button><span class="small muted right">Facts from the source; [Analysis] marks interpretation</span>`);
+  m.querySelector("[data-mopen]").onclick = () => { m.remove(); openDrawer("event", id); };
+  m.querySelector("[data-mtags]").onclick = () => openTagsModal(id);
+  m.querySelector("[data-msave]").onclick = async () => { await quickNote(id, x => { x.saved = !x.saved; x.savedAt = x.saved ? new Date().toISOString() : ""; }); openSummaryModal(id); };
+}
+async function quickNote(id, fn) {
+  const n = S.notes[id] || { eventId: id, tags: [], comments: [] }; fn(n); n.updated = new Date().toISOString();
+  await db.put("notes", n); S.notes[id] = n;
+  S.events.filter(x => x.id === id).forEach(x => { x.tags = n.tags || []; });
+  const r = $(`tr.row[data-ev="${CSS.escape(id)}"]`); if (r && typeof render === "function") { const y = window.scrollY; render(); window.scrollTo(0, y); }
+}
+function openTagsModal(id) {
+  const e = scopedEvent(id); if (!e) return;
+  const tags = noteOf(e).tags || [];
+  const known = [...new Set(Object.values(S.notes || {}).flatMap(x => x.tags || []))].filter(t => !tags.includes(t)).sort();
+  const m = modalShell("tags", `<div><div class="small muted">Edit tags</div><div class="cim-title">${esc(e.headline.length > 120 ? e.headline.slice(0, 118) + "…" : e.headline)}</div></div>`,
+    `<div class="tagrow">${tags.map(t => `<span class="tagchip">#${esc(t)}<button data-tdel="${esc(t)}" title="Remove">${IC.x}</button></span>`).join("") || '<span class="muted small">No tags yet.</span>'}</div>
+     <div class="flex" style="margin-top:12px"><input class="in" id="tagNew" placeholder="New tag, e.g. competitor-readout" style="flex:1" list="tagKnown"><datalist id="tagKnown">${known.map(t => `<option value="${esc(t)}">`).join("")}</datalist><button class="btn sm primary" id="tagSave">Add</button></div>
+     ${known.length ? `<div class="small muted" style="margin-top:10px">Used before: ${known.slice(0, 12).map(t => `<button class="tagsug" data-tadd="${esc(t)}">#${esc(t)}</button>`).join(" ")}</div>` : ""}`, "");
+  const add = async t => { t = String(t || "").trim().replace(/^#/, ""); if (!t) return; await quickNote(id, x => { x.tags = [...new Set([...(x.tags || []), t])]; }); openTagsModal(id); };
+  m.querySelector("#tagSave").onclick = () => add(m.querySelector("#tagNew").value);
+  m.querySelector("#tagNew").onkeydown = ev => { if (ev.key === "Enter") add(ev.target.value); };
+  m.querySelectorAll("[data-tadd]").forEach(b => b.onclick = () => add(b.dataset.tadd));
+  m.querySelectorAll("[data-tdel]").forEach(b => b.onclick = async () => { await quickNote(id, x => { x.tags = (x.tags || []).filter(t => t !== b.dataset.tdel); }); openTagsModal(id); });
+  setTimeout(() => m.querySelector("#tagNew").focus(), 30);
+}
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") closePops(); });
+
+/* clicking a news row expands it underneath: Open source · Edit tags · Edit priority (with reason) · Show summary (pop-up) */
+function inlineSummary(e, panel) {
+  const n = noteOf(e), tags = n.tags || [];
+  const lead = (typeof briefData === "function" && briefData(e).what) || studySents(sumSentences({ text: (e.facts || []).join(" ") + " " + (e.text || "").slice(0, 1500) }))[0] || (e.summary || [])[0];
+  const known = [...new Set(Object.values(S.notes || {}).flatMap(x => x.tags || []))].filter(t => !tags.includes(t)).sort();
+  const tagPanel = `<div class="xpanel"><div class="xph">Tags</div><div class="tagrow">${tags.map(t => `<span class="tagchip">#${esc(t)}<button data-xtdel="${esc(t)}" title="Remove">${IC.x}</button></span>`).join("") || '<span class="muted small">No tags yet.</span>'}</div>
+    <div class="flex" style="margin-top:8px"><input class="in sm" id="xTagIn" placeholder="New tag, press Enter" style="width:220px" list="xTagKnown"><datalist id="xTagKnown">${known.map(t => `<option value="${esc(t)}">`).join("")}</datalist><button class="btn sm primary" id="xTagAdd">Add</button>${known.slice(0, 8).map(t => `<button class="tagsug" data-xtadd="${esc(t)}">#${esc(t)}</button>`).join("")}</div></div>`;
+  const prioPanel = `<div class="xpanel"><div class="xph">Priority <span class="small muted">calculated: ${esc(e.computedBand || e.band)}${e.override ? ` · changed to ${esc(e.override.band)} by an analyst` : ""}</span></div>
+    <div class="flex"><select class="in sm" id="xBand"><option value="">Keep as set by the rules (${esc(e.computedBand || e.band)})</option>${BANDS.map(b => `<option ${n.override && n.override.band === b ? "selected" : ""}>${b}</option>`).join("")}</select>
+      <input class="in sm" id="xReason" placeholder="Reason (required to move it)" value="${esc(n.override ? n.override.reason : "")}" style="flex:1;min-width:220px"><button class="btn sm primary" id="xPrioSave">Save</button></div>
+    <div class="small muted" style="margin-top:4px">Why it is ${esc(e.band)}: ${esc((e.reason || "").slice(0, 220))}${(e.reason || "").length > 220 ? "…" : ""}</div></div>`;
+  return `<div class="xin">
+    ${lead ? `<p class="xq">“${esc(lead)}”</p>` : ""}
+    <div class="flex xacts">${e.sources[0] && e.sources[0].url ? `<a class="btn sm" href="${esc(e.sources[0].url)}" target="_blank" rel="noopener">${IC.ext} Open source</a>` : `<button class="btn sm" disabled>${IC.ext} Open source</button>`}
+      <button class="btn sm ${panel === "tags" ? "on" : ""}" data-xp="tags">${IC.bookmark} Edit tags${tags.length ? ` <span class="tcnt">${tags.length}</span>` : ""}</button>
+      <button class="btn sm" data-xmute>${IC.x} Mute keyword</button>
+      <button class="btn sm ${panel === "prio" ? "on" : ""}" data-xp="prio">${IC.warn} Move to High / Medium / Low${e.override ? ' <span class="tcnt">edited</span>' : ""}</button>
+      <button class="btn sm primary" data-xsum>${IC.info} Show summary</button>
+      <button class="btn sm right" data-xopen title="All details, sources and history in the side panel">Full details</button></div>
+    ${panel === "tags" ? tagPanel : panel === "prio" ? prioPanel : ""}</div>`;
+}
+function toggleInline(row, panel, keep) {
   const id = row.dataset.ev, next = row.nextElementSibling, open = next && next.classList.contains("xrow") && next.dataset.for === id;
   $$("tr.xrow").forEach(x => x.remove()); $$("tr.row.xopen").forEach(r => r.classList.remove("xopen"));
-  if (open) return;
-  const e = S.events.find(x => x.id === id); if (!e) return;
-  const tr = document.createElement("tr"); tr.className = "xrow"; tr.dataset.for = id; tr.innerHTML = `<td colspan="${row.children.length}">${inlineSummary(e)}</td>`;
+  if (open && !keep) return;
+  const e = scopedEvent(id); if (!e) return;
+  const tr = document.createElement("tr"); tr.className = "xrow"; tr.dataset.for = id; tr.innerHTML = `<td colspan="${row.children.length}">${inlineSummary(e, panel)}</td>`;
   row.after(tr); row.classList.add("xopen");
+  const reopen = p => { const r = $(`tr.row[data-ev="${CSS.escape(id)}"]`); if (r) toggleInline(r, p, true); };
   tr.querySelector("[data-xopen]").onclick = () => openDrawer("event", id);
-  tr.querySelector("[data-xsave]").onclick = () => saveNote(id, n => { n.saved = !n.saved; n.savedAt = n.saved ? new Date().toISOString() : ""; });
+  tr.querySelector("[data-xsum]").onclick = () => openSummaryModal(id);
+  tr.querySelector("[data-xmute]") && (tr.querySelector("[data-xmute]").onclick = () => muteKeyword(e));
+  tr.querySelectorAll("[data-xp]").forEach(b => b.onclick = () => toggleInline(row, panel === b.dataset.xp ? "" : b.dataset.xp, true));
+  const addTag = async t => { t = String(t || "").trim().replace(/^#/, ""); if (!t) return; await quickNote(id, x => { x.tags = [...new Set([...(x.tags || []), t])]; }); reopen("tags"); };
+  const ti = tr.querySelector("#xTagIn");
+  if (ti) { ti.focus(); ti.onkeydown = ev => { if (ev.key === "Enter") addTag(ti.value); }; tr.querySelector("#xTagAdd").onclick = () => addTag(ti.value); }
+  tr.querySelectorAll("[data-xtadd]").forEach(b => b.onclick = () => addTag(b.dataset.xtadd));
+  tr.querySelectorAll("[data-xtdel]").forEach(b => b.onclick = async () => { await quickNote(id, x => { x.tags = (x.tags || []).filter(t => t !== b.dataset.xtdel); }); reopen("tags"); });
+  const ps = tr.querySelector("#xPrioSave");
+  if (ps) ps.onclick = async () => {
+    const b = tr.querySelector("#xBand").value, r = tr.querySelector("#xReason").value.trim();
+    if (b && !r) { tr.querySelector("#xReason").classList.add("bad"); tr.querySelector("#xReason").placeholder = "A reason is required to change the priority"; tr.querySelector("#xReason").focus(); return; }
+    ps.disabled = true; ps.textContent = "Saving…";
+    await saveNote(id, x => { x.override = b ? { band: b, reason: r, at: new Date().toISOString(), from: e.computedBand } : null; });   // re-scores and re-renders
+    if (b) await offerRuleFromMove(e, b);   // "Always do this for [event type] in [watchlist]?"
+    reopen("prio");
+  };
 }
 
 /* ---------------- guided tour ---------------- */
@@ -262,10 +336,10 @@ const TOUR = [
   { route: "dash/main", sel: ".dgrid", title: "See the landscape", text: "Weekly activity by category, the priority mix, who is doing what, key developments over 90 days and the pipeline race. Hover for details; click to drill in." },
   { route: "dash/main", sel: "#profileSel", title: "Pick an indication", text: "Each indication (SCLC, NSCLC, PDAC…) is its own monitoring profile with its own keywords, drugs, companies and sources. Global Monitoring covers everything." },
   { route: "dash/main", sel: "#gfilter .fbar", title: "One set of filters for every page", text: "Date, priority, company, drug and event type. Filters you set appear under “Showing” and can be removed with ×; save combinations as presets." },
-  { route: "news/latest", sel: "table.evt tr.xrow", title: "Latest news – click a headline", text: "One row per development, the official source first and press coverage merged underneath. Clicking a headline opens its summary right here, quoted from the source, with key facts and a link to the original.",
+  { route: "news/latest", sel: "table.evt tr.xrow", title: "Latest news – click a headline", text: "One row per development, the official source first and press coverage merged underneath. Clicking a headline opens it right here: open the source, edit tags, change the priority with a reason, or show the Clinical Intelligence Summary.",
     after: () => { const w = $("#main .tablewrap"); if (w) w.scrollTop = 0; window.scrollTo(0, 0); const r = $("table.evt tr.row"); if (r && !$("tr.xrow")) toggleInline(r); } },
   { route: "news/latest", sel: ".steps.noprint", title: "Jump to what matters", text: "Clinical, regulatory, deals and more – plus Trial updates: changes detected in ClinicalTrials.gov records, such as new trials, stopped trials and date slips." },
-  { route: "news/latest", sel: "#bellBtn", title: "Alerts", text: "Critical and high-priority developments raise an alert here. Each profile decides what is alerted and how (in-app, daily or weekly digest, email drafts)." },
+  { route: "news/latest", sel: "#bellBtn", title: "Alerts", text: "High-priority developments raise an alert here and are emailed at once; Medium arrive in the daily digest and Low in the weekly digest (in-app, daily or weekly digest, email drafts)." },
   { route: "intel/pipeline", sel: "#main .tablewrap", title: "Competitive pipeline", text: "Every tracked drug at its most advanced stage, by company – optionally with untracked drugs found in the trial registry. Exports to Excel." },
   { route: "config/profiles", sel: "#newP", title: "Set up a new indication in minutes", text: "A 7-step guided setup: keywords with suggestions, a visual AND / OR / NOT builder, sources, a test search on real articles before activating, and alert preferences." },
   { route: "config/profiles", sel: "header .status", title: "Always know if data is fresh", text: "When the official APIs and the website collector last ran. Amber means the collector needs attention – click it for a 2-minute setup guide." }

@@ -173,8 +173,10 @@ async function fixFutureDates() {
 async function importCollected() {
   const c = window.CI_COLLECTED;
   if (!c || !Array.isArray(c.items)) { await fixFutureDates(); return { ok: false, items: 0, note: "No collector data yet (data/collected.js not found)" }; }
-  const have = new Set((await db.all("raw")).map(r => r.id));
-  const fresh = c.items.filter(i => !have.has(i.id));
+  const have = new Map((await db.all("raw")).map(r => [r.id, r]));
+  // new items, plus items whose source document was edited since we stored it (collector sets updatedAt / prevText)
+  const fresh = c.items.filter(i => !have.has(i.id) || (i.updatedAt || "") !== (have.get(i.id).updatedAt || ""));
+  fresh.forEach(i => { if (!i.updatedAt) { delete i.prevText; delete i.prevTitle; delete i.prevFetched; } });
   if (fresh.length) await db.putMany("raw", fresh);
   await fixFutureDates();
   await db.setMeta("collector", { generatedAt: c.generatedAt, runs: c.runs, sources: c.sources, userAgent: c.userAgent });

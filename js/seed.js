@@ -64,7 +64,7 @@ function seedGlobalProfile() {
     ...["licensing agreement", "acquisition", "to acquire", "collaboration", "earnings"].map(t => newKw(t, "secondary"))
   ];
   return migrateProfile({ id: "P-global", kind: "global", name: "Global Monitoring", description: "All therapeutic areas, indications, companies, assets and configured sources. Includes everything relevant to any indication profile, plus significant pharma/biotech events from official sources.",
-    clientName: "", therapyAreas: ["All therapeutic areas"], frequencyHours: 6, active: true, created: now, updated: now, kwMigrated: true, kw,
+    clientName: "", therapyAreas: ["All therapeutic areas"], frequencyHours: 12, active: true, created: now, updated: now, kwMigrated: true, kw,
     indications: [], keywords: { extra: [], events: [], boolean: [], exclude: [], groups: [] }, companies: [], assets: [], trialIds: [],
     apiSources: { ctgov: false, pubmed: false, openfda: false },
     sources: [
@@ -80,6 +80,7 @@ const reliability = s => s.type === "Secondary" || s.cat === "News" ? "Medium �
 
 /* ---------- fill defaults for profiles created by earlier versions (keeps all existing data) ---------- */
 function migrateProfile(p) {
+  if (typeof migrateWatch === "function") migrateWatch(p);   // watchlist form (Design Guide, Area 1)
   p.active = p.active !== false && !p.draft && !p.archived;
   p.kind = p.kind || "indication"; p.clientName = p.clientName || ""; p.trialIds = p.trialIds || []; p.events = p.events || {};
   // one-time: move the older keyword lists into the single keyword table (nothing is lost)
@@ -97,7 +98,9 @@ function migrateProfile(p) {
   p.indications.forEach(i => { i.ta = i.ta || (p.therapyAreas || [])[0] || "Oncology"; i.parent = i.parent ?? (/lung/i.test(i.name) ? "Lung Cancer" : ""); i.exclude = i.exclude || []; i.subtypes = i.subtypes || []; i.synonyms = i.synonyms || []; });
   p.assets.forEach(a => Object.assign(a, { generic: a.generic ?? "", brand: a.brand ?? "", codes: a.codes ?? [], aliases: a.aliases || [], ta: a.ta ?? ((p.therapyAreas || [])[0] || ""), indication: a.indication ?? ((p.indications[0] || {}).name || ""), combos: a.combos ?? [], partners: a.partners || [], moa: a.moa ?? "", subIndication: a.subIndication ?? "", phase: a.phase ?? "", reference: a.reference ?? "" }));
   p.companies.forEach(c => Object.assign(c, { aliases: c.aliases || [], previousNames: c.previousNames ?? [], role: c.role ?? "Competitor", subsidiaries: c.subsidiaries ?? [], partners: c.partners ?? [], acquiredBy: c.acquiredBy ?? "", acquisitions: c.acquisitions ?? [], ir: c.ir ?? "", pipeline: c.pipeline ?? "" }));
-  p.sources.forEach(s => { s.frequencyHours = s.frequencyHours ?? p.frequencyHours ?? 6; s.scope = s.scope || "page"; });
+  if (!p.every12h) { p.frequencyHours = 12; p.every2h = true; p.every12h = true; }   // official APIs (ClinicalTrials.gov, PubMed, openFDA): twice a day
+  if (!p.every15m) { p.sources.forEach(s => { s.frequencyHours = 0.25; }); p.every15m = true; }   // news sources: every 15 minutes (Design Guide)
+  p.sources.forEach(s => { s.frequencyHours = s.frequencyHours ?? 0.25; s.scope = s.scope || "page"; });
   p.alerts = Object.assign({ critical: true, high: true, dailyDigest: true, weekly: true, recipients: "", teamsWebhook: "", frequency: "Real-time", minBand: "High" }, p.alerts || {});
   p.manualUrls = p.manualUrls || [];
   if (!Array.isArray(p.alerts.people)) p.alerts.people = String(p.alerts.recipients || "").split(/[;,]/).map(x => x.trim()).filter(Boolean).map(email => ({ name: "", email, instant: p.alerts.minBand === "Critical" ? "Critical" : "High", daily: p.alerts.frequency === "Daily digest", weekly: p.alerts.frequency === "Weekly digest" }));
@@ -117,11 +120,79 @@ function addSclcCompanies(p) {
   return migrateProfile(p);
 }
 
+/* second indication, added for the indication-wise demo. Drugs and companies are a starting watchlist to be
+   verified by an analyst (configuration, not intelligence). Shared newsroom sources reuse the SCLC source ids,
+   so the collector reads each site once and tags its items for both profiles. */
+function seedNsclcProfile() {
+  const now = new Date().toISOString();
+  return {
+    id: "P-nsclc", kind: "indication", name: "Non-Small Cell Lung Cancer (NSCLC)", description: "Competitive monitoring of NSCLC, incl. EGFR-mutant, ALK-positive, KRAS G12C and squamous disease.",
+    therapyAreas: ["Oncology"], frequencyHours: 12, created: now, updated: now, seed: true, active: true,
+    indications: [{
+      name: "Non-Small Cell Lung Cancer",
+      synonyms: ["NSCLC", "non-small cell lung cancer", "non-small-cell lung cancer", "non small cell lung cancer", "non-small cell lung carcinoma", "lung adenocarcinoma", "squamous cell lung cancer"],
+      exclude: ["small cell lung cancer", "SCLC", "mesothelioma"],
+      subtypes: [
+        { name: "EGFR-mutant", terms: ["EGFR-mutant", "EGFR mutation", "EGFR-mutated", "EGFRm", "exon 19", "L858R", "exon 20"] },
+        { name: "ALK-positive", terms: ["ALK-positive", "ALK+", "ALK rearrangement", "ALK fusion"] },
+        { name: "KRAS G12C", terms: ["KRAS G12C", "KRASG12C"] },
+        { name: "Squamous", terms: ["squamous"] },
+        { name: "Resectable / early stage", terms: ["resectable", "early-stage", "neoadjuvant", "adjuvant", "perioperative"] }
+      ]
+    }],
+    keywords: {
+      extra: ["advanced NSCLC", "metastatic NSCLC"],
+      events: EVENT_KEYWORDS.slice(),
+      boolean: [{ name: "Targeted therapy in NSCLC", query: '(EGFR OR ALK OR KRAS OR MET OR ROS1 OR HER2 OR TROP2) AND (NSCLC OR "non-small cell lung cancer")' }]
+    },
+    companies: [
+      { name: "AstraZeneca", aliases: ["AstraZeneca PLC"], newsroom: "https://www.astrazeneca.com/media-centre/press-releases.html" },
+      { name: "Johnson & Johnson", aliases: ["J&J", "Janssen", "Johnson & Johnson Innovative Medicine"], newsroom: "" },
+      { name: "Amgen", aliases: ["Amgen Inc"], newsroom: "https://www.amgen.com/newsroom/press-releases" },
+      { name: "Bristol Myers Squibb", aliases: ["BMS", "Bristol-Myers Squibb", "Mirati"], newsroom: "https://news.bms.com/news/default.aspx" },
+      { name: "Roche", aliases: ["Genentech", "F. Hoffmann-La Roche"], newsroom: "https://www.roche.com/media/releases" },
+      { name: "Merck & Co.", aliases: ["Merck", "MSD"], newsroom: "https://www.merck.com/media/news/" },
+      { name: "Daiichi Sankyo", aliases: ["Daiichi"], newsroom: "https://www.daiichisankyo.com/media/press_release/" },
+      { name: "Pfizer", aliases: ["Pfizer Inc"], newsroom: "https://www.pfizer.com/newsroom/press-releases" },
+      { name: "AbbVie", aliases: ["AbbVie Inc"], newsroom: "" },
+      { name: "Summit Therapeutics", aliases: ["Summit"], newsroom: "" }
+    ],
+    assets: [
+      { name: "osimertinib", aliases: ["Tagrisso", "AZD9291"], company: "AstraZeneca", target: "EGFR", modality: "Small molecule", focus: true },
+      { name: "amivantamab", aliases: ["Rybrevant", "JNJ-61186372"], company: "Johnson & Johnson", target: "EGFR x MET", modality: "Bispecific antibody", focus: true },
+      { name: "lazertinib", aliases: ["Lazcluze", "YH25448"], company: "Johnson & Johnson", target: "EGFR", modality: "Small molecule", focus: true },
+      { name: "datopotamab deruxtecan", aliases: ["Datroway", "Dato-DXd", "DS-1062"], company: "AstraZeneca", partners: ["Daiichi Sankyo"], target: "TROP2", modality: "Antibody-drug conjugate", focus: false },
+      { name: "sotorasib", aliases: ["Lumakras", "AMG 510"], company: "Amgen", target: "KRAS G12C", modality: "Small molecule", focus: true },
+      { name: "adagrasib", aliases: ["Krazati", "MRTX849"], company: "Bristol Myers Squibb", target: "KRAS G12C", modality: "Small molecule", focus: true },
+      { name: "divarasib", aliases: ["GDC-6036"], company: "Roche", target: "KRAS G12C", modality: "Small molecule", focus: true },
+      { name: "pembrolizumab", aliases: ["Keytruda", "MK-3475"], company: "Merck & Co.", target: "PD-1", modality: "Monoclonal antibody", focus: false },
+      { name: "ivonescimab", aliases: ["SMT112", "AK112"], company: "Summit Therapeutics", target: "PD-1 x VEGF", modality: "Bispecific antibody", focus: true },
+      { name: "telisotuzumab vedotin", aliases: ["Emrelis", "ABBV-399", "Teliso-V"], company: "AbbVie", target: "c-Met", modality: "Antibody-drug conjugate", focus: true }
+    ],
+    apiSources: { ctgov: true, pubmed: true, openfda: true },
+    sources: [
+      { id: "S-amgen", name: "Amgen – Press releases", url: "https://www.amgen.com/newsroom/press-releases", method: "html", type: "Primary", cat: "Company", company: "Amgen", enabled: true },
+      { id: "S-az", name: "AstraZeneca – Press releases", url: "https://www.astrazeneca.com/media-centre/press-releases.html", method: "html", type: "Primary", cat: "Company", company: "AstraZeneca", enabled: true },
+      { id: "S-roche", name: "Roche – Media releases", url: "https://www.roche.com/media/releases", method: "html", type: "Primary", cat: "Company", company: "Roche", enabled: true },
+      { id: "S-merck", name: "Merck & Co. – News", url: "https://www.merck.com/media/news/", method: "html", type: "Primary", cat: "Company", company: "Merck & Co.", enabled: true },
+      { id: "S-daiichi", name: "Daiichi Sankyo – Press releases", url: "https://www.daiichisankyo.com/media/press_release/", method: "html", type: "Primary", cat: "Company", company: "Daiichi Sankyo", enabled: true },
+      { id: "S-bristol-myers-squibb", name: "Bristol Myers Squibb – Newsroom", url: "https://news.bms.com/news/default.aspx", method: "html", type: "Primary", cat: "Company", company: "Bristol Myers Squibb", enabled: true },
+      { id: "S-pfizer", name: "Pfizer – Newsroom", url: "https://www.pfizer.com/newsroom/press-releases", method: "html", type: "Primary", cat: "Company", company: "Pfizer", enabled: true },
+      { id: "S-prn", name: "PR Newswire – Health (company releases via wire)", url: "https://www.prnewswire.com/rss/health-latest-news/health-latest-news-list.rss", method: "rss", type: "Primary", cat: "Wire", company: "", enabled: true },
+      { id: "S-ema", name: "EMA – News", url: "https://www.ema.europa.eu/en/news.xml", method: "rss", type: "Primary", cat: "Regulator", company: "", enabled: true },
+      { id: "S-gn-ind-nsclc", name: "Google News – NSCLC (secondary)", url: "", auto: "indication", method: "rss", type: "Secondary", cat: "News", company: "", enabled: true },
+      { id: "S-gn-assets-nsclc", name: "Google News – NSCLC drugs (secondary)", url: "", auto: "assets", method: "rss", type: "Secondary", cat: "News", company: "", enabled: true },
+      { id: "S-bpd", name: "BioPharma Dive (secondary)", url: "https://www.biopharmadive.com/feeds/news/", method: "rss", type: "Secondary", cat: "News", company: "", enabled: true }
+    ],
+    alerts: { critical: true, high: true, dailyDigest: true, weekly: true, recipients: "", teamsWebhook: "", people: [] }
+  };
+}
+
 function seedSclcProfile() {
   const now = new Date().toISOString();
   return {
     id: "P-sclc", name: "Small Cell Lung Cancer (SCLC)", description: "Competitive monitoring of SCLC: ES-SCLC, LS-SCLC and relapsed/refractory disease.",
-    therapyAreas: ["Oncology"], frequencyHours: 6, created: now, updated: now, seed: true,
+    therapyAreas: ["Oncology"], frequencyHours: 12, created: now, updated: now, seed: true,
     indications: [{
       name: "Small Cell Lung Cancer",
       synonyms: ["SCLC", "small cell lung carcinoma", "small-cell lung cancer", "small cell carcinoma of the lung", "oat cell carcinoma"],

@@ -1,297 +1,434 @@
 {
-    "note":  "Written by the CI Monitor dashboard (Settings \u003e Collector). The collector only reads \u0027sources\u0027.",
-    "generatedAt":  "2026-11-19T13:17:58.6589130Z",
-    "sources":  [
-                    {
-                        "id":  "S-amgen",
-                        "name":  "Amgen – Press releases",
-                        "url":  "https://www.amgen.com/newsroom/press-releases",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "Amgen",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-az",
-                        "name":  "AstraZeneca – Press releases",
-                        "url":  "https://www.astrazeneca.com/media-centre/press-releases.html",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "AstraZeneca",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-roche",
-                        "name":  "Roche – Media releases",
-                        "url":  "https://www.roche.com/media/releases",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "Roche",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-merck",
-                        "name":  "Merck \u0026 Co. – News",
-                        "url":  "https://www.merck.com/media/news/",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "Merck \u0026 Co.",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-daiichi",
-                        "name":  "Daiichi Sankyo – Press releases",
-                        "url":  "https://www.daiichisankyo.com/media/press_release/",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "Daiichi Sankyo",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-jazz",
-                        "name":  "Jazz Pharmaceuticals – News releases",
-                        "url":  "https://investor.jazzpharma.com/news-releases",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "Jazz Pharmaceuticals",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-pharmamar",
-                        "name":  "PharmaMar – Press releases",
-                        "url":  "https://pharmamar.com/en/press-releases/",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "PharmaMar",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-bi",
-                        "name":  "Boehringer Ingelheim – Press releases",
-                        "url":  "https://www.boehringer-ingelheim.com/media/press-releases",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "Boehringer Ingelheim",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-zai",
-                        "name":  "Zai Lab – News releases",
-                        "url":  "https://ir.zailaboratory.com/news-releases",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "Zai Lab",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-biontech",
-                        "name":  "BioNTech – News releases",
-                        "url":  "https://investors.biontech.de/news-releases",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "BioNTech",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-prn",
-                        "name":  "PR Newswire – Health (company releases via wire)",
-                        "url":  "https://www.prnewswire.com/rss/health-latest-news/health-latest-news-list.rss",
-                        "method":  "rss",
-                        "type":  "Primary",
-                        "cat":  "Wire",
-                        "company":  "",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc",
-                                           "P-global"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-ema",
-                        "name":  "EMA – News",
-                        "url":  "https://www.ema.europa.eu/en/news.xml",
-                        "method":  "rss",
-                        "type":  "Primary",
-                        "cat":  "Regulator",
-                        "company":  "",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc",
-                                           "P-global"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-gn-ind",
-                        "name":  "Google News – SCLC (secondary)",
-                        "url":  "https://news.google.com/rss/search?q=%22small+cell+lung+cancer%22+OR+SCLC+OR+%22ES-SCLC%22+OR+%22LS-SCLC%22+when%3A30d\u0026hl=en-US\u0026gl=US\u0026ceid=US%3Aen",
-                        "method":  "rss",
-                        "type":  "Secondary",
-                        "cat":  "News",
-                        "company":  "",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-gn-assets",
-                        "name":  "Google News – SCLC assets (secondary)",
-                        "url":  "https://news.google.com/rss/search?q=tarlatamab+OR+lurbinectedin+OR+%22ifinatamab+deruxtecan%22+OR+obrixtamig+OR+%22ZL-1310%22+OR+BNT327+when%3A30d\u0026hl=en-US\u0026gl=US\u0026ceid=US%3Aen",
-                        "method":  "rss",
-                        "type":  "Secondary",
-                        "cat":  "News",
-                        "company":  "",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-bpd",
-                        "name":  "BioPharma Dive (secondary)",
-                        "url":  "https://www.biopharmadive.com/feeds/news/",
-                        "method":  "rss",
-                        "type":  "Secondary",
-                        "cat":  "News",
-                        "company":  "",
-                        "enabled":  true,
-                        "profileIds":  [
-                                           "P-sclc",
-                                           "P-global"
-                                       ],
-                        "frequencyHours":  6,
-                        "scope":  "page"
-                    },
-                    {
-                        "id":  "S-bristol-myers-squibb",
-                        "name":  "Bristol Myers Squibb - Newsroom",
-                        "url":  "https://news.bms.com/news/default.aspx",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "Bristol Myers Squibb",
-                        "enabled":  true,
-                        "frequencyHours":  6,
-                        "scope":  "page",
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ]
-                    },
-                    {
-                        "id":  "S-pfizer",
-                        "name":  "Pfizer - Newsroom",
-                        "url":  "https://www.pfizer.com/newsroom/press-releases",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "Pfizer",
-                        "enabled":  true,
-                        "frequencyHours":  6,
-                        "scope":  "page",
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ]
-                    },
-                    {
-                        "id":  "S-gilead-sciences",
-                        "name":  "Gilead Sciences - Newsroom",
-                        "url":  "https://www.gilead.com/news",
-                        "method":  "html",
-                        "type":  "Primary",
-                        "cat":  "Company",
-                        "company":  "Gilead Sciences",
-                        "enabled":  true,
-                        "frequencyHours":  6,
-                        "scope":  "page",
-                        "profileIds":  [
-                                           "P-sclc"
-                                       ]
-                    },
-                    {
-                        "id":  "S-gn-global",
-                        "name":  "Google News - pharma \u0026 biotech events (secondary)",
-                        "url":  "https://news.google.com/rss/search?q=(%22Phase%203%22%20OR%20%22Phase%20III%22%20OR%20topline%20OR%20pivotal%20OR%20%22FDA%20approval%22%20OR%20approves%20OR%20CHMP%20OR%20%22complete%20response%20letter%22%20OR%20%22clinical%20hold%22%20OR%20%22first%20patient%20dosed%22)%20(pharma%20OR%20biotech%20OR%20drug)%20when%3A7d\u0026hl=en-US\u0026gl=US\u0026ceid=US:en",
-                        "method":  "rss",
-                        "type":  "Secondary",
-                        "cat":  "News",
-                        "company":  "",
-                        "enabled":  true,
-                        "frequencyHours":  6,
-                        "scope":  "page",
-                        "profileIds":  [
-                                           "P-global"
-                                       ]
-                    }
-                ],
-    "manualUrls":  [
-
-                   ]
+  "note": "Written by the CI Monitor dashboard (Settings > Collector). The collector only reads 'sources'.",
+  "generatedAt": "2026-11-22T06:05:14.053264Z",
+  "sources": [
+    {
+      "id": "S-amgen",
+      "name": "Amgen – Press releases",
+      "url": "https://www.amgen.com/newsroom/press-releases",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Amgen",
+      "enabled": true,
+      "profileIds": [
+        "P-nsclc",
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-az",
+      "name": "AstraZeneca – Press releases",
+      "url": "https://www.astrazeneca.com/media-centre/press-releases.html",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "AstraZeneca",
+      "enabled": true,
+      "profileIds": [
+        "P-nsclc",
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-roche",
+      "name": "Roche – Media releases",
+      "url": "https://www.roche.com/media/releases",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Roche",
+      "enabled": true,
+      "profileIds": [
+        "P-nsclc",
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-merck",
+      "name": "Merck & Co. – News",
+      "url": "https://www.merck.com/media/news/",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Merck & Co.",
+      "enabled": true,
+      "profileIds": [
+        "P-nsclc",
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-daiichi",
+      "name": "Daiichi Sankyo – Press releases",
+      "url": "https://www.daiichisankyo.com/media/press_release/",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Daiichi Sankyo",
+      "enabled": true,
+      "profileIds": [
+        "P-nsclc",
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-jazz",
+      "name": "Jazz Pharmaceuticals – News releases",
+      "url": "https://investor.jazzpharma.com/news-releases",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Jazz Pharmaceuticals",
+      "enabled": true,
+      "profileIds": [
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-pharmamar",
+      "name": "PharmaMar – Press releases",
+      "url": "https://pharmamar.com/en/press-releases/",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "PharmaMar",
+      "enabled": true,
+      "profileIds": [
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-bi",
+      "name": "Boehringer Ingelheim – Press releases",
+      "url": "https://www.boehringer-ingelheim.com/media/press-releases",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Boehringer Ingelheim",
+      "enabled": true,
+      "profileIds": [
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-zai",
+      "name": "Zai Lab – News releases",
+      "url": "https://ir.zailaboratory.com/news-releases",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Zai Lab",
+      "enabled": true,
+      "profileIds": [
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-biontech",
+      "name": "BioNTech – News releases",
+      "url": "https://investors.biontech.de/news-releases",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "BioNTech",
+      "enabled": true,
+      "profileIds": [
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-prn",
+      "name": "PR Newswire – Health (company releases via wire)",
+      "url": "https://www.prnewswire.com/rss/health-latest-news/health-latest-news-list.rss",
+      "method": "rss",
+      "type": "Primary",
+      "cat": "Wire",
+      "company": "",
+      "enabled": true,
+      "profileIds": [
+        "P-global",
+        "P-nsclc",
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-ema",
+      "name": "EMA – News",
+      "url": "https://www.ema.europa.eu/en/news.xml",
+      "method": "rss",
+      "type": "Primary",
+      "cat": "Regulator",
+      "company": "",
+      "enabled": true,
+      "profileIds": [
+        "P-global",
+        "P-nsclc",
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-gn-ind",
+      "name": "Google News – SCLC (secondary)",
+      "url": "https://news.google.com/rss/search?q=%22small+cell+lung+cancer%22+OR+SCLC+OR+%22ES-SCLC%22+OR+%22LS-SCLC%22+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen",
+      "method": "rss",
+      "type": "Secondary",
+      "cat": "News",
+      "company": "",
+      "enabled": true,
+      "profileIds": [
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-gn-assets",
+      "name": "Google News – SCLC assets (secondary)",
+      "url": "https://news.google.com/rss/search?q=tarlatamab+OR+lurbinectedin+OR+%22ifinatamab+deruxtecan%22+OR+obrixtamig+OR+%22ZL-1310%22+OR+BNT327+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen",
+      "method": "rss",
+      "type": "Secondary",
+      "cat": "News",
+      "company": "",
+      "enabled": true,
+      "profileIds": [
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-bpd",
+      "name": "BioPharma Dive (secondary)",
+      "url": "https://www.biopharmadive.com/feeds/news/",
+      "method": "rss",
+      "type": "Secondary",
+      "cat": "News",
+      "company": "",
+      "enabled": true,
+      "profileIds": [
+        "P-global",
+        "P-nsclc",
+        "P-sclc"
+      ],
+      "frequencyHours": 0.25,
+      "scope": "page"
+    },
+    {
+      "id": "S-bristol-myers-squibb",
+      "name": "Bristol Myers Squibb - Newsroom",
+      "url": "https://news.bms.com/news/default.aspx",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Bristol Myers Squibb",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-nsclc",
+        "P-sclc"
+      ]
+    },
+    {
+      "id": "S-pfizer",
+      "name": "Pfizer - Newsroom",
+      "url": "https://www.pfizer.com/newsroom/press-releases",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Pfizer",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-nsclc",
+        "P-sclc"
+      ]
+    },
+    {
+      "id": "S-gilead-sciences",
+      "name": "Gilead Sciences - Newsroom",
+      "url": "https://www.gilead.com/news",
+      "method": "html",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Gilead Sciences",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-sclc"
+      ]
+    },
+    {
+      "id": "S-gn-global",
+      "name": "Google News - pharma & biotech events (secondary)",
+      "url": "https://news.google.com/rss/search?q=(%22Phase%203%22%20OR%20%22Phase%20III%22%20OR%20topline%20OR%20pivotal%20OR%20%22FDA%20approval%22%20OR%20approves%20OR%20CHMP%20OR%20%22complete%20response%20letter%22%20OR%20%22clinical%20hold%22%20OR%20%22first%20patient%20dosed%22)%20(pharma%20OR%20biotech%20OR%20drug)%20when%3A7d&hl=en-US&gl=US&ceid=US:en",
+      "method": "rss",
+      "type": "Secondary",
+      "cat": "News",
+      "company": "",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-global"
+      ]
+    },
+    {
+      "id": "S-gn-ind-nsclc",
+      "name": "Google News – NSCLC (secondary)",
+      "url": "https://news.google.com/rss/search?q=%28%22Non-Small%20Cell%20Lung%20Cancer%22%20OR%20NSCLC%20OR%20%22non-small%20cell%20lung%20cancer%22%20OR%20%22non-small-cell%20lung%20cancer%22%20OR%20%22non%20small%20cell%20lung%20cancer%22%20OR%20%22lung%20adenocarcinoma%22%20OR%20%22squamous%20cell%20lung%20cancer%22%20OR%20EGFR-mutant%29%20when%3A30d&hl=en-US&gl=US&ceid=US:en",
+      "method": "rss",
+      "type": "Secondary",
+      "cat": "News",
+      "company": "",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-nsclc"
+      ]
+    },
+    {
+      "id": "S-gn-assets-nsclc",
+      "name": "Google News – NSCLC drugs (secondary)",
+      "url": "https://news.google.com/rss/search?q=%28osimertinib%20OR%20Tagrisso%20OR%20amivantamab%20OR%20Rybrevant%20OR%20lazertinib%20OR%20Lazcluze%20OR%20%22datopotamab%20deruxtecan%22%20OR%20Datroway%20OR%20sotorasib%20OR%20Lumakras%20OR%20adagrasib%20OR%20Krazati%20OR%20divarasib%20OR%20GDC-6036%29%20when%3A30d&hl=en-US&gl=US&ceid=US:en",
+      "method": "rss",
+      "type": "Secondary",
+      "cat": "News",
+      "company": "",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-nsclc"
+      ]
+    },
+    {
+      "id": "S-sec-901832",
+      "name": "AstraZeneca – SEC filings (8-K / 6-K)",
+      "url": "https://data.sec.gov/submissions/CIK0000901832.json",
+      "method": "edgar",
+      "cik": "901832",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "AstraZeneca",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-nsclc",
+        "P-sclc"
+      ]
+    },
+    {
+      "id": "S-sec-14272",
+      "name": "Bristol Myers Squibb – SEC filings (8-K / 6-K)",
+      "url": "https://data.sec.gov/submissions/CIK0000014272.json",
+      "method": "edgar",
+      "cik": "14272",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Bristol Myers Squibb",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-nsclc",
+        "P-sclc"
+      ]
+    },
+    {
+      "id": "S-sec-78003",
+      "name": "Pfizer – SEC filings (8-K / 6-K)",
+      "url": "https://data.sec.gov/submissions/CIK0000078003.json",
+      "method": "edgar",
+      "cik": "78003",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Pfizer",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-nsclc",
+        "P-sclc"
+      ]
+    },
+    {
+      "id": "S-sec-1232524",
+      "name": "Jazz Pharmaceuticals – SEC filings (8-K / 6-K)",
+      "url": "https://data.sec.gov/submissions/CIK0001232524.json",
+      "method": "edgar",
+      "cik": "1232524",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Jazz Pharmaceuticals",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-sclc"
+      ]
+    },
+    {
+      "id": "S-sec-1704292",
+      "name": "Zai Lab – SEC filings (8-K / 6-K)",
+      "url": "https://data.sec.gov/submissions/CIK0001704292.json",
+      "method": "edgar",
+      "cik": "1704292",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "Zai Lab",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-sclc"
+      ]
+    },
+    {
+      "id": "S-sec-1776985",
+      "name": "BioNTech – SEC filings (8-K / 6-K)",
+      "url": "https://data.sec.gov/submissions/CIK0001776985.json",
+      "method": "edgar",
+      "cik": "1776985",
+      "type": "Primary",
+      "cat": "Company",
+      "company": "BioNTech",
+      "enabled": true,
+      "frequencyHours": 0.25,
+      "scope": "page",
+      "profileIds": [
+        "P-sclc"
+      ]
+    }
+  ],
+  "manualUrls": []
 }

@@ -38,7 +38,7 @@ const IC = {
 const okIcon = ok => ok === true ? `<span class="okc ok">${IC.check}</span>` : ok === false ? `<span class="okc bad">${IC.x}</span>` : `<span class="okc warn">${IC.warn}</span>`;
 
 /* ---------------- profile lifecycle ---------------- */
-const profStatus = p => p.archived ? "Archived" : p.active ? "Active" : p.draft ? "Draft" : "Paused";
+const profStatus = p => p.active && !p.archived && !p.draft ? "Active" : "Paused";   // only two statuses are shown
 const STATUS_CLS = { Active: "v-ok", Paused: "v-warn", Draft: "v-info", Archived: "n-prev" };
 const statusPill = p => `<span class="pill ${STATUS_CLS[profStatus(p)]}">${profStatus(p)}</span>`;
 const liveProfiles = () => S.profiles.filter(p => !p.archived);
@@ -260,11 +260,9 @@ function reviewSection(p) {
     : `<button class="btn" id="rvDraft">${p.draft || p.isNew ? "Save as draft" : "Save (keep paused)"}</button><button class="btn primary" id="rvActivate">${IC.check} Save &amp; activate monitoring</button>`;
   return `<table class="qtable"><tr><th></th><th>Check</th><th></th></tr>
     ${row(!!p.name.trim() && (g || p.indications.some(i => i.name.trim())), "Basic information", `${esc(p.name || "no name")} · ${esc(p.indications.map(i => i.name).filter(Boolean).join(", ") || "no indication")}`, 0)}
-    ${row(defines ? true : g ? null : false, "Keywords", byG.map(([l, n]) => `${l}: ${n}`).join(" · ") || "no keywords", 1)}
-    ${row(bad.length ? false : true, "Search conditions", p.keywords.boolean.length ? `${p.keywords.boolean.length} condition(s)${bad.length ? ` – ${bad.length} invalid` : ", all valid"}` : "none (optional)", 2)}
-    ${row(en.length ? (blocked.length ? null : true) : g ? null : false, "Sources", `${en.length} website/RSS source(s) on${blocked.length ? `, ${blocked.length} not readable on the last run` : ""} · APIs: ${API_SOURCES.filter(a => p.apiSources[a.key]).map(a => a.name).join(", ") || "none"}`, 3)}
-    ${row(T ? true : null, "Test search", T ? `${T.rel.length} relevant, ${T.men.length} passing mention, ${T.irr.length} irrelevant of ${T.total} stored articles (${fmtIST(T.at)})` : "not run in this session – recommended before activating", 4)}
-    ${row(true, "Alerts", `at least ${p.alerts.minBand} · ${p.alerts.frequency}${p.alerts.inApp !== false ? " · in-app notifications" : ""}${peopleOf(p).length ? ` · ${peopleOf(p).length} email recipient(s)` : " · no email recipients"}`, 5)}
+    ${row((p.search || generateSearch(p)) && !validateBoolean(p.search || generateSearch(p)) ? true : g ? null : false, "Search", `<code>${esc((p.search || generateSearch(p) || "not set").slice(0, 160))}</code> · ${p.assets.length} drug(s) · ${p.companies.length} compan${p.companies.length === 1 ? "y" : "ies"}`, 1)}
+    ${row(en.length ? (blocked.length ? null : true) : g ? null : false, "Sources", `${en.length} website/RSS source(s) on · APIs: ${API_SOURCES.filter(a => p.apiSources[a.key]).map(a => a.name).join(", ") || "none"}`, 2)}
+    ${row(peopleOf(p).length ? true : null, "Email alerts", peopleOf(p).length ? `${peopleOf(p).length} recipient(s) – High emailed at once, Medium daily, Low weekly` : "no recipients yet", 3)}
     </table>
     <div class="flex" style="margin-top:12px"><span>Current status: ${statusPill(p)}</span><span class="small muted">${st === "Draft" || p.isNew ? "Drafts are saved but not collected, alerted or shown in the scope list until activated." : ""}</span><span class="right flex">${actions}</span></div>
     ${(p.history || []).length ? `<h4 class="tsh4">Configuration history</h4><div class="tablewrap" style="max-height:220px"><table class="qtable"><tr><th>When</th><th>What changed</th></tr>${p.history.slice().reverse().slice(0, 25).map(h => `<tr><td class="small" style="white-space:nowrap">${fmtIST(h.at)}</td><td class="small">${h.changes.map(esc).join("<br>")}</td></tr>`).join("")}</table></div>` : ""}`;
@@ -307,12 +305,52 @@ function recordHistory(old, p) {
   if (ch.length) p.history = [...(p.history || []), { at, changes: ch }].slice(-60);
 }
 
+/* ---------------- simple search step: one line, like  A OR B AND C NOT D ---------------- */
+const qq = s => /[\s()]/.test(s) ? `"${s}"` : s;
+/* a starting line built from the profile's current indication terms, focus drugs and exclusions */
+function generateSearch(p) {
+  const ind = uniq([...p.indications.map(i => i.name), ...p.indications.flatMap(i => i.synonyms || []), ...kwTerms(p, "primary", "synonym")].filter(Boolean)).slice(0, 8);
+  const drugs = uniq(p.assets.filter(a => a.focus).flatMap(a => assetNames(a).slice(0, 2))).slice(0, 10);
+  const exc = uniq([...(p.keywords.exclude || []), ...kwTerms(p, "exclusion")]).slice(0, 6);
+  const inc = [ind.length ? `(${ind.map(qq).join(" OR ")})` : "", drugs.length ? `(${drugs.map(qq).join(" OR ")})` : ""].filter(Boolean).join(" OR ");
+  return inc ? (exc.length ? `(${inc}) NOT (${exc.map(qq).join(" OR ")})` : inc) : "";
+}
+function searchSection(p) {
+  const g = p.kind === "global", val = p.search != null && p.search !== "" ? p.search : generateSearch(p), err = val ? validateBoolean(val) : "";
+  const drugs = p.assets.map(a => a.name).join(", "), cos = p.companies.map(c => c.name).join(", ");
+  return `<div class="ssimple">
+    <label class="slbl">Search ${g ? "(optional – Global already covers every profile)" : ""}</label>
+    <textarea class="in sline" id="sLine" spellcheck="false" placeholder='"small cell lung cancer" OR SCLC NOT "non-small cell"'>${esc(val)}</textarea>
+    <div class="flex small" style="margin-top:4px"><span class="pill ${!val ? "v-info" : err ? "v-bad" : "v-ok"}" id="sState">${!val ? "empty" : err ? esc(err) : "valid"}</span>
+      <span class="muted">Use <b>AND</b>, <b>OR</b>, <b>NOT</b>, ( ) and "quotes" for exact phrases. An article that matches this line is relevant.</span><span class="right muted" id="sCount"></span></div>
+    <label class="slbl" style="margin-top:14px">Drugs to track</label>
+    <input class="in" id="sDrugs" style="width:100%" value="${esc(drugs)}" placeholder="tarlatamab, lurbinectedin, ZL-1310">
+    <label class="slbl" style="margin-top:10px">Companies to track</label>
+    <input class="in" id="sCos" style="width:100%" value="${esc(cos)}" placeholder="Amgen, Jazz Pharmaceuticals, AstraZeneca">
+    <div class="small muted" style="margin-top:4px">Separate names with commas.</div>
+    <details class="sadv" style="margin-top:12px"><summary class="small">More detail for drugs and companies (codes, brand names, targets, websites) – optional</summary><div id="sAdv"></div></details></div>`;
+}
+function bindSearch(p, redraw) {
+  const ln = $("#sLine"); if (!ln) return;
+  const count = () => { const v = ln.value.trim(), err = v ? validateBoolean(v) : "", st = $("#sState");
+    st.className = "pill " + (!v ? "v-info" : err ? "v-bad" : "v-ok"); st.textContent = !v ? "empty" : err || "valid";
+    if (!v || err) { $("#sCount").textContent = ""; return; }
+    const fn = parseBoolean(v), raws = S.rawList || [];
+    const n = raws.filter(r => { const t = r.title || ""; return fn({ t, f: t + " . " + (r.text || "") }); }).length;
+    $("#sCount").textContent = `matches ${n} of ${raws.length} stored articles`; };
+  ln.oninput = () => { p.search = ln.value.trim(); p.searchEdited = true; clearTimeout(S._sT); S._sT = setTimeout(count, 300); };
+  count();
+  const listTo = (txt, arr, make) => { const names = strList(txt), keep = arr.filter(x => names.some(n => normName(n) === normName(x.name)));
+    names.forEach(n => { if (!keep.some(x => normName(x.name) === normName(n))) keep.push(make(n)); }); return keep; };
+  $("#sDrugs").onchange = e => { p.assets = listTo(e.target.value, p.assets, n => ({ name: n, generic: "", brand: "", codes: [], aliases: [], company: "", partners: [], target: "", moa: "", modality: "", ta: p.therapyAreas[0] || "", indication: (p.indications[0] || {}).name || "", subIndication: "", phase: "", combos: [], reference: "Manual entry", focus: true }));; redraw(); };
+  $("#sCos").onchange = e => { p.companies = listTo(e.target.value, p.companies, n => ({ name: n, role: "Competitor", aliases: [], previousNames: [], newsroom: "", subsidiaries: [], partners: [], acquiredBy: "", acquisitions: [], ir: "", pipeline: "" })); };
+}
+
 /* ---------------- guided wizard (stepper) ---------------- */
-const WIZ = [["Basic information", ["s1"]], ["Keywords", ["s2", "s3", "s4"]], ["Search conditions", ["sq"]], ["Sources", ["s5"]], ["Test search", ["st"]], ["Alert preferences", ["s6"]], ["Review & activate", ["sr"]]];
+const WIZ = [["Basic information", ["s1"]], ["Search", ["sk"]], ["Sources", ["s5"]], ["Email alerts", ["s6"]], ["Review & activate", ["sr"]]];
 function stepDone(p, i) {
-  return [() => !!p.name.trim() && (p.kind === "global" || p.indications.some(x => x.name.trim())), () => (p.kw || []).length > 0 || p.assets.length > 0,
-    () => p.keywords.boolean.every(b => !b.query || !validateBoolean(b.query)), () => p.sources.some(s => s.enabled) || Object.values(p.apiSources || {}).some(Boolean),
-    () => !!(S.edTest && S.edTest.pid === p.id), () => true, () => false][i]();
+  return [() => !!p.name.trim() && (p.kind === "global" || p.indications.some(x => x.name.trim())), () => !!(p.search || generateSearch(p)) && !validateBoolean(p.search || generateSearch(p) || "x"),
+    () => p.sources.some(s => s.enabled) || Object.values(p.apiSources || {}).some(Boolean), () => peopleOf(p).length > 0, () => false][i]();
 }
 function stepper(p) {
   const cur = S.edStep || 0;
@@ -410,13 +448,14 @@ function collectorHealth() {
   const gaps = starts.slice(1).map((d, i) => (d - starts[i]) / 3600000).filter(g => g > 0.5).sort((a, b) => a - b);
   const typical = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null;
   const ago = ageH < 1 ? "less than an hour ago" : ageH < 48 ? `${Math.round(ageH)} h ago` : `${Math.round(ageH / 24)} days ago`;
-  if (typical && gaps.length >= 2 && ageH < typical * 2 + 1) return { level: "ok", text: `Running automatically – last run ${ago} (about every ${Math.round(typical)} h)`, short: ago };
+  if (typical && typical <= 25 && gaps.length >= 2 && ageH < typical * 2 + 1) return { level: "ok", text: `Running automatically – last run ${ago} (about every ${Math.round(typical)} h)`, short: ago };
+  if (ageH < 12) return { level: "ok", text: `Up to date – last run ${ago}`, short: ago };
   if (ageH < 48) return { level: "warn", text: `Last run ${ago}. Only occasional runs seen – automatic collection may not be set up yet`, short: ago };
   return { level: "bad", text: `Last run ${ago} – company websites and news feeds are out of date. Automatic collection does not seem to be running`, short: ago };
 }
 function collectorStatusCard() {
-  const h = collectorHealth(), hrs = Math.min(24, ...S.profiles.filter(p => p.active).map(p => p.frequencyHours || 6));
-  const cmd1 = "powershell -ExecutionPolicy Bypass -File collector\\collect.ps1", cmd2 = `powershell -ExecutionPolicy Bypass -File collector\\schedule-task.ps1 -Hours ${hrs}`;
+  const h = collectorHealth();   // the news collector runs every 15 minutes; the official APIs are paced by the profile (twice a day)
+  const cmd1 = "powershell -ExecutionPolicy Bypass -File collector\\collect.ps1", cmd2 = "powershell -ExecutionPolicy Bypass -File collector\\schedule-task.ps1 -Minutes 15";
   const copy = (id, cmd) => `<div class="cmd"><code id="${id}">${esc(cmd)}</code><button class="btn sm" data-copy="${id}">Copy</button></div>`;
   return `<div class="card cstat ${h.level}"><div class="flex"><span class="dot"></span><b>${esc(h.text)}.</b></div>
     <p class="small muted" style="margin:4px 0 0">The collector is a small helper on this PC that reads company newsrooms and news feeds, which web pages are not allowed to read directly. Official APIs (ClinicalTrials.gov, PubMed, openFDA) are read by the dashboard itself.</p></div>

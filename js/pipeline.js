@@ -35,7 +35,8 @@ function profileView(p, all) {
     companies: uniqBy([...p.companies, ...others.flatMap(x => x.companies)], c => c.name.toLowerCase()),
     assets: uniqBy([...p.assets, ...others.flatMap(x => x.assets)], a => a.name.toLowerCase()),
     kw: [...(p.kw || []), ...others.flatMap(x => (x.kw || []).filter(k => k.group !== "exclusion"))],
-    keywords: { ...p.keywords, boolean: [...(p.keywords.boolean || []), ...others.flatMap(x => x.keywords.boolean || [])] } };
+    keywords: { ...p.keywords, boolean: [...(p.keywords.boolean || []), ...others.flatMap(x => x.keywords.boolean || []),
+      ...[p, ...others].filter(x => x.search).map(x => ({ name: x.name + " search", query: x.search, enabled: true }))] } };
 }
 
 /* ---------- Boolean keyword queries: AND / OR / NOT / ( ) / "phrases" ---------- */
@@ -61,6 +62,8 @@ function parseBoolean(query) {
   return x => fn(typeof x === "string" ? { t: x, f: x } : x);
 }
 function validateBoolean(q) { try { parseBoolean(q); return ""; } catch (e) { return e.message; } }
+const _searchCache = new Map();
+function searchFn(q) { if (!_searchCache.has(q)) { let f = null; try { f = parseBoolean(q); } catch { f = null; } _searchCache.set(q, f); } return _searchCache.get(q); }
 
 /* ---------- extraction ---------- */
 const NON_ASSET_CODES = /^(NCT|ISO|FY|Q[1-4]|COVID|SARS|HIV|IL|CD|PD|HER|ECOG|RECIST|ASCO|ESMO|WCLC|AACR|SITC|EHA|ASH|AMA|EU|US|UK|ICH|GMP|IND|NDA|BLA|MAA|FDA|EMA|NMPA|PMDA|MHRA|IRA|EPS|GAAP|CEO|CFO|NYSE|NASDAQ|DLL|PDL|VEGF|EGFR|KRAS|TROP|SEZ|B7|H3)$/i;
@@ -81,7 +84,8 @@ function findCodes(text) {
 
 function detectPhase(title, text) {
   const rx = /\bphase\s*(1\/2|2\/3|1b\/2|i\/ii|ii\/iii|1a|1b|2a|2b|iii|ii|ib|i|1|2|3)\b/i;
-  const m = title.match(rx) || text.slice(0, 1500).match(rx); if (!m) return "Not reported";
+  const m = title.match(rx) || text.slice(0, 1500).match(rx);
+  if (!m) return /\b(preclinical|pre-clinical|IND-enabling|IND (clearance|application|submission)|in vivo|animal model)\b/i.test(title + " " + text.slice(0, 1500)) ? "Preclinical" : "Not reported";
   const map = { "i": "1", "ib": "1b", "ii": "2", "iii": "3", "i/ii": "1/2", "ii/iii": "2/3" };
   const v = m[1].toLowerCase(); return "Phase " + (map[v] || v);
 }
@@ -160,7 +164,13 @@ function extract(raw, p) {
   else if (extraHits.length || clinHits.length || companyKw.length) relevance = "Mention only"; // broad keywords alone are never enough
   // exclusion keywords: drop the item unless a primary keyword is in the headline or a tracked asset is named
   const excludedBy = [...(p.keywords.exclude || []), ...kwTerms(p, "exclusion")].find(t => hasTerm(full, t));
-  if (excludedBy && !indInTitle && !trackedAssets.length) relevance = "Irrelevant";
+  if (excludedBy && !indInTitle && !trackedAssets.length && !(p.kind !== "global" && p.watch)) relevance = "Irrelevant";
+  // the watchlist form (names, match mode, exclude words) decides relevance for an indication profile – no search syntax
+  let wExcluded = "";
+  if (p.kind !== "global" && p.watch && typeof watchRelevance === "function") {
+    const w = watchRelevance(title, full, p, { companies: p.companies.flatMap(c => companyNames(c)), assets: p.assets.flatMap(a => assetNames(a)) });
+    relevance = w.relevance; matched.length = 0; w.matched.forEach(m => matched.push(m)); wExcluded = w.excludedBy || "";
+  }
   const subtypes = p.indications.flatMap(i => (i.subtypes || []).filter(s => s.terms.some(t => hasTerm(full, t))).map(s => s.name));
   const known = new Set(p.assets.flatMap(a => assetNames(a).map(x => x.toLowerCase())));
   const discovered = findCodes(full).filter(c => !known.has(c.toLowerCase())).slice(0, 6);
@@ -218,6 +228,7 @@ function buildNewsEvents(raws, p0, cfg, trialsByNct, notes, allProfiles) {
     // each article is stored once; profiles only reference it. Global Monitoring looks at every stored article.
     // one stored article, linked to every profile whose rules match it: an article collected for another profile
     // (or for Global) is included here only when this profile's keywords make it relevant or a mention
+    if (!global && p.watch && p.watch.sources && p.watch.sources[sourceKind(r)] === false) continue;   // watchlist filter: source type
     const own = global || (r.profileIds || []).includes(p.id);
     const x = extract(r, p);
     if (!own && !["Relevant", "Mention only"].includes(x.relevance)) continue;
@@ -228,7 +239,7 @@ function buildNewsEvents(raws, p0, cfg, trialsByNct, notes, allProfiles) {
   // cluster
   const clusters = [];
   for (const it of items.sort((a, b) => new Date(a.pub) - new Date(b.pub))) {
-    const c = clusters.find(c => {
+    const c = (!global && p.watch && p.watch.dedupe === false) ? null : clusters.find(c => {
       if (Math.abs(new Date(c.pub) - new Date(it.pub)) > cfg.dupWindowDays * 86400000) return false;
       const j = jacc(c.tok, it.tok);
       if (j >= 0.5) return true;                                              // same story, near-identical headline
@@ -272,6 +283,13 @@ function buildNewsEvents(raws, p0, cfg, trialsByNct, notes, allProfiles) {
       if (live.length) { ev.verification = "Conflicting"; ev.conflictNote = `Secondary report of ${EVENT_TYPES[ev.eventType].label.toLowerCase()}, but the registry shows ${live.map(t => `${t.nctId} as “${t.current.status}”`).join(", ")} (last updated ${live[0].current.lastUpdated}).`; }
     }
     if (ev.relevance !== "Relevant" && ev.verification === "Primary confirmed" && !ev.trackedAssets.length && !ev.companies.length) ev.verification = "Unverified";
+    // the source document was edited after we first collected it: compare the previous and current versions
+    const upd = c.members.map(m => m.raw).filter(m => m.updatedAt && (m.prevText != null || m.prevTitle)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))[0];
+    if (upd && typeof docDiff === "function") {
+      ev.changes = docDiff(upd.prevTitle || upd.title, upd.prevText || "", upd.title, upd.text || "");
+      ev.previousSnapshot = upd.prevFetched || ev.firstSeen; ev.updateKey = upd.updatedAt; ev.docUpdated = true; ev.versions = upd.versions || 2;
+      if (upd.updatedAt > ev.lastSeen) ev.lastSeen = upd.updatedAt;
+    }
     finalise(ev, p, cfg, notes, now);
     return ev;
   });
@@ -290,33 +308,43 @@ function finalise(ev, p, cfg, notes, now) {
   ev.stopReason = ev.stopReason || ""; ev.resultDirection = ev.resultDirection || ""; ev.relScore = ev.relScore ?? 10;
   ev.ta = [...new Set(p.indications.map(i => i.ta).filter(Boolean))].join(", ") || (p.therapyAreas || []).join(", ");
   ev.stage = ev.phase && ev.phase !== "Not reported" ? ev.phase : "Not disclosed";
-  if (!ev.scores) ev.scores = dims(ev, p);
-  const s = scoreEvent(ev, cfg);
-  Object.assign(ev, s);
-  // per-profile event settings (Section 6): stop tracking a category, or set its own minimum priority
+  // per-profile category switch-off (kept from earlier settings)
   const pe = (p.events || {})[ev.eventType];
   if (pe && pe.track === false) ev.untracked = true;
-  if (pe && pe.floor && !ev.mandatory) { ev.band = maxBand(ev.scoreBand, pe.floor); ev.reason = `Score ${ev.score}/100 (${ev.scoreBand}). Profile setting: “${ev.eventLabel}” has minimum priority ${pe.floor}.`; }
-  if (ev.ruleBand) { ev.band = ev.ruleBand; ev.reason = ev.ruleReason; ev.score = null; }
+  // an updated source document: which material changes were found (the tier engine raises the level)
+  if (ev.docUpdated && (ev.changes || []).length) {
+    const mat = ev.changes.filter(c => RANK[c.priority] >= RANK.High), top = mat.reduce((x, c) => maxBand(x, c.priority), "Low");
+    if (mat.length && ev.relevance === "Relevant") ev.updatePriority = top;
+  }
+  // High / Medium / Low from the Design Guide's event-type map, thresholds and rules (js/tiers.js) – no scores
+  ev.guideType = guideTypeOf(ev, p);
+  ev.eventLabel = GUIDE_TYPES[ev.guideType].label;
+  ev.detailLabel = (EVENT_TYPES[ev.eventType] || {}).label || ev.eventType;
+  const tr = tierFor(ev, p);
+  ev.band = tr.band; ev.reason = tr.reason; ev.feedOnly = tr.feedOnly; ev.score = null; ev.scoreBand = tr.band;
+  if (p.watch && typeof watchKeeps === "function" && (!watchKeeps(ev, p) || (ev.kind === "Registry" && p.watch.sources && p.watch.sources.registry === false))) ev.untracked = true;
   // novelty: genuinely new vs previously reported
   // A registry field change is dated by when we first observed it (the snapshot), not by the registry's "last updated" stamp.
   const ageAtDetection = ev.published && !(ev.changes && ev.changes.length) ? (new Date(ev.firstSeen) - new Date(ev.published)) / 86400000 : 0;
   const since = now - cfg.newWindowHours * 3600000;
+  // freshness window (7 days): re-published old news never alerts
   ev.novelty = ev.baselineObservation ? "Baseline observation"
-    : ageAtDetection > cfg.oldItemDays ? "Old item (first seen late)"
+    : ageAtDetection > ((p.watch && p.watch.freshDays) || S.freshDays || 7) ? "Old item (first seen late)"
     : new Date(ev.firstSeen) >= since ? "New"
     : new Date(ev.lastSeen) >= since ? "Update"
     : "Previously reported";
+  if (ev.docUpdated && ev.updateKey && new Date(ev.updateKey) >= since) ev.novelty = "Update";
   const n = notes[ev.id];
   ev.computedBand = ev.band;
-  if (n && n.override) { ev.band = n.override.band; ev.override = n.override; }
+  if (n && n.override) { ev.band = toTier(n.override.band); ev.override = { ...n.override, band: toTier(n.override.band) }; }
   ev.tags = (n && n.tags) || []; ev.comments = (n && n.comments) || [];
   ev.dismissed = !!(n && (n.dismissed || n.feedback === "irrelevant")); if (n && n.confirmedUrl) { ev.verification = "Primary confirmed"; ev.confirmedUrl = n.confirmedUrl; }
   Object.assign(ev, interpret(ev, p));
   const fresh = ev.novelty === "New" || ev.novelty === "Update";
   ev.route = ev.verification !== "Primary confirmed" ? "Analyst review (not sent until verified)"
-    : !fresh ? "Stored – no alert (" + ev.novelty.toLowerCase() + ")"
-    : (ev.band === "Critical" || ev.band === "High") ? "Immediate alert" : ev.band === "Medium" ? "Daily digest" : "Weekly summary";
+    : !fresh ? "Feed only – no alert (" + ev.novelty.toLowerCase() + ")"
+    : ev.feedOnly ? "Feed only (your rule)"
+    : ev.band === "High" ? "Immediate alert" : ev.band === "Medium" ? "Daily digest" : "Weekly digest";
 }
 
 /* ---------- rule-based interpretation (always labelled; never presented as reported fact) ---------- */
@@ -385,10 +413,10 @@ function buildTrialEvents(trials, snapsByNct, p, cfg, notes) {
     // (set when a trial stops) for terminated/withdrawn; suspended trials are current by definition.
     const stopRecent = /suspended/i.test(r.status) ? fresh(r.lastUpdated) : (/actual/i.test(r.scdType || r.pcdType) && fresh(r.scd || r.pcd) && (new Date(first.takenAt) - new Date(r.scd || r.pcd)) / 86400000 <= 180);
     if (/terminated|suspended|withdrawn/i.test(r.status) && stopRecent) {
-      const b = isLateStage(r.phase) ? "Critical" : "High";
+      const b = "High";
       const ev = base(first, { id: `T-${t.nctId}-stopped`, eventType: "trial_termination", category: "Clinical", baselineObservation: true,
         headline: `${r.status}: ${r.title} (${t.nctId}, ${r.phase})`, eventDate: "Not established – status observed at first check", changes: [],
-        ruleBand: b, ruleReason: `Registry shows “${r.status}”${r.whyStopped ? ` – reason: “${r.whyStopped}”` : " – no reason given"}; record last updated ${r.lastUpdated}. The date of the status change is not known from a single snapshot.${b === "Critical" ? " Phase 3 termination/suspension is Critical." : ""}` });
+        ruleBand: b, ruleReason: `Registry shows “${r.status}”${r.whyStopped ? ` – reason: “${r.whyStopped}”` : " – no reason given"}; record last updated ${r.lastUpdated}. The date of the status change is not known from a single snapshot.` });
       ev.scores = { sig: 0, stage: 0, comp: 0, mag: 0, strat: 0, conf: 100 }; finalise(ev, p, cfg, notes, now); out.push(ev);
     }
   }
