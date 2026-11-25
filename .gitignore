@@ -17,3 +17,6 @@ config/sec-contact.txt
 # registry files dropped in by the team (README stays)
 data/registry/*
 !data/registry/README.md
+
+# "Run collector" requests from the dashboard (created and removed on this PC)
+data/requests/

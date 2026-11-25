@@ -302,18 +302,44 @@ function briefDigest(p, list, from, to, label = "CI Digest") {
 }
 /* Template B – instant alert for one High item */
 function briefAlert(e, p) {
-  const { d, rows } = briefRows(e), tags = bTagList(d);
-  const sec = (l, v, an) => v ? `<div style="margin:12px 0 0"><div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085">${l}</div><div style="font-size:14px;color:#1D2939;line-height:1.55">${an ? '<span style="color:#6941C6;font-weight:600">[Analysis]</span> ' : ""}${esc(v)}</div></div>` : "";
-  // the user's fields, order and length; the findings open out into their own headings (Trial / Efficacy / Safety …)
-  const parts = rows.map(r => r[0] === "findings" ? [...new Set(r[2].map(f => f[0]))].map(l => sec(l, r[2].filter(f => f[0] === l).map(f => f[1]).join(" "))).join("") : sec(r[1], r[2], r[0] === "significance")).join("");
-  const body = `<div style="margin-top:10px">${tags.length ? `<div style="font-size:13px;font-weight:600;color:#344054">${esc(tags.join("   |   "))}</div>` : ""}
-      <div style="font-size:12.5px;color:#475467;margin-top:2px">${esc(d.cat)}${d.dateTxt ? ` &nbsp;·&nbsp; Event date ${esc(d.dateTxt)}` : ""}</div>
-      <div style="margin-top:10px;padding:8px 12px;background:${BRIEF_COL.High[1]};border-radius:6px;font-size:12.5px;color:#7A2E0E">${bBadge("High")}&nbsp; ${esc((e.reason || "High under the alert rules.").split(/(?<=\.)\s/)[0])}</div></div>
-    ${parts}
-    <div style="margin:12px 0 0"><div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085">Source</div><div style="font-size:13.5px;color:#1D2939">${esc(bSrcName(d.src))} &nbsp;·&nbsp; ${esc(d.pub ? bDay(d.pub) : "")}</div></div>
-    ${d.src.url ? `<div style="margin:16px 0 4px"><a href="${esc(d.src.url)}" style="display:inline-block;background:${BRIEF_COL.High[0]};color:#fff;text-decoration:none;padding:9px 16px;border-radius:6px;font-size:13px;font-weight:600">Read source ›</a></div>` : ""}
-    ${d.dateNote ? `<div style="font-size:11.5px;color:#667085;margin-top:6px">${esc(d.dateNote)}</div>` : ""}`;
-  return { subject: highSubject(e), html: bShell("PRIORITY ALERT &nbsp;·&nbsp; HIGH", e.headline, "", body, `Alert rule: High items for ${esc(p.name)}. To move it to Medium / Low or mute a keyword, open it in the Pharma CI Monitor dashboard.`) };
+  // Design Guide layout: HIGH · category · date + watchlist pill, headline, label/value rows, three one-click actions, why-you-get-this footer
+  const { d, rows } = briefRows(e), tags = bTagList(d), col = BRIEF_COL.High[0];
+  const tr = (l, v, an) => v ? `<tr><td style="padding:7px 18px 7px 0;vertical-align:top;white-space:nowrap;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6B6F76">${l}</td><td style="padding:7px 0;font-size:14px;color:#1D2939;line-height:1.5">${an ? '<span style="color:#6941C6;font-weight:600">[Analysis]</span> ' : ""}${v}</td></tr>` : "";
+  // the user's fields, order and length; the findings open out into their own rows (Trial / Efficacy / Safety …)
+  const parts = rows.map(r => r[0] === "findings" ? [...new Set(r[2].map(f => f[0]))].map(l => tr(esc(l), esc(r[2].filter(f => f[0] === l).map(f => f[1]).join(" ")))).join("") : tr(esc(r[1].replace(/\?$/, "")), esc(r[2]), r[0] === "significance")).join("");
+  const why = (e.reason || "").split(/(?<=\.)\s/).map(s => s.replace(/\s*is High in the team default map\.?|\.$/g, "").replace(/: High under your thresholds/, "")).filter(Boolean).slice(0, 3).join(" + ") || "High under the alert rules";
+  const others = e.sources.slice(1, 4).map(s => esc(bSrcName(s))).join(", ");
+  const base = String(location.href || "").split("#")[0], act = q => `${base}#/news/latest/${q}&ev=${encodeURIComponent(e.id)}&p=${encodeURIComponent(e.profileId || "")}`;
+  // the keyword to mute: the drug name first, then a matched watchlist term that is a name (not a verb such as "approves")
+  const terms = uniq((e.matched || []).filter(m => m.group !== "exclusion").map(m => m.term)).filter(t => t.length > 3 && !/^(approv|announc|report|receiv|present|grant|accept|complet|start)/i.test(t));
+  const mute = (d.tags.assets[0] || "").replace(/\s*\(.*\)$/, "").split("/")[0] || terms[0] || "";
+  const btn = (href, label, main) => `<a href="${esc(href)}" style="display:inline-block;margin:0 8px 6px 0;padding:9px 18px;border-radius:7px;font-size:13.5px;font-weight:600;text-decoration:none;${main ? `background:#E6EEFC;border:1.5px solid #2F6FDE;color:#111` : "background:#fff;border:1.5px solid #CFD2CB;color:#111"}">${label}</a>`;
+  const html = `<div style="font-family:${BRIEF_FONT};max-width:760px;margin:0 auto;background:#fff;border:1.5px solid #D9DCD3;border-radius:12px;overflow:hidden">
+    <div style="padding:16px 22px 0">
+      <table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="font-size:13px;color:#555">${bBadge("High")}&nbsp;&nbsp;${esc(d.cat)}${d.dateTxt ? ` · ${esc(d.dateTxt)}` : ""}</td>
+        <td style="text-align:right"><span style="display:inline-block;border:1.5px solid #8FB1EC;background:#E6EEFC;border-radius:999px;padding:3px 12px;font-size:12.5px;color:#111">Watchlist: ${esc(p.name)}</span></td></tr></table>
+      <div style="font-size:18px;font-weight:700;color:#101828;line-height:1.35;margin:12px 0 4px">${esc(e.headline)}</div>
+      ${tags.length ? `<div style="font-size:13px;color:#475467">${esc(tags.join("  |  "))}</div>` : ""}
+      <div style="border-top:1px solid #E5E7E0;margin:12px 0 4px"></div>
+      <table role="presentation" style="width:100%;border-collapse:collapse">${parts}
+        ${tr("Why High", esc(why))}
+        ${tr("Source", `${esc(bSrcName(d.src))}${d.pub ? ", " + esc(bDay(d.pub)) : ""}${others ? ` · also covered by ${others}` : ""}`)}</table>
+      <div style="margin:14px 0 4px">${d.src.url ? btn(d.src.url, "Read source", true) : ""}${btn(act("act=move&to=Medium"), "Move to Medium")}${mute ? btn(act(`act=mute&kw=${encodeURIComponent(mute)}`), `Mute “${esc(mute)}”`) : ""}</div>
+      ${d.dateNote ? `<div style="font-size:11.5px;color:#6B6F76;margin:4px 0 0">${esc(d.dateNote)}</div>` : ""}
+    </div>
+    <div style="margin:12px 22px 0;border-top:1px solid #E5E7E0;padding:12px 0 16px;font-size:12px;color:#6B6F76">You get this because you follow ${esc(p.name)}. <a href="${esc(base)}#/settings/rules" style="color:#6B6F76">Change priority settings</a> · Lines marked [Analysis] are interpretation, not source-reported fact.</div></div>`;
+  return { subject: highSubject(e), html };
+}
+/* the Move / Mute buttons in a High alert email open the dashboard with an action; it asks before changing anything */
+async function emailAction(ent) {
+  const q = Object.fromEntries(new URLSearchParams(ent));
+  history.replaceState(null, "", location.href.split("#")[0] + "#/news/latest");
+  const e = S.events.find(x => x.id === q.ev && (!q.p || x.profileId === q.p)) || S.events.find(x => x.id === q.ev);
+  if (!e) { alert("This alert is no longer in the dashboard."); return; }
+  if (q.act === "move") {
+    const to = toTier(q.to || "Medium"), r = prompt(`Move “${e.headline}” from ${e.band} to ${to}?\n\nReason (required):`, "Moved from the alert email");
+    if (r && r.trim()) { await saveNote(e.id, x => { x.override = { band: to, reason: r.trim(), at: new Date().toISOString(), from: e.computedBand }; }); await offerRuleFromMove(e, to); }
+  } else if (q.act === "mute") await muteKeyword(e);
 }
 /* Template C – quick-scan roundup, one row per item, with a short [Analysis] period summary */
 function briefRoundup(p, list, from, to) {

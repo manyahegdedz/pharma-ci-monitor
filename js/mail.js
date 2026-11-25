@@ -282,6 +282,45 @@ function startMailWatch() {
     } catch (e) { console.warn("mail watch", e); }
   }, 60000);
 }
+/* "Run collector": the browser cannot start the PowerShell collector itself, so it leaves a request file
+   (data/requests/run-collector.json). The Windows task "CI Monitor Run Requests" (collector/run-requests.ps1)
+   checks for it every minute and starts the collector; this page then watches data/collected.js and loads the
+   new results as soon as they are written (the usual 15-minute check is too slow after a manual run). */
+async function requestCollectorRun() {
+  const btn = $("#runCollector"), say = (t, ok) => { if (typeof toast === "function") toast(t); else alert(t); if (btn) btn.title = t; };
+  let h; try { h = await folderHandle(true); } catch (e) { say("Not started: allow this browser to use the pharma-ci-demo folder first (Settings › General › Email alerts › Allow sending from this browser)."); return; }
+  if (!h) { say("Not started: allow this browser to use the pharma-ci-demo folder first (Settings › General › Email alerts)."); return; }
+  const dir = await (await h.getDirectoryHandle("data", { create: true })).getDirectoryHandle("requests", { create: true });
+  const f = await (await dir.getFileHandle("run-collector.json", { create: true })).createWritable();
+  await f.write(JSON.stringify({ requestedAt: new Date().toISOString(), by: "dashboard" })); await f.close();
+  const was = (window.CI_COLLECTED || {}).generatedAt || "", t0 = Date.now();
+  S.collectorRun = { requestedAt: new Date().toISOString(), was };
+  if (btn) { btn.disabled = true; btn.innerHTML = btn.innerHTML.replace(/Run collector|Collector running…/, "Collector running…"); }
+  say("Collector requested – it starts within a minute; new items load here automatically when it finishes (usually 3–5 minutes).");
+  clearInterval(window.__colWatch);
+  window.__colWatch = setInterval(async () => {
+    const changed = await refreshCollected().catch(() => false), now = (window.CI_COLLECTED || {}).generatedAt || "";
+    const picked = await loadRunReq();
+    if (now && now !== was) { clearInterval(window.__colWatch); S.collectorRun = null; resetRunBtn(); if (!changed) { await rebuild(); render(); }
+      say(`Collector finished – results from ${fmtIST(now)} loaded.`); }
+    else if (Date.now() - t0 > 3 * 60000 && !picked) { clearInterval(window.__colWatch); S.collectorRun = null; resetRunBtn();
+      say("The collector was not started: the Windows task “CI Monitor Run Requests” is not set up on this PC. Run once: powershell -ExecutionPolicy Bypass -File collector\\schedule-requests.ps1"); }
+    else if (Date.now() - t0 > 20 * 60000) { clearInterval(window.__colWatch); S.collectorRun = null; resetRunBtn(); say("No new collector results after 20 minutes – check Settings › General › Collector."); }
+  }, 20000);
+}
+/* a short message at the bottom right that disappears by itself */
+function toast(t, ms = 9000) {
+  let el = document.getElementById("ciToast"); if (!el) { el = document.createElement("div"); el.id = "ciToast"; el.setAttribute("role", "status");
+    el.style.cssText = "position:fixed;right:18px;bottom:18px;max-width:420px;z-index:9999;background:#101828;color:#fff;padding:11px 14px;border-radius:10px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:opacity .3s"; document.body.appendChild(el); }
+  el.textContent = t; el.style.opacity = "1"; clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = "0"; }, ms);
+}
+/* the watcher task writes data/requests/status.js when it picks a request up */
+async function loadRunReq() {
+  const at = (S.collectorRun || {}).requestedAt; if (!at) return false;
+  await new Promise(res => { const s = document.createElement("script"); s.src = "data/requests/status.js?t=" + Date.now(); s.onload = s.onerror = () => { s.remove(); res(); }; document.head.appendChild(s); });
+  return !!(window.CI_RUNREQ && window.CI_RUNREQ.at && new Date(window.CI_RUNREQ.at) >= new Date(at) - 5000);
+}
+function resetRunBtn() { const b = $("#runCollector"); if (b) { b.disabled = false; b.innerHTML = b.innerHTML.replace("Collector running…", "Run collector"); } }
 async function refreshCollected() {
   const was = (window.CI_COLLECTED || {}).generatedAt;
   await new Promise(res => { const s = document.createElement("script"); s.src = "data/collected.js?t=" + Date.now(); s.onload = s.onerror = () => { s.remove(); res(); }; document.head.appendChild(s); });

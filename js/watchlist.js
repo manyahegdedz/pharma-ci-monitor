@@ -80,7 +80,7 @@ function watchlistSection(p) {
   return `<div class="wform">
     <div class="small muted" style="margin-bottom:8px">Type names – no search syntax. A good watchlist has 5–20 names (now ${n}).${n > 20 ? " More than 20 usually means two topics belong in two watchlists." : ""}</div>
     ${W_FIELDS.map(chipRow).join("")}
-    <div class="wrow"><div class="wlab"><b>Match when</b></div><div class="seg"><button class="${W.match !== "strict" ? "on" : ""}" data-wmatch="any">Any keyword</button><button class="${W.match === "strict" ? "on" : ""}" data-wmatch="strict">Company and asset or indication</button></div><div class="small muted wtip">Use the stricter option for big companies with many products</div></div>
+    <div class="wrow"><div class="wlab"><b>Match when</b></div><div class="gradios"><button class="${W.match !== "strict" ? "on" : ""}" data-wmatch="any">Any keyword</button><button class="${W.match === "strict" ? "on" : ""}" data-wmatch="strict">Company and asset or indication</button></div><div class="small muted wtip">Use the stricter option for big companies with many products</div></div>
     <details class="wfilt"><summary><b>Filters</b> <span class="small muted">– defaults work; change only what you need</span></summary>
       <div class="wrow"><div class="wlab"><b>Source type</b></div><div>${WATCH_SOURCES.map(([k, l]) => `<label class="small wchk"><input type="checkbox" data-wsrc="${k}" ${W.sources[k] !== false ? "checked" : ""}> ${l}</label>`).join("")}</div><div class="small muted wtip">Default: all on except journals</div></div>
       <div class="wrow"><div class="wlab"><b>Event type</b></div><div class="wevs">${evOpts}</div><div class="small muted wtip">Default: all events</div></div>

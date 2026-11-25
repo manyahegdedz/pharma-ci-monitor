@@ -225,6 +225,9 @@ function compactLeads() {
     const t = p.textContent.trim(); if (!t) return; h.insertAdjacentHTML("beforeend", ` <span class="hinfo" data-tip="${esc(t)}">${IC.info}</span>`); p.remove(); });
 }
 function render() {
+  // a Move / Mute button in a High alert email: run it once the data is loaded
+  const ent = (parseRoute().ent || "");
+  if (/^act=/.test(ent) && (S.events || []).length && window.__emailAct !== ent && typeof emailAction === "function") { window.__emailAct = ent; setTimeout(() => emailAction(ent).then(() => render()), 60); }
   if (S.pid !== "all" && !S.profiles.some(p => p.id === S.pid && inScope(p))) S.pid = "P-global";
   $("#profileSel").innerHTML = scopeOptions(S.pid);
   $("#profileSel").value = S.pid;
@@ -234,7 +237,7 @@ function render() {
   const route = parseRoute();
   renderShell(route); updateBell();
   // one shared filter bar, frozen under the tabs on every data page (not on setup/settings pages)
-  const showF = !["config", "settings"].includes(route.sec) && !(route.sec === "news" && ["views", "search"].includes(route.tab));
+  const showF = !["config", "settings", "pi360"].includes(route.sec) && !(route.sec === "news" && ["views", "search"].includes(route.tab));
   $("#gfilter").innerHTML = showF ? filterBar() : "";
   if (showF) bindFilterBar(render);
   // company / asset intelligence views: #/intel/companies/<name>, #/intel/assets/<name>
@@ -247,7 +250,7 @@ function render() {
 }
 document.addEventListener("click", e => {
   const nav = e.target.closest("[data-sec]"); if (nav) { const r = LEGACY[nav.dataset.sec] || ["news", "latest"]; closeDrawer(); go(r[0], r[1]); return; }
-  const en = e.target.closest("[data-ent]"); if (en) { e.stopPropagation(); closeDrawer(); go("intel", en.dataset.ent === "company" ? "companies" : "assets", en.dataset.name); return; }
+  const en = e.target.closest("[data-ent]"); if (en) { e.stopPropagation(); closeDrawer(); go("pi360", "main", (en.dataset.ent === "company" ? "company:" : "asset:") + en.dataset.name); return; }   // company / drug names open in Intelligence 360°
   const row = e.target.closest("[data-ev]"); if (row && !e.target.closest("a,button,input,select,.ent")) { if (row.matches("table.evt tr.row")) toggleInline(row); else openDrawer("event", row.dataset.ev); return; }
   const tr = e.target.closest("[data-trial]"); if (tr && !e.target.closest("a,button")) { openDrawer("trial", tr.dataset.trial); return; }
   const sub = e.target.closest("[data-sub]"); if (sub) { const [k, v] = sub.dataset.sub.split(":"); S.sub = { ...(S.sub || {}), [k]: v }; render(); }
@@ -255,7 +258,7 @@ document.addEventListener("click", e => {
 $("#profileSel").onchange = async e => { S.pid = e.target.value; S.f.kw = ""; S.f.src = ""; await db.setMeta("activeProfile", S.pid); if (parseRoute().ent) go(parseRoute().sec, parseRoute().tab); else render(); };
 // universal search: news, companies, assets, trial IDs, earnings statements – results page under News & Alerts
 let _gsT; $("#gsearch").oninput = e => { clearTimeout(_gsT); _gsT = setTimeout(() => { S.gq = e.target.value; const r = parseRoute(); if (r.sec === "news" && r.tab === "search") pSearch(); else go("news", "search"); }, 350); };
-$("#gsearch").onkeydown = e => { if (e.key === "Enter") { clearTimeout(_gsT); S.gq = e.target.value; go("news", "search"); } };$("#runNow").onclick = runNow;
+$("#gsearch").onkeydown = e => { if (e.key === "Enter") { clearTimeout(_gsT); S.gq = e.target.value; go("news", "search"); } };$("#runNow").onclick = runNow; $("#runCollector").onclick = requestCollectorRun;
 
 /* ================= event table ================= */
 function eventTable(list, opt = {}) {

@@ -340,7 +340,6 @@ const TOUR = [
     after: () => { const w = $("#main .tablewrap"); if (w) w.scrollTop = 0; window.scrollTo(0, 0); const r = $("table.evt tr.row"); if (r && !$("tr.xrow")) toggleInline(r); } },
   { route: "news/latest", sel: ".steps.noprint", title: "Jump to what matters", text: "Clinical, regulatory, deals and more – plus Trial updates: changes detected in ClinicalTrials.gov records, such as new trials, stopped trials and date slips." },
   { route: "news/latest", sel: "#bellBtn", title: "Alerts", text: "High-priority developments raise an alert here and are emailed at once. Medium and Low are not emailed; they stay in the feed." },
-  { route: "intel/pipeline", sel: "#main .tablewrap", title: "Competitive pipeline", text: "Every tracked drug at its most advanced stage, by company – optionally with untracked drugs found in the trial registry. Exports to Excel." },
   { route: "config/profiles", sel: "#newP", title: "Set up a new indication in minutes", text: "A 7-step guided setup: keywords with suggestions, a visual AND / OR / NOT builder, sources, a test search on real articles before activating, and alert preferences." },
   { route: "config/profiles", sel: "header .status", title: "Always know if data is fresh", text: "When the official APIs and the website collector last ran. Amber means the collector needs attention – click it for a 2-minute setup guide." }
 ];

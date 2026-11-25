@@ -510,6 +510,49 @@ tr.row.msel td{background:color-mix(in srgb,var(--accent,#0f766e) 7%,transparent
 .rrule.off{opacity:.55}.rrule.conf{border-color:#f04438}
 .tmap{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:6px}
 @media (max-width:1100px){.rgrid2{grid-template-columns:1fr}}
+
+/* ---- Design Guide look (settings screens, watchlist form, priority colours) ----
+   High orange · Medium blue · Low grey (summary template); quiet cards, uppercase section labels, blue selection */
+:root{--gH:#E8590C;--gHbg:#FFF1E8;--gM:#2563EB;--gMbg:#E8F0FE;--gL:#6B7280;--gLbg:#F2F3F5;--gLine:#D9DCD3;--gSel:#2F6FDE;--gSelBg:#E6EEFC}
+.p-Critical,.p-High{background:var(--gHbg)!important;color:#B8460A!important;border:1px solid #F6C7A8} .p-Medium{background:var(--gMbg)!important;color:#1D4ED8!important;border:1px solid #BFD3FB} .p-Low,.p-None{background:var(--gLbg)!important;color:#4B5563!important;border:1px solid #DADDE2}
+.gcard{background:#fff;border:1.5px solid var(--gLine);border-radius:14px;padding:16px 20px}
+.ghead{display:flex;align-items:center;gap:10px;margin:-2px 0 12px;padding-bottom:10px;border-bottom:1px solid #ECEDE8}.ghead h3{margin:0;font-size:17px}.ghead>:last-child:not(:first-child){margin-left:auto}
+.glabel{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#5F6368;margin:16px 0 8px;padding-bottom:6px;border-bottom:1px solid #ECEDE8}
+.glink{display:inline-block;margin:8px 0 2px;color:var(--gSel);font-size:13px;text-decoration:none}
+.gmap{width:100%;border-collapse:collapse}.gmap th{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#5F6368;text-align:left;padding:6px 8px;border-bottom:1.5px solid var(--gLine)}
+.gmap td{padding:9px 8px;border-bottom:1px solid #ECEDE8;font-size:13.5px}.gmap .gc{text-align:center;width:78px}
+.gmap tr.gchanged td{background:#F1F1EE}.gnote{margin-left:14px;color:#6B6F76;font-size:12.5px}
+.gdot{display:inline-block;width:18px;height:18px;border-radius:50%;border:1.5px solid #B9BDC4;cursor:pointer;vertical-align:middle;background:#fff}.gdot input{display:none}
+.gdot.on.gdot-High{background:var(--gH);border-color:var(--gH)}.gdot.on.gdot-Medium{background:var(--gM);border-color:var(--gM)}.gdot.on.gdot-Low{background:#B7BAB0;border-color:#B7BAB0}
+.gmap td:first-child{white-space:nowrap}
+.gtoggle{display:flex;align-items:center;gap:12px;margin:9px 0;font-size:13.5px;cursor:pointer}.gtoggle input{display:none}
+.gsw{flex:none;width:38px;height:22px;border-radius:11px;border:1.5px solid #C4C7CC;background:#F2F2EF;position:relative;transition:.15s}.gsw i{position:absolute;top:3px;left:3px;width:13px;height:13px;border-radius:50%;background:#B7BAB0;transition:.15s}
+.gtoggle.on .gsw{background:var(--gSelBg);border-color:var(--gSel)}.gtoggle.on .gsw i{left:19px;background:var(--gSel)}.gtoggle:not(.on)>span:last-child{color:#6B6F76}
+.gsub{display:block;font-size:12px;color:#7A7E85;margin-top:1px}
+.gmeasure{padding:12px 0;border-top:1px solid #ECEDE8}.gmeasure:first-of-type{border-top:0}.gmeasure.grow{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,1.4fr);gap:10px;align-items:center}
+.gmtitle .gtoggle{margin:0}
+.gbar{position:relative;display:flex;height:30px;margin:22px 0 4px;border-radius:2px;font-size:11.5px;font-weight:700;letter-spacing:.05em}
+.gseg{display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}.gseg.gLow{background:#EEEEEA;color:#444}.gseg.gMedium{background:#CFE0F7;color:#1F3B66}.gseg.gHigh{background:#FADCCB;color:#7A2E0E}
+.gpin{position:absolute;top:-14px;bottom:0;width:2px;background:#111;transform:translateX(-1px)}.gpin:before{content:"";position:absolute;top:-4px;left:-5px;width:12px;height:12px;border-radius:50%;background:#111}
+.gticks{position:relative;height:18px;font-size:12px;color:#6B6F76;margin-bottom:6px}.gticks span{position:absolute;transform:translateX(-50%)}.gticks span:first-child{transform:none}.gticks span:last-child{transform:none}
+.gcuts{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin:4px 0 6px;font-size:13.5px}.gcut input{width:64px;text-align:center;margin:0 4px}
+/* summary settings (Design Guide "My summary settings") */
+.gseg3{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;margin-bottom:4px}.gseg3 button{border:1.5px solid #CFD2CB;background:#fff;padding:7px 8px;font:inherit;font-size:13.5px;cursor:pointer;margin-left:-1.5px;border-radius:0}
+.gseg3 button:first-child{border-radius:8px 0 0 8px;margin-left:0}.gseg3 button:last-child{border-radius:0 8px 8px 0}.gseg3 button.on{background:var(--gSelBg);border-color:var(--gSel);color:#111;font-weight:650;position:relative;z-index:1}
+.gfields{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:13.5px}.gfields label{display:flex;gap:8px;align-items:center}.gfields input{width:16px;height:16px;accent-color:var(--gSel)}
+.gchips{display:flex;flex-wrap:wrap;gap:6px}.gchip{border:1.5px solid #9DB9EE;background:#fff;border-radius:999px;padding:3px 12px;font-size:12.5px;cursor:pointer}.gchip.on{background:var(--gSelBg);border-color:var(--gSel)}
+.gbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.gbtns .btn{justify-content:center}
+.gbtn-sel{background:var(--gSelBg)!important;border:1.5px solid var(--gSel)!important;color:#111!important;font-weight:650}
+.gprevhead{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}.gprevhead h3{margin:0;font-size:17px}
+/* watchlist form (Design Guide "New watchlist"): each field is one bordered box of chips with the hint inside */
+.wform .wchips{border:1.5px solid #CFD2CB;border-radius:9px;padding:6px 8px;background:#fff;min-height:40px;align-content:center}
+.wform .wchips input{border:0!important;box-shadow:none!important;background:transparent!important;flex:1;min-width:180px}
+.wform .wchip{background:var(--gSelBg)!important;border:1.5px solid #8FB1EC!important;color:#111!important;border-radius:999px!important;padding:2px 6px 2px 12px!important}
+.wform .wchip.ex{background:#FDECEC!important;border-color:#E9A3A3!important}
+.gradios{display:flex;flex-wrap:wrap;gap:6px 22px;border:1.5px solid #CFD2CB;border-radius:9px;padding:8px 12px;background:#fff}
+.gradios button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:13.5px}
+.gradios button:before{content:"";width:16px;height:16px;border-radius:50%;border:1.5px solid #B9BDC4;background:#fff;box-sizing:border-box}
+.gradios button.on:before{background:var(--gSel);border-color:var(--gSel)}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -521,6 +564,7 @@ tr.row.msel td{background:color-mix(in srgb,var(--accent,#0f766e) 7%,transparent
   <input id="gsearch" placeholder="Search all history – headlines, companies, assets, trial IDs…">
   <button class="tourbtn" id="tourBtn" title="A 1-minute walkthrough of the main features" onclick="startTour()"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg> Tour</button>
   <button class="hbtn bell" id="bellBtn" title="Notifications" onclick="openBell()"><svg class="ic" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span id="bellN" style="display:none"></span></button>
+  <button class="hbtn" id="runCollector" title="Run the news collector now (company newsrooms, regulators, wires, SEC filings). It starts within a minute and the results load here automatically." style="background:transparent;border:1px solid rgba(255,255,255,.35)"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/><path d="M17 14l4 3-4 3z"/></svg> Run collector</button>
   <button class="hbtn" id="runNow" title="Collect from APIs now and import the latest collector file"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg> Run now</button>
   <div class="status" id="hstatus"></div>
 </header>
@@ -538,24 +582,25 @@ tr.row.msel td{background:color-mix(in srgb,var(--accent,#0f766e) 7%,transparent
 <script src="data/collected.js" onerror="window.CI_COLLECTED=null"></script>
 <!-- Results of the Outlook sender (collector\send-alerts.ps1). Missing file is fine. -->
 <script src="data/sent-log.js" onerror="window.CI_SENT=null"></script>
-<script src="js/engine.js?v=20261125e"></script>
-<script src="js/tiers.js?v=20261125e"></script>
-<script src="js/seed.js?v=20261125e"></script>
-<script src="js/store.js?v=20261125e"></script>
-<script src="js/collect.js?v=20261125e"></script>
-<script src="js/pipeline.js?v=20261125e"></script>
-<script src="js/earnings.js?v=20261125e"></script>
-<script src="js/config.js?v=20261125e"></script>
-<script src="js/monitor.js?v=20261125e"></script>
-<script src="js/watchlist.js?v=20261125e"></script>
-<script src="js/mail.js?v=20261125e"></script>
-<script src="js/visual.js?v=20261125e"></script>
-<script src="js/registries.js?v=20261125e"></script>
-<script src="js/rulespage.js?v=20261125e"></script>
-<script src="js/summary.js?v=20261125e"></script>
-<script src="js/brief.js?v=20261125e"></script>
-<script src="js/pages.js?v=20261125e"></script>
-<script src="js/app.js?v=20261125e"></script>
+<script src="js/engine.js?v=20261125q"></script>
+<script src="js/tiers.js?v=20261125q"></script>
+<script src="js/seed.js?v=20261125q"></script>
+<script src="js/store.js?v=20261125q"></script>
+<script src="js/collect.js?v=20261125q"></script>
+<script src="js/pipeline.js?v=20261125q"></script>
+<script src="js/earnings.js?v=20261125q"></script>
+<script src="js/config.js?v=20261125q"></script>
+<script src="js/monitor.js?v=20261125q"></script>
+<script src="js/watchlist.js?v=20261125q"></script>
+<script src="js/mail.js?v=20261125q"></script>
+<script src="js/visual.js?v=20261125q"></script>
+<script src="js/registries.js?v=20261125q"></script>
+<script src="js/rulespage.js?v=20261125q"></script>
+<script src="js/summary.js?v=20261125q"></script>
+<script src="js/brief.js?v=20261125q"></script>
+<script src="js/pi360live.js?v=20261125q"></script>
+<script src="js/pages.js?v=20261125q"></script>
+<script src="js/app.js?v=20261125q"></script>
 <script>/* keep sidebar, tabs and drawer just below the header, whatever its height (filters can expand) */
 (() => { const t = document.getElementById("topbar"), set = () => document.documentElement.style.setProperty("--toph", t.offsetHeight + "px"); new ResizeObserver(set).observe(t); set(); })();</script>
 </body>

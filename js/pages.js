@@ -15,6 +15,7 @@ const ICON = {
   config: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/><path d="M12 12l6.4-6.4"/></svg>',   /* Monitoring Setup: radar */
   settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   reports: '<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 17v-3M12 17v-6M16 17v-2"/></svg>',
+  pi360: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
   more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
   collapse: '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',
   expand: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>'
@@ -24,14 +25,14 @@ const cfgTab = t => () => { S.stab = t; rSettings(); };
 const NAV = [
   { k: "dash", label: "Dashboard", tabs: [["main", "Dashboard", () => pDashboard()]] },
   { k: "news", label: "News & Alerts", tabs: [["latest", "Latest News", () => rNews()], ["alerts", "Alert History", () => pAlertHistory()], ["saved", "Saved articles", () => pSaved()], ["search", "Search results", () => pSearch(), true]] },
-  { k: "intel", label: "Company & Asset Intelligence", tabs: [["companies", "Companies", () => rCompanies()], ["assets", "Assets", () => rAssets()], ["pipeline", "Pipeline", () => pPipeline()], ["earnings", "Earnings Calls", () => rEarnings()]] },
   { k: "reports", label: "Reports & Analytics", tabs: [["reports", "Reports", () => rReports()], ["trends", "Trends", () => pTrends()]] },
+  { k: "pi360", label: "Intelligence 360°", tabs: [["main", "Intelligence 360°", () => pPi360()]] },
   { k: "config", label: "Monitoring Setup", tabs: [["profiles", "Profiles", cfgTab("profiles")], ["import", "Import", cfgTab("import"), true]] }
 ];
 const MORE = { k: "settings", label: "Settings", tabs: [["general", "General", () => pAppSettings()], ["summary", "Summary", () => pSummaryFormats()], ["rules", "Alert rules", () => pRules()], ["data", "Data", () => wrapSettings("Data", "Backup, restore or clear the data stored on this PC.", sData)]] };
 const ALL_SECTIONS = [...NAV, MORE];
 /* old page keys used by links inside pages (KPI tiles, "back" buttons) */
-const LEGACY = { overview: ["dash", "main"], dash: ["dash", "main"], news: ["news", "latest"], trials: ["news", "latest"], readouts: ["news", "latest"], regulatory: ["news", "latest"], bd: ["news", "latest"], earnings: ["intel", "earnings"], companies: ["intel", "companies"], assets: ["intel", "assets"], review: ["news", "latest"], reports: ["reports", "reports"], settings: ["config", "profiles"] };
+const LEGACY = { overview: ["dash", "main"], dash: ["dash", "main"], news: ["news", "latest"], trials: ["news", "latest"], readouts: ["news", "latest"], regulatory: ["news", "latest"], bd: ["news", "latest"], earnings: ["pi360", "main"], companies: ["pi360", "main"], assets: ["pi360", "main"], review: ["news", "latest"], reports: ["reports", "reports"], settings: ["config", "profiles"] };
 const CFG_LEGACY = { collector: "sources", log: "sources", categories: "profiles", scoring: "profiles", companies: "profiles", keywords: "profiles", assets: "profiles", data: null };
 function parseRoute() {
   const [sec, tab, ...rest] = (location.hash.replace(/^#\/?/, "") || "dash/main").split("/");
@@ -150,6 +151,23 @@ function pPipeline() {
 }
 
 /* ---------------- Reports & Analytics ---------------- */
+/* Intelligence 360° – the page in pi360/index.html, shown inside the dashboard. Just before it starts it calls
+   pi360Live() (js/pi360live.js), which replaces its built-in demonstration dataset with the monitor's live data.
+   It reads the data only; it does not change anything in the monitor. */
+/* a company or drug name clicked elsewhere opens its page here (#/pi360/main/company:Name or asset:Name) */
+function pi360Hash() {
+  const ent = parseRoute().ent || "", m = ent.match(/^(company|asset):(.+)$/); if (!m) return "";
+  const slug = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "").slice(0, 40), n = m[2].toLowerCase();
+  if (m[1] === "company") { const c = S.profiles.flatMap(p => p.companies || []).find(c => [c.name, ...(c.aliases || []), ...(c.previousNames || []), ...(c.subsidiaries || [])].some(x => String(x).toLowerCase() === n)); return c ? "#company-" + slug(c.name) : ""; }   // not on a watchlist: no page there, open the overview
+  const a = S.profiles.flatMap(p => p.assets || []).find(a => [a.name, a.generic, a.brand, ...(a.codes || []), ...(a.aliases || [])].some(x => x && String(x).toLowerCase() === n));
+  return a ? "#asset-" + slug(a.name) : "";   // a drug that is not on a watchlist has no page there: open the overview
+}
+function pPi360() {
+  const at = (window.CI_COLLECTED || {}).generatedAt;
+  $("#main").innerHTML = `<div class="flex" style="margin-bottom:8px"><h2 style="margin:0">Intelligence 360°</h2><span class="pill v-ok">Live data</span>
+      <span class="small muted">Built from your profiles, collected news, ClinicalTrials.gov records and FDA labels each time this tab opens${at ? ` · last collection ${esc(fmtIST(at))}` : ""}. Fields the monitor does not hold are shown as not disclosed.</span></div>
+    <iframe src="pi360/index.html?v=20261125q${pi360Hash()}" title="Intelligence 360°" style="width:100%;height:calc(100vh - 150px);min-height:560px;border:1px solid var(--line,#e6e8ec);border-radius:10px;background:#fff"></iframe>`;
+}
 function pTrends() {
   const months = [...Array(12)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 11 + i); return d.toISOString().slice(0, 7); });
   const evs = [...new Map(applyFilters(scopeEvents(), { ignore: ["date"] }).map(e => [e.id, e])).values()];

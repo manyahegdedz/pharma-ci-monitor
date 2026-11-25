@@ -455,19 +455,22 @@ function collectorHealth() {
 }
 function collectorStatusCard() {
   const h = collectorHealth();   // the news collector runs twice a day (07:30, 19:30); the official APIs are paced by the profile (every 12 h)
-  const cmd1 = "powershell -ExecutionPolicy Bypass -File collector\\collect.ps1", cmd2 = "powershell -ExecutionPolicy Bypass -File collector\\schedule-task.ps1";
+  const cmd1 = "powershell -ExecutionPolicy Bypass -File collector\\collect.ps1", cmd2 = "powershell -ExecutionPolicy Bypass -File collector\\schedule-task.ps1", cmd3 = "powershell -ExecutionPolicy Bypass -File collector\\schedule-requests.ps1";
   const copy = (id, cmd) => `<div class="cmd"><code id="${id}">${esc(cmd)}</code><button class="btn sm" data-copy="${id}">Copy</button></div>`;
-  return `<div class="card cstat ${h.level}"><div class="flex"><span class="dot"></span><b>${esc(h.text)}.</b></div>
-    <p class="small muted" style="margin:4px 0 0">The collector is a small helper on this PC that reads company newsrooms and news feeds, which web pages are not allowed to read directly. Official APIs (ClinicalTrials.gov, PubMed, openFDA) are read by the dashboard itself.</p></div>
+  const run = S.collectorRun;
+  return `<div class="card cstat ${h.level}"><div class="flex"><span class="dot"></span><b>${esc(h.text)}.</b><span class="right"><button class="btn sm primary" id="ccRun" ${run ? "disabled" : ""}>${run ? "Collector running…" : "Run collector now"}</button></span></div>
+    <p class="small muted" style="margin:4px 0 0">The collector is a small helper on this PC that reads company newsrooms and news feeds, which web pages are not allowed to read directly. It runs by itself twice a day (07:30 and 19:30); <b>Run collector now</b> (also at the top of every page) starts it within a minute and loads the results here when it finishes. Official APIs (ClinicalTrials.gov, PubMed, openFDA) are read by the dashboard itself.</p></div>
     <div class="card" style="margin-top:10px"><h3>Set up automatic collection (one time, about 2 minutes)</h3>
     <ol class="steps-list small">
       <li><b>Save the configuration</b> so the collector knows your profiles and sources: use <b>“Save to project folder…”</b> below (or Download and put the file in <code>pharma-ci-demo\\config\\</code>). Repeat this after changing profiles or sources.</li>
       <li><b>Open PowerShell in the project folder:</b> in File Explorer open the <b>pharma-ci-demo</b> folder, click the address bar, type <code>powershell</code> and press Enter.</li>
-      <li><b>Schedule it</b> – copy this, paste it into PowerShell and press Enter (runs every ${hrs} h under your own account; no admin rights):${copy("cmdSched", cmd2)}</li>
-      <li><b>Optional – collect right now:</b>${copy("cmdRun", cmd1)}Then press <b>Run now</b> at the top of the dashboard to import the results.</li>
+      <li><b>Schedule it</b> – copy this, paste it into PowerShell and press Enter (runs twice a day, 07:30 and 19:30, under your own account; no admin rights):${copy("cmdSched", cmd2)}</li>
+      <li><b>Allow “Run collector” from the dashboard</b> – a tiny task that checks every minute for a run request from this page (it does nothing when there is none):${copy("cmdReq", cmd3)}</li>
+      <li><b>Or collect right now from PowerShell:</b>${copy("cmdRun", cmd1)}The dashboard loads the results within 15 minutes, or press <b>Run now</b>.</li>
     </ol>
     <p class="small muted">To stop automatic collection later, open Windows Task Scheduler and delete the task “CI Monitor Collector”. The collector identifies itself, respects robots.txt and never bypasses blocked sites or logins.</p></div>`;
 }
 function bindCollectorCard() {
+  $("#ccRun") && ($("#ccRun").onclick = async () => { await requestCollectorRun(); const b = $("#ccRun"); if (b && S.collectorRun) { b.disabled = true; b.textContent = "Collector running…"; } });
   $$("[data-copy]").forEach(b => b.onclick = async () => { const t = $("#" + b.dataset.copy).textContent; try { await navigator.clipboard.writeText(t); b.innerHTML = IC.check + " Copied"; } catch { prompt("Copy this command:", t); } });
 }
