@@ -217,7 +217,7 @@ function briefRows(e, set = briefSet(), d = briefData(e)) {
   if (typeof extraData === "function") extraData(e, set).forEach(x => { const [l, ...r] = x.split(": "); const v = r.join(": "); if (v && bNotDup(F.map(f => f[1]), v)) F.push([`${l}`, v]); });
   F = F.slice(0, lim.findings + (Object.values(set.extra || {}).some(Boolean) ? 3 : 0));
   const others = e.sources.length > 1 ? e.sources.slice(1, 5).map(s => bSrcName(s)).join(", ") + (e.sources.length > 5 ? ` and ${e.sources.length - 5} more` : "") : "";
-  const content = { happened: d.what ? (e.kind === "Registry" ? own(d.what) : d.what) : "", findings: F, design, milestone: d.next, significance: set.analysis === "on" ? own(d.sig) : "", others };
+  const content = { happened: d.what ? (e.kind === "Registry" ? own(d.what) : d.what) : "", findings: F, design, milestone: d.next, significance: set.analysis !== "off" ? own(d.sig) : "", others };
   let left = lim.words - bWords(e.headline) - 6;   // badge, date and tags are not counted
   // keep room for the significance line so long findings cannot push it out (at most half the budget)
   let reserve = set.fields.significance && content.significance ? Math.min(bWords(content.significance), Math.floor(left / 2)) : 0;
@@ -313,7 +313,7 @@ function briefAlert(e, p) {
     <div style="margin:12px 0 0"><div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#667085">Source</div><div style="font-size:13.5px;color:#1D2939">${esc(bSrcName(d.src))} &nbsp;·&nbsp; ${esc(d.pub ? bDay(d.pub) : "")}</div></div>
     ${d.src.url ? `<div style="margin:16px 0 4px"><a href="${esc(d.src.url)}" style="display:inline-block;background:${BRIEF_COL.High[0]};color:#fff;text-decoration:none;padding:9px 16px;border-radius:6px;font-size:13px;font-weight:600">Read source ›</a></div>` : ""}
     ${d.dateNote ? `<div style="font-size:11.5px;color:#667085;margin-top:6px">${esc(d.dateNote)}</div>` : ""}`;
-  return { subject: highSubject(e), html: bShell("PRIORITY ALERT &nbsp;·&nbsp; HIGH", e.headline, "", body, `This item will also appear at the top of the HIGH section in the next digest.<br>Alert rule: High items for ${esc(p.name)}. To move it to Medium / Low or mute a keyword, open it in the Pharma CI Monitor dashboard.`) };
+  return { subject: highSubject(e), html: bShell("PRIORITY ALERT &nbsp;·&nbsp; HIGH", e.headline, "", body, `Alert rule: High items for ${esc(p.name)}. To move it to Medium / Low or mute a keyword, open it in the Pharma CI Monitor dashboard.`) };
 }
 /* Template C – quick-scan roundup, one row per item, with a short [Analysis] period summary */
 function briefRoundup(p, list, from, to) {
@@ -341,7 +341,7 @@ if (typeof renderSummaryDetailed === "function") renderSummary = (e, tpl) => tpl
 /* preview of the three email layouts on real items (nothing is sent) */
 function previewEmails() {
   const profs = S.profiles.filter(p => !p.archived && !p.draft && p.active);
-  let pid = (profs.find(p => p.id === S.pid) || profs[0] || {}).id, which = "A";
+  let pid = (profs.find(p => p.id === S.pid) || profs[0] || {}).id, which = "B";
   const build = () => {
     const p = S.profiles.find(x => x.id === pid); if (!p) return { subject: "", html: '<p class="muted">No active profile.</p>' };
     const to = new Date(), from = new Date(Date.now() - 7 * 86400000);
@@ -355,7 +355,7 @@ function previewEmails() {
   const draw = () => { const m = build(); $("#epSub").textContent = m.subject || "–"; $("#epBody").innerHTML = m.html; };
   modalShell("sum", `<div class="cim-title">Email preview</div>`,
     `<div class="flex" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><select id="epProf" class="sm">${profs.map(p => `<option value="${esc(p.id)}"${p.id === pid ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
-      ${[["A", "Digest"], ["B", "High alert"], ["C", "Roundup"]].map(([k, l]) => `<button class="btn sm${k === which ? " primary" : ""}" data-ep="${k}">${l}</button>`).join("")}</div>
+      ${[["B", "High alert"]].map(([k, l]) => `<button class="btn sm${k === which ? " primary" : ""}" data-ep="${k}">${l}</button>`).join("")}</div>
      <div class="small muted" style="margin-bottom:8px">Subject: <b id="epSub"></b></div><div id="epBody" style="background:#F5F6F8;padding:12px;border-radius:8px"></div>`,
     `<span class="small muted">Preview only – built from the last 7 days (or the latest items). Nothing is sent.</span>`);
   $("#epProf").onchange = ev => { pid = ev.target.value; draw(); };

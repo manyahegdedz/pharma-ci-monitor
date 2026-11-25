@@ -7,7 +7,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const uniq = a => [...new Set(a.filter(x => x && x !== "Not reported"))].sort((a, b) => String(a).localeCompare(String(b)));
 /* plain-language labels for internal states (the stored values stay the same) */
 const BAND_T = { High: "Emailed at once – e.g. a regulatory decision, pivotal readout, safety action, trial stopped, major deal or pivotal timeline shift",
-  Medium: "Daily digest – e.g. regulatory milestone, early-phase data, trial registry change, guideline update, earnings, smaller deal", Low: "Weekly digest – publications, company news, preclinical, biosimilars", None: "" };
+  Medium: "Dashboard feed only (not emailed) – e.g. regulatory milestone, early-phase data, trial registry change, guideline update, earnings, smaller deal", Low: "Dashboard feed only (not emailed) – publications, company news, preclinical, biosimilars", None: "" };
 const VER_L = { "Primary confirmed": "Confirmed", "Secondary only": "Press only", "Conflicting": "Sources disagree", "Unverified": "Unverified" };
 const VER_T = { "Primary confirmed": "Confirmed by an official source: the company, a regulator or the trial registry",
   "Secondary only": "Reported only by trade press or news sites – not yet confirmed by an official source", "Conflicting": "Sources report different facts – check before use", "Unverified": "No source has confirmed this yet" };
@@ -106,7 +106,7 @@ async function rebuild() {
     evs = evs.filter(e => !e.untracked);   // categories switched off in the profile's event settings
     evs.forEach(e => {
       e.profileName = e.viaProfile ? `${p.name} (from ${e.viaProfile})` : p.name;
-      // High items alert immediately (bell + email); Medium goes to the daily digest, Low to the weekly digest
+      // High items alert immediately (bell + email); Medium and Low stay in the feed (no digest emails)
     });
     S.events.push(...evs);
     S.discByProfile[p.id] = discover(trials, evs, p);
@@ -593,7 +593,7 @@ function rSettings() {
   if (S.stab in CFG_LEGACY) { const m = CFG_LEGACY[S.stab]; if (!m) return go("settings", "data"); S.stab = m; }
   const tab = S.stab || "profiles", r = parseRoute();
   if (r.sec !== "config" || r.tab !== tab) { history.replaceState(null, "", `#/config/${tab}`); renderShell(parseRoute()); }
-  const titles = { profiles: ["Profiles", "One profile per indication. Each is a watchlist of names; High news is emailed at once, Medium in a daily digest and Low in a weekly digest."],
+  const titles = { profiles: ["Profiles", "One profile per indication. Each is a watchlist of names; Only High news is emailed, at once; Medium and Low stay in the dashboard feed."],
     sources: ["Collector & run log", "The local collector (company websites, RSS feeds) and the run log, for all profiles. Each profile's own sources are edited in Profiles › Edit › step 4."],
     alerts: ["Categories & scoring", "Development categories and priority scoring, shared by all profiles. Each profile's alert preferences are in Profiles › Edit › step 6."], import: ["Import", "Load a client Excel / CSV list into a profile."] }[tab] || ["Monitoring setup", ""];
   $("#main").innerHTML = `<h2>${titles[0]}</h2><p class="lead">${titles[1]}</p><div id="cfgTop"></div><div id="stbody"></div><div id="cfgExtra"></div>`;

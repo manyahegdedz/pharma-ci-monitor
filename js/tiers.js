@@ -130,7 +130,7 @@ const RULE_FIELDS = {
   regulator: { label: "Regulator or region is", get: ev => (String(ev.headline + " " + (ev.text || "").slice(0, 800)).match(/\b(FDA|EMA|European Commission|PMDA|NMPA|MHRA|Health Canada|CDSCO)\b/g) || []) },
   headline: { label: "Headline contains", get: ev => [ev.headline], contains: true }
 };
-const RULE_ACTIONS = { High: "Set to High", Medium: "Set to Medium", Low: "Set to Low", up: "Raise one level", down: "Lower one level", feed: "Feed only (no email or digest)" };
+const RULE_ACTIONS = { High: "Set to High", Medium: "Set to Medium", Low: "Set to Low", up: "Raise one level", down: "Lower one level", feed: "Feed only (no email)" };
 function condMatches(c, ev, p) {
   const f = RULE_FIELDS[c.field]; if (!f || !c.value) return false;
   const vals = f.get(ev, p).map(v => String(v).toLowerCase()), want = String(c.value).toLowerCase();

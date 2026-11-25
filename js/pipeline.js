@@ -344,7 +344,7 @@ function finalise(ev, p, cfg, notes, now) {
   ev.route = ev.verification !== "Primary confirmed" ? "Analyst review (not sent until verified)"
     : !fresh ? "Feed only – no alert (" + ev.novelty.toLowerCase() + ")"
     : ev.feedOnly ? "Feed only (your rule)"
-    : ev.band === "High" ? "Immediate alert" : ev.band === "Medium" ? "Daily digest" : "Weekly digest";
+    : ev.band === "High" ? "Immediate alert" : "Feed only";
 }
 
 /* ---------- rule-based interpretation (always labelled; never presented as reported fact) ---------- */

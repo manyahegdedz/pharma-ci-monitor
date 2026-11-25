@@ -21,7 +21,7 @@ function recipientsEditor(p) {
   return `<div class="recips"><b>Who gets this indication's emails</b>
     <div class="qrec-list" style="margin-top:8px">${ppl.map((x, i) => `<span class="qrec-chip ${EMAIL_RX.test(x.email) ? "" : "badmail"}">${esc(x.email)}<button data-rcdel="${i}" title="Remove">${IC.x}</button></span>`).join("") || '<span class="muted small">Nobody yet.</span>'}
       <input class="in sm" id="rcIn" placeholder="add email(s), press Enter" style="width:240px"></div>
-    <div class="small muted" style="margin-top:8px">${IC.mail} <b>High</b> items are emailed at once; <b>Medium</b> go in a daily digest (08:00 weekdays), <b>Low</b> in a weekly digest (Monday 08:00).</div></div>`;
+    <div class="small muted" style="margin-top:8px">${IC.mail} Only <b>High</b> items are emailed, at once. <b>Medium</b> and <b>Low</b> stay in the dashboard feed (no digest emails).</div></div>`;
 }
 function bindRecipients(p, redraw) {
   const add = s => { p.alerts.people = (p.alerts.people || []).filter(x => x.email); String(s).split(/[;,\s]+/).map(x => x.trim()).filter(x => EMAIL_RX.test(x)).forEach(m => { if (!p.alerts.people.some(x => x.email.toLowerCase() === m.toLowerCase())) p.alerts.people.push({ name: "", email: m, instant: "High" }); }); };
@@ -45,8 +45,8 @@ function alertMailHtmlOld(e, p) {
     <div style="padding:14px 22px">${renderCard(e)}
       <div style="margin-top:14px">${e.sources[0] && e.sources[0].url ? `<a href="${esc(e.sources[0].url)}" style="display:inline-block;background:${t.accent};color:#fff;text-decoration:none;padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;margin-right:8px">Read source</a>` : ""}<span style="font-size:12px;color:#667085">To move this alert to Medium / Low or mute a keyword, open it in the Pharma CI Monitor dashboard.</span></div></div></div>`;
 }
-/* Alert delivery (Design Guide): High is emailed within minutes; Medium waits for the daily digest
-   (08:00 weekdays) and Low for the weekly digest (Monday 08:00), so inboxes stay quiet.
+/* Alert delivery: only High is emailed, within minutes; Medium and Low stay in the dashboard feed
+   (no digest emails), so inboxes stay quiet.
    Subject: [HIGH] Company | Asset — event. One story, one email. More than 3 High items for the same
    recipients within 30 minutes are combined into one email. */
 const highSubject = ev => typeof briefData === "function" ? (d => `[HIGH] ${d.tags.companies.join(" × ") || "Company not reported"}${d.tags.assets[0] ? " | " + d.tags.assets[0].replace(/\s*\(.*\)$/, "") : ""} — ${d.cat}${d.tags.ind[0] ? " in " + bInSentence(d.tags.ind[0]) : ""}`)(briefData(ev)) : highSubjectOld(ev);
@@ -84,9 +84,11 @@ async function queueEmails(freshAlerts) {
   await queueDigests(box, have);
   S.outbox = box.slice(-500); await saveOutbox(); await flushOutbox();
 }
-/* daily (Medium, 08:00 Mon–Fri) and weekly (Low, Monday 08:00) digests per watchlist; only when there is something to report */
+/* Email is for High items only: no daily or weekly digests are sent. Medium and Low stay in the in-app feed.
+   (The digest code below is kept but switched off; set DIGESTS_ON = true to bring it back.) */
+const DIGESTS_ON = false;
 async function queueDigests(box, have) {
-  const cfg = mailCfg(); if (!cfg.on) return;
+  const cfg = mailCfg(); if (!cfg.on || !DIGESTS_ON) return;
   const d = new Date(), day = d.getDay(), today = d.toISOString().slice(0, 10), hour = d.getHours(), since = cfg.since || today;
   const plan = [];
   // Template A: the daily digest carries High (already alerted, shown first) + Medium; the weekly one covers all three levels.
@@ -125,6 +127,7 @@ function digestHtml(title, list, p, note) {
 // for Power Automate, the dashboard noticing that the flow removed an email's file after sending it
 const sentLog = () => Object.assign({}, window.CI_SENT || {}, S.mailStatus || {});
 function mailStillValid(it) {
+  if ((it.kind === "daily" || it.kind === "weekly") && !DIGESTS_ON) return false;   // a digest queued before digests were switched off is cancelled
   if (it.kind !== "alert" || !(S.events || []).length) return true;
   const ev = S.events.find(x => x.id === it.eventId && x.profileId === it.profileId); if (!ev) return false;
   if (it.burst) return true;   // a combined email stays valid once queued
@@ -210,7 +213,7 @@ function quickRecipients() {
   return `<div class="qrec">${S.profiles.filter(p => !p.archived && !p.draft).map(p => {
     const ppl = peopleOf(p);
     return `<div class="qrec-row"><div class="qrec-name">${esc(p.name)}</div><div class="qrec-list">
-      ${ppl.map(x => `<span class="qrec-chip" title="Immediate: ${x.instant ? "High" : "off"}${x.daily ? " · daily digest" : ""}${x.weekly ? " · weekly summary" : ""}">${esc(x.email)}<button data-qrdel="${esc(p.id)}|${esc(x.email)}" title="Remove">${IC.x}</button></span>`).join("") || '<span class="muted small">nobody yet</span>'}
+      ${ppl.map(x => `<span class="qrec-chip" title="High alerts by email">${esc(x.email)}<button data-qrdel="${esc(p.id)}|${esc(x.email)}" title="Remove">${IC.x}</button></span>`).join("") || '<span class="muted small">nobody yet</span>'}
       <input class="in sm" data-qradd="${esc(p.id)}" placeholder="add email(s), press Enter" style="width:200px"></div></div>`; }).join("")}
     <div class="small muted">Type an email and press Enter.</div></div>`;
 }
@@ -243,8 +246,7 @@ function mailSetupSteps() {
 function mailSettingsCard() {
   const ms = S.mailState || {}, pend = pendingMail().length;
   return `<div class="card mailcard" style="margin-top:14px"><h3 style="margin:0 0 4px">${IC.mail} Email alerts</h3>
-    <p class="small muted" style="margin:0 0 10px">High news is emailed at once; the daily digest (08:00, weekdays) lists High and Medium; the weekly email (Monday 08:00) covers all three levels.</p>
-    <label class="small" style="display:flex;gap:8px;align-items:center;margin:0 0 10px">Weekly email <select id="mailWeekly" class="sm"><option value="digest"${mailCfg().weeklyStyle !== "roundup" ? " selected" : ""}>Full digest – cards grouped by priority</option><option value="roundup"${mailCfg().weeklyStyle === "roundup" ? " selected" : ""}>Quick-scan roundup – one row per item (for leadership)</option></select> <a href="#" id="mailPreview">Preview emails</a></label>
+    <p class="small muted" style="margin:0 0 10px">Only High news is emailed, as soon as it is found. Medium and Low are not emailed; they stay in the dashboard feed. <a href="#" id="mailPreview">Preview the High alert email</a></p>
     ${ms.written ? "" : `<div class="banner" style="margin-bottom:10px"><button class="btn sm primary" id="mailFolder">Allow sending from this browser</button> <span class="small">One time: pick the <b>pharma-ci-demo</b> folder and choose <b>Allow on every visit</b>.${pend ? ` ${pend} email${pend === 1 ? " is" : "s are"} waiting.` : ""}</span></div>`}
     ${quickRecipients()}${ms.written ? `<div class="small muted" style="margin-top:10px">${IC.check} Sending through Outlook on this PC · folder: <b>${esc(ms.folder || "")}</b> · <a href="#" id="mailChange">Change folder</a></div>` : ""}</div>`;
 }
