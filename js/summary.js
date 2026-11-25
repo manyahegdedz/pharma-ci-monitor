@@ -167,11 +167,11 @@ const NR = "Not reported", ND = "Not disclosed";
 /* sentences for extraction: split at sentence ends and at reference numbers ("…per year. 1-3 Despite…"),
    drop quotes from executives, background and boilerplate so only study facts remain */
 const BACKGROUND_RX = /\b(worldwide|each year|accounting for|is one of the most|remains? (one of|a|an)|prevalence|incidence|cases (are )?diagnosed|about (amgen|astrazeneca|roche|merck|pfizer|the company)|forward-looking|safe harbor|trademark|for more information|visit www|\bsaid\b|commented|according to)\b/i;
-function sumSentences(e) {
+function sumSentences(e, maxLen = 450) {
   const txt = String(e.text || "").replace(/\s+/g, " ").replace(/(^|[.!?]\s+)[A-Z][A-Za-z .,'()-]{2,60},?\s+(?:[A-Z][a-z]{2,8}\.?\s+\d{1,2},?\s+)?20\d\d\s*\/\s*(?:PRNewswire|Business Wire|GLOBE NEWSWIRE|PRNewswire-[A-Za-z]+|ACCESSWIRE|EQS[^/]*)\s*\/\s*[-–—]+\s*/gi, "$1").replace(/([.!?])\s+\d{1,2}(?:\s*[-–,]\s*\d{1,2})*\s+(?=[A-Z“"])/g, "$1 ");
   const ABBR = /\b(U\.S|U\.K|E\.U|Inc|Ltd|Co|Corp|Dr|Prof|No|vs|e\.g|i\.e|approx|St|Mr|Ms|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.(?=\s)/g;
   const parts = txt.replace(ABBR, "$1\u2024").split(/(?<=[.!?][”"]?)\s+(?=[A-Z“"(])/).map(x => x.replace(/\u2024/g, "."));
-  return [...new Set(parts.map(x => x.trim()))].filter(x => x.length > 30 && x.length < 450);
+  return [...new Set(parts.map(x => x.trim()))].filter(x => x.length > 30 && x.length < maxLen);
 }
 const studySents = ss => ss.filter(s => !BACKGROUND_RX.test(s) && !/^[“"]/.test(s));
 const findS = (ss, rx, n = 2) => studySents(ss).filter(s => rx.test(s)).slice(0, n).map(s => fact(s));

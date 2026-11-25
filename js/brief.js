@@ -11,14 +11,15 @@
    ===================================================================== */
 const BRIEF_COL = { High: ["#E8590C", "#FFF4EC"], Medium: ["#2563EB", "#EEF3FF"], Low: ["#6B7280", "#F3F4F6"] };
 const BRIEF_FONT = "Inter,'Segoe UI',Calibri,Arial,sans-serif";
-const DISEASE_NOUN = /\b(cancers?|carcinomas?|lymphomas?|leuka?emias?|myelomas?|melanomas?|sarcomas?|gliomas?|glioblastoma|malignancies|tumou?rs|NSCLC|SCLC|CLL|AML|HIV(?:-1)?|hepatitis [BCD]|nephropathy|vitiligo|psoriasis|arthritis|dermatitis|colitis|Crohn['’]s disease|myasthenia gravis|lupus|sclerosis|urticaria|cholangitis|fibrosis|obesity|diabetes|Alzheimer['’]s disease|Parkinson['’]s disease|schizophrenia|psychosis|depression|asthma|COPD|hypertension|heart failure|ha?emophilia [AB]|sickle cell disease|thalassa?emia)\b/;
-const DISEASE_QUAL = /^(advanced|metastatic|recurrent|relapsed|refractory|relapsed\/refractory|chronic|acute|small|non-small|cell|squamous|cutaneous|lung|breast|prostate|ovarian|gastric|colorectal|pancreatic|bladder|urothelial|renal|hepatocellular|lymphocytic|myeloid|lymphoblastic|large|b-cell|t-cell|diffuse|follicular|mantle|multiple|triple-negative|her2-positive|her2-low|hr-positive|early|early-stage|extensive-stage|limited-stage|neck|non-hodgkin|hodgkin|endometrial|cervical|thyroid|liver|biliary|plaque|atopic|ulcerative|rheumatoid|psoriatic|spontaneous|idiopathic|pulmonary|systemic|generalized|generalised|primary|esophageal|oesophageal|brain|skin|muscle-invasive|non-muscle-invasive|amyotrophic|lateral|solid|neuroendocrine|type|1|2|kidney|head|and)$/i;
+const DISEASE_NOUN = /\b(cancers?|adenocarcinomas?|carcinomas?|lymphomas?|leuka?emias?|myelomas?|melanomas?|sarcomas?|gliomas?|glioblastoma|malignancies|tumou?rs|NSCLC|SCLC|CLL|AML|HIV(?:-1)?|hepatitis [BCD]|nephropathy|vitiligo|psoriasis|arthritis|dermatitis|colitis|Crohn['’]s disease|myasthenia gravis|lupus erythematosus|lupus nephritis|lupus|sclerosis|urticaria|cholangitis|fibrosis|obesity|diabetes|Alzheimer['’]s disease|Parkinson['’]s disease|schizophrenia|psychosis|depression|asthma|COPD|hypertension|heart failure|ha?emophilia [AB]|sickle cell disease|thalassa?emia|RSV(?: disease| infection| LRTD)?|respiratory syncytial virus(?: disease| infection)?|influenza|COVID-19|lower respiratory tract disease|infections?|Sj[öo]gren['’]s (?:disease|syndrome)|SJ[ÖO]GREN['’]S (?:DISEASE|SYNDROME)|amyloidosis|myelofibrosis|ana?emia|endometriosis|migraine|epilepsy|hidradenitis suppurativa|atrial fibrillation|pneumonia|sepsis|MASH|NASH|gout|osteoporosis|glaucoma|macular degeneration|graft-versus-host disease|myelodysplastic syndromes?|thrombocytopenia|cachexia|dementia|narcolepsy|bipolar disorder|eosinophilic esophagitis|chronic kidney disease)\b/;
+const DISEASE_QUAL = /^(advanced|metastatic|recurrent|relapsed|refractory|relapsed\/refractory|chronic|acute|small|non-small|cell|squamous|cutaneous|lung|breast|prostate|ovarian|gastric|gastroesophageal|gastro-oesophageal|gastroesophageal-junction|biliary-tract|colorectal|pancreatic|bladder|urothelial|renal|hepatocellular|lymphocytic|myeloid|lymphoblastic|large|b-cell|t-cell|diffuse|follicular|mantle|multiple|triple-negative|her2-positive|her2-low|hr-positive|early|early-stage|extensive-stage|limited-stage|neck|non-hodgkin|hodgkin|endometrial|cervical|thyroid|liver|biliary|plaque|atopic|ulcerative|rheumatoid|psoriatic|spontaneous|idiopathic|pulmonary|systemic|generalized|generalised|primary|esophageal|oesophageal|brain|skin|muscle-invasive|non-muscle-invasive|amyotrophic|lateral|solid|neuroendocrine|type|1|2|kidney|head|and)$/i;
 const MONEY_TERMS_RX = /\b(upfront|up-front|milestones?|royalt(?:y|ies)|equity|option fee|purchase price|per share|acquisition price|total (?:deal|transaction) value|contingent value)\b/i;
 const FORECAST_RX = /\b(market|sales|revenue)\b[^.]{0,80}\b(projected|forecast|expected to (reach|grow|increase)|is estimated|to reach)\b|\bby 20[3-9]\d\b|\bCAGR\b/i;
-const BOILER_RX = /\b(focuses on|is a (global|leading|biopharmaceutical|clinical-stage)|headquartered|founded in|our mission|employees|for more information|forward-looking|visit (us|www)|follow us|accounts? for (approximately|about|nearly|around|up to|more than)|are diagnosed|affects? (approximately|about|more than|an estimated|millions)|leading cause of)\b/i;
-const NOISE_ASSET_RX = /^(USD|EUR|GBP|CHF|JPY|NYSE|NASDAQ|SIX|ISO|PMID)\b/i;
-const B_INN_RX = /\b([A-Z]?[a-z]{3,}(?:mab|nib|vir|deg|cel|stat|platin|taxel|lisib|parib|ciclib|zomib|limus|gliflozin|glutide|ercept|vec|tug|sertib|strant|tecan|vedotin|gene)(?:\s?\/\s?[A-Z]?[a-z]{3,}(?:mab|nib|vir|deg|cel|stat|vec|tug|platin))?)\b/g;
-const B_INN_STOP = /^(Covid|Positive|Leucel|Gene)$/i;
+const BOILER_RX = /\b(focuses on|is a (global|leading|biopharmaceutical|clinical-stage)|headquartered|founded in|our mission|employees|for more information|forward-looking|visit (us|www)|follow us|accounts? for (approximately|about|nearly|around|up to|more than)|are diagnosed|affects? (approximately|about|more than|an estimated|millions)|leading cause of|we aspire|our (purpose|mission|vision|ambition)|more than \d+ years ago|for (over|more than) \d+ (years|decades)|helped (establish|pioneer)|at the forefront of|cutting edge of|is dedicated to|committed to (improving|delivering|bringing|discovering)|research-intensive|science-led|pioneer(ing)? in|biotechnology industry)\b/i;
+const SEC_RX = /\bEX-99|Exhibit 99|\.htm\b|Rule 12g3-2|\bYes\s*_+\s*No\b|INDEX TO EXHIBITS|Form (20|40|6)-[FK]\b|\bRegistrant\b|SIGNATURES?\b|pursuant to the requirements|Securities Exchange Act|Commission File Number/i;
+const NOISE_ASSET_RX = /^(USD|EUR|GBP|CHF|JPY|NYSE|NASDAQ|SIX|ISO|PMID|Registrant|Form|Exhibit|Rule|Commission)\b/i;
+const B_INN_RX = /\b([A-Z]?[a-z]{3,}(?:mab|nib|vir|deg|cel|stat|platin|taxel|lisib|parib|ciclib|zomib|limus|gliflozin|glutide|ercept|vec|tug|sertib|strant|tecan|vedotin|gene|libep|cabtagene)(?:\s(?:tirumotecan|vedotin|deruxtecan|govitecan|mafodotin|emtansine|tesirine|ozogamicin|soravtansine|pegol))?(?:\s?\/\s?[A-Z]?[a-z]{3,}(?:mab|nib|vir|deg|cel|stat|vec|tug|platin))?)\b/gi;
+const B_INN_STOP = /^(covid|positive|leucel|gene|registrant|demonstrant|remonstrant|statin|platin|nostatin)$/i;
 
 /* ---------------- small helpers ---------------- */
 const bOverlap = (a, b) => { const A = new Set(a.toLowerCase().match(/[a-z0-9.%]{4,}/g) || []), B = b.toLowerCase().match(/[a-z0-9.%]{4,}/g) || []; return B.length ? B.filter(w => A.has(w)).length / B.length : 0; };
@@ -28,17 +29,29 @@ const bDay = d => { if (!d) return ""; if (/T/.test(d)) return fmtIST(d, true); 
 const bSrcName = s => ((s || {}).name || "Source").replace(/ \(via .*$/, "").trim();
 const bEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const B_LEAD_SPLIT = /(\S+)\s+(?=[A-Z][A-Za-z&.'’-]*(?:\s[A-Z][A-Za-z&.'’-]*){0,4}\s\((?:NYSE|Nasdaq|NASDAQ|SIX|OTCQX|LSE|TSX|ASX|Euronext|HKEX)\b)/g;
+/* the press release's own lead ("Company … today announced …") straight from the text, for releases whose punctuation was lost */
+function bLead(e) {
+  const t = String(e.text || "").replace(/\s+/g, " ").replace(B_LEAD_SPLIT, (m, w) => /^(and|with|from|of|by|between|&|,)$/i.test(w) || /[.!?,;:]$/.test(w) || !/^[a-z0-9]|\)$/.test(w) ? m : w + ". ");
+  const i = t.search(/\b(today announced|announced today)\b/i); if (i < 0) return "";
+  const start = Math.max(t.lastIndexOf(". ", i) + 2, 0), rest = t.slice(i), end = rest.search(/[.!?](?=\s+[A-Z“"(])/);
+  let lead = t.slice(start, end >= 0 && end < 600 ? i + end + 1 : i + 380).replace(/\s*\((?=[^()]*\b(?:NYSE|Nasdaq|NASDAQ|SIX|OTCQX|LSE|TSX|Euronext|ASX|HKEX)\b)[^()]*\)/g, "").trim();
+  lead = lead.replace(/^[\s)\]–—,;:-]+/, "");
+  return lead.length > 40 && !BOILER_RX.test(lead) ? lead : "";
+}
 /* clean source sentences: no dateline, wire tag, tickers, headings, executive quotes or market forecasts */
 function briefSentences(e) {
-  const raw = typeof sumSentences === "function" ? sumSentences({ text: (e.text || "").replace(/([.!?])[¹²³⁴⁵⁶⁷⁸⁹⁰]+\s+/g, "$1 ").replace(/\s+[-–—]\s+(?=[A-Z])/g, ". ") }) : [];
+  const raw = typeof sumSentences === "function" ? sumSentences({ text: (e.text || "")
+    .replace(B_LEAD_SPLIT, (m, w) => /^(and|with|from|of|by|between|&|,)$/i.test(w) || /[.!?,;:]$/.test(w) || !/^[a-z0-9]|\)$/.test(w) ? m : w + ". ")   // teaser sub-headline glued to the "Company (NYSE: X) today announced" lead
+    .replace(/\s+[•▪●◦]\s+/g, ". ").replace(/([.!?])[¹²³⁴⁵⁶⁷⁸⁹⁰]+\s+/g, "$1 ").replace(/\s+[-–—]\s+(?=[A-Z])/g, ". ") }, 700) : [];
   return studySents(raw).map(s => s
       .replace(/^.*?(?:--\s*\(BUSINESS WIRE\)\s*--|\/PRNewswire\/\s*[-–—]*|GLOBE NEWSWIRE\s*[-–—]*)\s*/i, "")
       .replace(/^[A-Z][A-Za-z .,'()&-]{2,60},\s*(?:\d{1,2}\s+\w+\s+20\d\d|\w+\.? \d{1,2},? 20\d\d)\s*[-–—]\s*/, "")
       .replace(/^.*(?:…|\.\.\.)\s*(?=[A-Z])/, "")
       .replace(/\s*\((?=[^()]*\b(?:NYSE|Nasdaq|NASDAQ|SIX|OTCQX|LSE|TSX|Euronext|ASX|TSE|HKEX)\b)[^()]*\)/g, "")
       .replace(/^(?:Terms of the agreement|Key findings|Results|About [A-Z][\w-]*(?: [A-Z][\w-]*)?)\s+(?=[A-Z])/, "")
-      .replace(/\s+,/g, ",").replace(/\s{2,}/g, " ").replace(/([^.])\.\.$/, "$1.").trim())
-    .filter(s => s.length > 40 && !/^(Back|News Releases?|Press Release)\b/i.test(s) && !/[:,]\s*[“"]/.test(s) && !FORECAST_RX.test(s) && !BOILER_RX.test(s)
+      .replace(/\s+,/g, ",").replace(/\s{2,}/g, " ").replace(/([^.])\.\.$/, "$1.").replace(/^[\s)\]–—,;:-]+/, "").trim())
+    .filter(s => s.length > 40 && !/^(Back|News Releases?|Press Release)\b/i.test(s) && !/[:,]\s*[“"]/.test(s) && !FORECAST_RX.test(s) && !BOILER_RX.test(s) && !SEC_RX.test(s) && !/^(We|Our|At [A-Z][\w&]*,? we)\b/.test(s)
       && !/(…|\.\.\.)$/.test(s)                                                                                   // truncated teaser lines
       && (s.match(/\b[A-Z][a-z]+/g) || []).length < 0.5 * s.split(" ").length);                                // Title Case sub-headlines
 }
@@ -61,14 +74,19 @@ function findDiseases(text, max = 2) {
     if (q[0] && /^head$/i.test(q[0]) && q[1] !== "and") q.shift();
     let d = [...q, m[1]].join(" ");
     if (/^(cancers?|tumou?rs|malignancies)$/i.test(d)) continue;   // bare "cancer" says nothing
+    if (d.length > 5 && d === d.toUpperCase() && /[A-Z]{4}/.test(d) && !/^[A-Z]{2,6}$/.test(d)) d = d.toLowerCase().replace(/(^|\s)(sj[öo]gren)/, (m, a, b) => a + b.charAt(0).toUpperCase() + b.slice(1));
     d = d.charAt(0).toUpperCase() + d.slice(1);
     if (!out.some(x => x.toLowerCase() === d.toLowerCase())) out.push(d);
   }
   return out;
 }
 function briefAssets(e) {
-  const inn = [...new Set([...`${e.headline} . ${(e.text || "").slice(0, 1500)}`.matchAll(B_INN_RX)].map(m => m[1].replace(/\s*\/\s*/g, "/")))].filter(x => !B_INN_STOP.test(x));
-  const codes = uniq([...(e.trackedAssets || []), ...(e.assets || [])]).filter(a => !NOISE_ASSET_RX.test(a) && !/^\w+ \d+$/.test(a));
+  const body = briefSentences(e).join(" "), low = `${e.headline} ${body}`.toLowerCase();
+  const found = [...new Set([...`${e.headline} . ${body.slice(0, 4000)} . ${String(e.text || "").slice(0, 6000)}`.matchAll(B_INN_RX)].map(m => m[1].replace(/\s*\/\s*/g, "/").toLowerCase()))].filter(x => !B_INN_STOP.test(x) && x.length > 6);
+  const BACKBONE = /^(cis|carbo|oxali)platin|^(pacli|doce|cabazi)taxel|^(etoposide|gemcitabine|pemetrexed|capecitabine|fluorouracil)/;
+  const score = x => (e.headline.toLowerCase().includes(x.split(/[ /]/)[0]) ? 1000 : 0) + (low.split(x.slice(0, 4)).length - 1) + (x.includes(" ") || x.includes("/") ? 0.5 : 0) - (BACKBONE.test(x) ? 500 : 0);
+  const inn = found.filter(x => !found.some(y => y !== x && y.startsWith(x))).sort((a, b) => score(b) - score(a));
+  const codes = uniq([...(e.trackedAssets || []), ...(e.assets || [])]).filter(a => !NOISE_ASSET_RX.test(a) && !/^\w+ \d+$/.test(a) && !/^[A-Z][A-Za-z]{4,}-\d{1,3}$/.test(a));
   if (!inn.length) return codes.slice(0, 1);
   const name = inn[0].charAt(0).toUpperCase() + inn[0].slice(1);
   if (codes.length) { const m = (e.text || "").match(new RegExp(`${bEsc(inn[0].split("/")[0])}\\s*\\((${codes.map(bEsc).join("|")})\\)`, "i")); if (m) return [`${name} (${m[1]})`]; }
@@ -84,12 +102,17 @@ function briefCategory(e) {
 }
 
 /* ---------------- the summary data (one place; every view renders from it) ---------------- */
-function briefData(e) {
+const B_CACHE = new WeakMap();   // one analysis per item object (re-analysed items are new objects)
+function briefData(e) { if (B_CACHE.has(e)) return B_CACHE.get(e); const d = briefDataRaw(e); B_CACHE.set(e, d); return d; }
+function briefDataRaw(e) {
   const cat = briefCategory(e), ss = briefSentences(e), tr = e.trial || null, deal = /deal|Acquisition/i.test(cat);
   // tags: the trial's own condition, then the disease named in the headline / text, then the profile label
-  let ind = tr && (tr.conditions || []).length ? [tr.conditions[0]] : findDiseases(e.headline, 2);
-  if (!ind.length) ind = findDiseases((e.text || "").slice(0, 3000), deal ? 3 : 1);
-  if (!ind.length && e.indication && !/^Not specific/i.test(e.indication)) ind = [e.indication.split(",")[0].trim()];
+  // read the disease from the cleaned sentences (not company boilerplate); the profile label only when the article names it
+  let ind = tr && (tr.conditions || []).length ? [tr.conditions[0]] : findDiseases(e.headline, 2).filter(x => !/^Infections?$/i.test(x));
+  if (!ind.length) ind = findDiseases(`${ss.find(s => /\b(today|announced)\b/i.test(s)) || bLead(e) || ""} . ${ss[0] || ""}`, deal ? 3 : 1).filter(x => !/^Infections?$/i.test(x));   // the announcement itself first
+  if (!ind.length) ind = findDiseases(ss.slice(0, 12).join(" "), deal ? 3 : 1).filter(x => !/^Infections?$/i.test(x));
+  if (!ind.length && e.indication && !/^Not specific/i.test(e.indication)) { const lab = e.indication.split(",")[0].trim(), ab = (lab.match(/\(([A-Z]{2,})\)/) || [])[1];
+    if (new RegExp(`\b(${bEsc(lab.replace(/\s*\(.*\)$/, ""))}${ab ? "|" + ab : ""})\b`, "i").test(`${e.headline} ${ss.join(" ")}`)) ind = [lab]; }
   const companies = (e.companies || []).slice(0, 2), assets = briefAssets(e);
   if (deal && companies.length === 1) {   // the partner is often not a tracked company: take it from the text
     const m = (e.text || "").match(/\b(?:with|from|acquire|acquisition of)\s+([A-Z][\w&.-]*(?:\s[A-Z][\w&.-]*){0,3}?)(?:,?\s+(?:Inc|Ltd|AG|plc|Corp|SA|GmbH|Co)\b\.?|\s+\()/);
@@ -101,10 +124,11 @@ function briefData(e) {
 
   const what = e.kind === "Registry" && tr
     ? `ClinicalTrials.gov now lists ${tr.sponsor ? tr.sponsor + "’s " : ""}${tr.phase && tr.phase !== "Not reported" ? tr.phase + " " : ""}study of ${assets[0] || "the asset"}${ind[0] ? " in " + bInSentence(ind[0]) : ""} as ${String(tr.status || "updated").toLowerCase()}.`
-    : bClip(ss.find(s => /\b(today|announced)\b/i.test(s)) || ss.find(s => /\b(reported|entered|approved|granted|accepted|met|signed|agreed|acquire)\b/i.test(s)) || ss[0] || bSnippet(e), 300);
+    : bClip((() => { const now = ss.filter(s => !/\b(previously|earlier this year|last (year|month|quarter)|in 20\d\d,)\b/i.test(s));
+        return now.find(s => /\btoday\b/i.test(s)) || bLead(e) || now.find(s => /\bannounced\b/i.test(s)) || now.find(s => /\b(reported|entered|approved|granted|accepted|met|signed|agreed|acquire|recommend\w*|adopted)\b/i.test(s)) || now[0] || ss[0] || bSnippet(e); })(), 360);
   const used = [what], F = [];
   const pick = pred => ss.find(s => pred(s) && bNotDup([...used, ...F.map(x => x[1])], s));
-  const push = (label, s, n = 240) => { if (s && bNotDup([...used, ...F.map(x => x[1])], s)) F.push([label, bClip(s, n)]); };
+  const push = (label, s, n = 360) => { if (s && bNotDup([...used, ...F.map(x => x[1])], s)) F.push([label, bClip(s, n)]); };
 
   if (e.kind === "Registry" && tr) {
     const ch = e.changes || [];
@@ -138,9 +162,11 @@ function briefData(e) {
 function briefSignificance(e, cat, assets, companies, ind, tr) {   // [Analysis] – interpretation of reported facts, never a new fact
   const a = assets[0] || "the asset", where = ind[0] ? ` in ${ind[0]}` : "";
   if (/readout|Conference/i.test(cat)) return e.resultDirection === "Negative" ? `A negative result for ${a}${where}; watch for the company’s next step for the programme.` : `${/phase\s?3|pivotal|registrational/i.test(`${e.phase} ${e.headline}`) ? "A positive pivotal result" : "Supportive data"} for ${a}${where}; the full dataset will show how it compares with current options.`;
-  if (/status|discontinued/i.test(cat)) { const why = `${(tr || {}).whyStopped || ""} ${e.stopReason || ""}`;
+  if (/status|discontinued/i.test(cat)) { const why = `${(tr || {}).whyStopped || ""} ${e.stopReason || ""} ${(briefSentences(e).find(s => /\b(discontinu|terminat|stop)\w*/i.test(s) && /\b(because|following|due to|after|based on|reason|decision|review)\b/i.test(s)) || "")}`;
     return /no safety|not (related|due) to safety|business|strateg|portfolio|priorit/i.test(why) ? `A business-driven stop, not a safety one; watch whether ${a} continues in other trials or is being deprioritised.`
-      : /safety|toxicit|adverse/i.test(why) ? "Stopped for safety reasons; check for read-across to other drugs in the class." : `${companies[0] || "The sponsor"} has stopped this study; the registry gives no clear reason yet.`; }
+      : /benefit[s]?\b.{0,40}\brisk|futility|data monitoring|DMC|interim analysis|unlikely to meet|efficacy/i.test(why) ? `Stopped on the trial data (as stated by the source); check whether other trials of ${a}, or of drugs in the same class, are affected.`
+      : /safety|toxicit|adverse/i.test(why) ? "Stopped for safety reasons; check for read-across to other drugs in the class."
+      : `${companies[0] || "The sponsor"} has stopped this ${e.kind === "Registry" ? "study; the registry" : "programme; the source"} gives no clear reason yet.`; }
   if (/Timeline/i.test(cat)) return `Changes the expected timing for ${a}${where}; compare with competitor timelines.`;
   if (/deal|Acquisition/i.test(cat)) return `${companies[0] || "The buyer"} adds ${a} to its pipeline${companies[1] ? ` and ${companies[1]} gains a large partner` : ""}; development speed and priority may change under the new structure.`;
   if (/Regulatory|Biosimilar/i.test(cat)) return `Changes treatment options or market access for ${a}${where}; check the label scope against tracked competitors.`;
@@ -202,7 +228,7 @@ function briefRows(e, set = briefSet(), d = briefData(e)) {
     if (!set.fields[k] || left < 6) continue;
     const v = content[k]; if (!v || (Array.isArray(v) && !v.length)) continue;
     if (Array.isArray(v)) { const items = []; for (const [l, t] of v) { if (left < 6) break; const c = bCut(t, left); items.push([l, c]); left -= bWords(c) + 1; } if (items.length) rows.push([k, B_FIELD_LABEL[k], items]); }
-    else { const c = bCut(v, left); rows.push([k, B_FIELD_LABEL[k], c]); left -= bWords(c); }
+    else { if (k !== "happened" && bWords(v) > left && left < 0.7 * bWords(v)) continue; const c = bCut(v, left); rows.push([k, B_FIELD_LABEL[k], c]); left -= bWords(c); }
   }
   return { d, rows, set };
 }

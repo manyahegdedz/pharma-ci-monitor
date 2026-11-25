@@ -47,6 +47,13 @@ function guideTypeOf(ev, p) {
   const watched = (ev.trackedAssets || []).length || (p && p.companies || []).some(c => (ev.companies || []).includes(c.name));
   if (BIOSIM_RX.test(ev.headline)) return "biosimilar";
   if (GUIDELINE_RX.test(txt)) return "guideline";
+  // the headline is the strongest signal: check it before the type guessed from the article text
+  const h = ev.headline || "";
+  if (/\b(first|second|third|fourth) quarter\b|\bQ[1-4]\s?20\d\d\b|\b(financial|quarterly|full[- ]year|half[- ]year|interim) (results|report)\b|\bearnings (call|release|results)\b/i.test(h)) return "earnings";
+  if (/\bto (present|participate|host|webcast|speak)\b.{0,80}\b(conference|summit|forum|fireside|investor)\b/i.test(h) && !/\b(data|results|abstracts?|poster|oral presentation)\b/i.test(h)) return "company_news";
+  if (/\b(approves?|approved|approval|authori[sz]ed|authori[sz]ation)\b/i.test(h) && /\b(FDA|EMA|European Commission|EC|MHRA|PMDA|NMPA|Health Canada|in (the )?(US|U\.S\.|EU|Europe|Japan|China))\b/.test(h)
+      && !/\b(submission|submitted|accept\w*|seek\w*|filed|filing|plans?|under review|priority review|designation)\b/i.test(h)) return "reg_decision";
+  if (/^(acquisition|licensing|partnership|divestment)$/.test(t) && !/\b(acqui\w*|licen[cs]\w*|collaborat\w*|partner\w*|agreement|deal|merger|merge|option|alliance|join forces|team up|buy\w*|purchase)\b/i.test(h)) return "company_news";   // deal words only in the body: background, not a deal
   switch (t) {
     case "regulatory_decision": case "crl": return "reg_decision";
     case "clinical_hold": case "safety_signal": return "safety_action";
@@ -172,7 +179,11 @@ function sizeTierOf(ev) {
       found.push({ tier: T.deal.map[k], why: `Deal size (${upfront ? "upfront $" + upfront + "M" : ""}${upfront && total ? ", " : ""}${total ? "total up to $" + total + "M" : ""}): ${T.deal.map[k]} under your thresholds.` }); }
   }
   if (ev.guideType === "reg_decision" && T.regulator.on && /approv|authori/i.test(ev.headline)) {
-    const r = (String(ev.headline + " " + (ev.text || "").slice(0, 800)).match(/\b(FDA|European Commission|PMDA|NMPA|MHRA|Health Canada)\b/) || [])[1] || (/\bEMA|CHMP|EU\b/.test(ev.headline) ? "European Commission" : "Other regulators");
+    const rt = String(ev.headline + " " + (ev.text || "").slice(0, 3000));
+    const r = (rt.match(/\b(FDA|European Commission|PMDA|NMPA|MHRA|Health Canada)\b/) || [])[1]
+      || (/\bFood and Drug Administration\b|\b(approved|approval) in (the )?(US|U\.S\.|United States)\b/i.test(rt) ? "FDA"
+      : /\bEMA|CHMP|\bEU\b|European Medicines Agency|(approved|approval) in (the )?(EU|Europe)\b/.test(rt) ? "European Commission"
+      : /\b(approved|approval) in Japan\b|Ministry of Health, Labour and Welfare/i.test(rt) ? "PMDA" : /\b(approved|approval) in China\b|National Medical Products Administration/i.test(rt) ? "NMPA" : "Other regulators");
     found.push({ tier: T.regulator.map[r] || T.regulator.map["Other regulators"], why: `Approval by ${r}: ${T.regulator.map[r] || "Low"} under your thresholds.` });
   }
   if (!found.length) return null;
