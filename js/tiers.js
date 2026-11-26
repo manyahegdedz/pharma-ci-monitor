@@ -4,7 +4,7 @@
    types with a default tier; the tier is then decided in this order,
    the last rule that applies winning:
      1. team default map (GUIDE_TYPES below)
-     2. the user's own map (S.tierMap – Settings › Alert rules)
+     2. the profile's own levels (p.tierMap – Monitoring Setup › Profiles)
      3. thresholds for measurable changes (registry date / enrolment shifts,
         deal size …; Area 4)
      4. custom IF/THEN rules (S.tierRules), incl. the ready-made switches
@@ -89,8 +89,9 @@ function tierFor(ev, p) {
   const steps = [];
   const g = GUIDE_TYPES[ev.guideType] || GUIDE_TYPES.company_news;
   let tier = g.tier; steps.push(`${g.label} is ${tier} in the team default map.`);
-  const own = (S.tierMap || {})[ev.guideType];
-  if (own && own !== tier) { tier = own; steps.push(`Your map sets ${g.label} to ${own}.`); }
+  // this profile's own levels (Monitoring Setup › Profiles › Priority levels); the old personal map in Settings is no longer used
+  const prof = ((p && p.tierMap) || {})[ev.guideType];
+  if (prof && TIERS.includes(prof) && prof !== tier) { tier = prof; steps.push(`This profile sets ${g.label} to ${prof}.`); }
   // thresholds: a measured change (registry dates, enrolment, deal size, regulator …) sets the tier from its size
   const sz = sizeTierOf(ev);
   if (sz) { tier = sz.tier; steps.push(sz.why); }

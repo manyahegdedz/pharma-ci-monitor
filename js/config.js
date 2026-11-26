@@ -199,10 +199,18 @@ function profileEditor() {
   const apiOn = API_SOURCES.filter(a => (p.apiSources || {})[a.key]), webOn = p.sources.filter(s => s.enabled);
   const subs = g ? "" : `<div class="form"><label>Sub-indications</label><div>${(ind.subtypes || []).map((s, j) => `<div class="flex" style="margin-bottom:4px">${inp(`indications.0.subtypes.${j}.name`, "e.g. ES-SCLC", "180px")}<div style="flex:1">${chips(`indications.0.subtypes.${j}.terms`, "terms that identify it + Enter")}</div><button class="btn sm danger" data-rm="indications.0.subtypes|${j}">×</button></div>`).join("")}<button class="btn sm" data-addrow="indications.0.subtypes">+ Sub-indication</button></div></div>`;
   const prio = s6.slice(s6.indexOf('<div class="tablewrap"'), s6.lastIndexOf("</details>"));
+  // this profile's own High / Medium / Low per event type (stored in p.tierMap; only differences from the default are kept)
+  const ptm = p.tierMap || {}, nChanged = Object.keys(ptm).length;
+  const tierRows = Object.entries(GUIDE_TYPES).map(([k, gt]) => { const def = profileTierBase(k), v = ptm[k] || def, changed = v !== def;
+    return `<tr class="${changed ? "gchanged" : ""}"><td><span class="gtype" title="${esc(gt.examples)}">${esc(gt.label)}</span><div class="small muted">${esc(gt.examples)}</div>${changed ? `<span class="gnote" style="margin-left:0">changed for this profile; default is ${def}</span>` : ""}</td>${TIERS.map(x => `<td class="gc"><label class="gdot gdot-${x} ${v === x ? "on" : ""}" title="${x}"><input type="radio" name="pt-${k}" data-ptier="${k}" value="${x}" ${v === x ? "checked" : ""}></label></td>`).join("")}</tr>`; }).join("");
+  const tierSec = `<div style="margin-top:18px" id="ptSec"><div class="flex"><h4 class="tsh4" style="margin:0">Priority levels – what is High, Medium and Low</h4>${nChanged ? `<span class="pill v-warn">${nChanged} changed</span>` : ""}<span class="right"><button class="btn sm" id="ptReset" ${nChanged ? "" : "disabled"}>Reset to defaults</button></span></div>
+      <div class="small muted" style="margin:4px 0 8px">Choose the level for each type of development in this profile. Alerts, the news feed and emails follow these levels. They apply to this profile only; other profiles are not affected.</div>
+      <table class="gmap"><tr><th>Event type</th>${TIERS.map(x => `<th class="gc">${x}</th>`).join("")}</tr>${tierRows}</table></div>`;
   const page = `<div class="card pform">
       ${g ? `<div class="form"><label>Name</label>${inp("name", "Global Monitoring")}</div>` : `<div class="pfrow"><div><label class="slbl">Indication *</label>${inp("indications.0.name", "e.g. Small Cell Lung Cancer")}</div>
         <div><label class="slbl">Profile name</label>${inp("name", ind.name || "same as the indication")}</div></div>${suggestBox(p)}`}
       <div style="margin-top:16px">${watchlistSection(p).replace('<div id="sAdv"></div>', `<div id="sAdv"><h4 class="tsh4">Drugs</h4>${s3}<h4 class="tsh4">Companies</h4>${s4}</div>`)}</div>
+      ${tierSec}
       <div style="margin-top:18px">${recipientsEditor(p)}</div>
       <div class="small muted" style="margin-top:16px">${IC.globe} Watching ${apiOn.length + webOn.length} sources automatically: ${apiOn.map(a => a.name).join(", ")}${webOn.length ? `, ${webOn.length} news feeds and company newsrooms` : ""}. News checked twice a day (07:30 and 19:30); trial registries, PubMed and FDA labels ${(p.frequencyHours || 12) === 12 ? "twice a day" : "every " + p.frequencyHours + " hours"}.</div>
       <details class="pmore" style="margin-top:14px"><summary>More detail – sub-indications and sources (optional)</summary>
@@ -211,6 +219,8 @@ function profileEditor() {
   $("#stbody").innerHTML = head + page;
   bindEditor();
 }
+/* level a profile starts from for one event type: the team default */
+const profileTierBase = k => GUIDE_TYPES[k].tier;
 function srcStatusText(s) { const c = S.collector && (S.collector.sources || {})[s.id]; return c ? `<span class="pill ${c.status === "OK" ? "v-ok" : c.status === "Blocked" ? "v-bad" : "v-warn"}">${esc(c.status)}</span> <span class="muted">${esc(c.method || "")}${c.status !== "OK" ? " – " + esc(c.error || "") : ""}</span>` : '<span class="muted">not collected yet</span>'; }
 function bindEditor() {
   const p = S.editor, redraw = () => { const y = window.scrollY; profileEditor(); window.scrollTo(0, y); };
@@ -242,6 +252,9 @@ function bindEditor() {
   if ($("#coBulkAdd")) $("#coBulkAdd").onclick = () => { for (const n of strList($("#coBulk").value)) if (!p.companies.some(c => normName(c.name) === normName(n))) p.companies.push({ name: n, role: "Competitor", aliases: [], previousNames: [], newsroom: "", subsidiaries: [], partners: [], acquiredBy: "", acquisitions: [], ir: "", pipeline: "" }); S.edOpen.s4 = true; redraw(); };
   $$("[data-evtrack]").forEach(el => el.onchange = () => { p.events[el.dataset.evtrack] = { ...(p.events[el.dataset.evtrack] || {}), track: el.checked }; });
   $$("[data-evfloor]").forEach(el => el.onchange = () => { p.events[el.dataset.evfloor] = { ...(p.events[el.dataset.evfloor] || {}), floor: el.value }; });
+  $$("[data-ptier]").forEach(el => el.onchange = () => { const k = el.dataset.ptier; p.tierMap = { ...(p.tierMap || {}) };
+    if (el.value === profileTierBase(k)) delete p.tierMap[k]; else p.tierMap[k] = el.value; redraw(); });
+  if ($("#ptReset")) $("#ptReset").onclick = () => { p.tierMap = {}; redraw(); };
   if ($("#kwPreview")) $("#kwPreview").onclick = () => kwPreview(p);
   $$("[data-check]").forEach(b => b.onclick = () => checkSource(p.sources[+b.dataset.check], $("#chk" + b.dataset.check)));
   $("#edCancel").onclick = () => { if (confirm("Discard unsaved changes?")) { S.editor = null; rSettings(); } };
