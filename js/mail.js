@@ -13,7 +13,8 @@
 
 const EMAIL_RX = /^[^\s@;,]+@[^\s@;,]+\.[^\s@;,]{2,}$/;
 const peopleOf = p => ((p.alerts || {}).people || []).filter(x => x.email && EMAIL_RX.test(x.email));
-const mailCfg = () => Object.assign({}, (S.app && S.app.email) || {}, { on: true, method: "flow" });   // one way: per-email files in data/outbox, sent by Outlook on this PC (collector/send-alerts.ps1)   // method: "flow" = Power Automate (works with new Outlook), "classic" = classic Outlook via PowerShell
+// with the shared database, email always goes through the database server (no PC, no Outlook, no folder)
+const mailCfg = () => Object.assign({}, (S.app && S.app.email) || {}, { on: true, method: "flow" }, db.cloud ? { sender: "cloud" } : {});   // one way: per-email files in data/outbox, sent by Outlook on this PC (collector/send-alerts.ps1)   // method: "flow" = Power Automate (works with new Outlook), "classic" = classic Outlook via PowerShell
 
 /* ---------------- recipients (one list of emails per indication) ---------------- */
 function recipientsEditor(p) {
@@ -176,6 +177,7 @@ async function cloudMailSync() {
     if (!r) { await sb.from("mail_outbox").upsert({ id: it.id, kind: it.kind, profile_id: it.profileId || null, event_id: it.eventId || null, to_addrs: it.to, subject: it.subject, html: it.html, status: cloud ? "queued" : "held" }, { onConflict: "id", ignoreDuplicates: true }); continue; }
     if (r.status === "sent") S.mailStatus[it.id] = { status: "sent", at: r.sent_at || now, via: cloud ? "server" : "Outlook" };
     else if (r.status === "failed") S.mailStatus[it.id] = { status: "failed", at: now, error: r.error || "" };
+    else if (r.status === "cancelled") S.mailStatus[it.id] = { status: "cancelled", at: now, error: r.error || "" };   // e.g. expired before the server sender was set up
     else if (r.status === "held" && cloud) await sb.from("mail_outbox").update({ status: "queued" }).eq("id", it.id);   // switched to the server sender
     // Outlook on this PC sent a held email: record it in the database too
     const L = (window.CI_SENT || {})[it.id]; if (!cloud && r.status === "held" && L && L.status === "sent") await sb.from("mail_outbox").update({ status: "sent", sent_at: L.at || now }).eq("id", it.id);
@@ -271,10 +273,9 @@ function mailSettingsCard() {
   const ms = S.mailState || {}, pend = pendingMail().length;
   return `<div class="card mailcard" style="margin-top:14px"><h3 style="margin:0 0 4px">${IC.mail} Email alerts</h3>
     <p class="small muted" style="margin:0 0 10px">Only High news is emailed, as soon as it is found. Medium and Low are not emailed; they stay in the dashboard feed. <a href="#" id="mailPreview">Preview the High alert email</a></p>
-    ${db.cloud ? `<label class="small" style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><b>Sent by</b><select id="mailSender" class="in sm"><option value="pc"${mailCfg().sender !== "cloud" ? " selected" : ""}>Outlook on this PC (emails are also stored in the database)</option><option value="cloud"${mailCfg().sender === "cloud" ? " selected" : ""}>The database server – works with this PC off (needs the server sender set up)</option></select></label>
-      ${mailCfg().sender === "cloud" ? `<div class="small" style="margin:-4px 0 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="srvMail" class="muted">Checking the server sender…</span><button class="btn sm" id="srvTest">Send a test email to me</button></div>` : ""}` : ""}
-    ${ms.written ? "" : `<div class="banner" style="margin-bottom:10px"><button class="btn sm primary" id="mailFolder">Allow sending from this browser</button> <span class="small">One time: pick the <b>pharma-ci-demo</b> folder and choose <b>Allow on every visit</b>.${pend ? ` ${pend} email${pend === 1 ? " is" : "s are"} waiting.` : ""}</span></div>`}
-    ${quickRecipients()}${ms.written ? `<div class="small muted" style="margin-top:10px">${IC.check} Sending through Outlook on this PC · folder: <b>${esc(ms.folder || "")}</b> · <a href="#" id="mailChange">Change folder</a></div>` : ""}</div>`;
+    ${db.cloud ? `<div class="small" style="margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span><b>Sent by the database server</b> – no PC needed.</span><span id="srvMail" class="muted">Checking…</span><button class="btn sm" id="srvTest">Send a test email to me</button></div>` : ""}
+    ${db.cloud || ms.written ? "" : `<div class="banner" style="margin-bottom:10px"><button class="btn sm primary" id="mailFolder">Allow sending from this browser</button> <span class="small">One time: pick the <b>pharma-ci-demo</b> folder and choose <b>Allow on every visit</b>.${pend ? ` ${pend} email${pend === 1 ? " is" : "s are"} waiting.` : ""}</span></div>`}
+    ${quickRecipients()}${ms.written && !db.cloud ? `<div class="small muted" style="margin-top:10px">${IC.check} Sending through Outlook on this PC · folder: <b>${esc(ms.folder || "")}</b> · <a href="#" id="mailChange">Change folder</a></div>` : ""}</div>`;
 }
 function bindMailSettings(rerender) {
   $("#mailOn") && ($("#mailOn").onchange = async e => { S.app.email = { ...mailCfg(), on: e.target.checked, since: e.target.checked ? new Date().toISOString() : mailCfg().since }; await db.setMeta("appSettings", S.app); if (e.target.checked) await flushOutbox(); rerender(); });

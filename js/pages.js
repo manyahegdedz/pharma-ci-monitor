@@ -226,5 +226,5 @@ function pAppSettings() {
     const w = await writeCollectorConfig(); $("#asMsg").innerHTML = `<span class="pill v-ok">Saved</span>${sec && !w ? ' <span class="small muted">Allow sending from this browser (Email alerts below) so the collector receives the SEC email.</span>' : ""}`; };
   const box = document.createElement("div"); $("#main").appendChild(box);
   const drawMail = () => { box.innerHTML = mailSettingsCard(); bindMailSettings(drawMail); };
-  loadOutbox().then(drawMail);
+  if (!db.cloud) loadOutbox().then(drawMail);   // with the shared database the server sends email; recipients are set in each indication
 }

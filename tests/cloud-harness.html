@@ -13,14 +13,14 @@ function q(table) {
     const T = FAKE.tables[table] = FAKE.tables[table] || [];
     const match = r => st.filters.every(([k, v, kind]) => kind === "in" ? v.includes(r[k]) : String(r[k]) === String(v));
     if (st.op === "select") {
-      let rows = T.filter(match); if (st.order) rows = rows.slice().sort((a, b) => String(a[st.order]).localeCompare(String(b[st.order])));
+      let rows = T.filter(match); if (st.order) rows = rows.slice().sort((a, b) => String(a[st.order]) < String(b[st.order]) ? -1 : String(a[st.order]) > String(b[st.order]) ? 1 : 0); if (st.gtF) rows = rows.filter(r => String(r[st.gtF[0]]) > String(st.gtF[1])); if (st.lim) rows = rows.slice(0, st.lim);
       const count = rows.length; if (st.rng) rows = rows.slice(st.rng[0], st.rng[1] + 1);
       if (st.head) return { data: null, count, error: null };
       if (st.single) return { data: rows[0] || null, error: null };
       return { data: JSON.parse(JSON.stringify(rows)), error: null, count };
     }
     if (st.op === "upsert") {
-      const keys = (st.opts.onConflict || "id").split(",");
+      const keys = (st.opts.onConflict || "id").split(","); { const seen = new Set(); for (const row of [].concat(st.payload)) { const k = keys.map(x => row[x]).join("|"); if (seen.has(k) && !st.opts.ignoreDuplicates) return { data: null, error: { message: "ON CONFLICT DO UPDATE command cannot affect row a second time" } }; seen.add(k); } }
       for (const row of [].concat(st.payload)) { const i = T.findIndex(r => keys.every(k => r[k] === row[k]));
         if (i >= 0) { if (!st.opts.ignoreDuplicates) T[i] = { ...T[i], ...JSON.parse(JSON.stringify(row)) }; } else T.push(JSON.parse(JSON.stringify(row))); }
       return { data: null, error: null };
@@ -31,8 +31,8 @@ function q(table) {
   const b = {
     select(cols, o = {}) { if (st.op === "select") { st.head = !!o.head; } return b; },
     eq(k, v) { st.filters.push([k, v]); return b; }, in(k, v) { st.filters.push([k, v, "in"]); return b; },
-    order(k) { st.order = k; return b; }, range(a, z) { st.rng = [a, z]; return b; },
-    maybeSingle() { st.single = true; return b; },
+    order(k) { st.order = k; return b; }, gt(k, v) { st.gtF = [k, v]; return b; }, range(a, z) { st.rng = [a, z]; return b; },
+    limit(n) { st.lim = n; return b; }, maybeSingle() { st.single = true; return b; },
     upsert(p, o = {}) { st.op = "upsert"; st.payload = p; st.opts = o; return b; },
     delete() { st.op = "delete"; return b; }, update(p) { st.op = "update"; st.payload = p; return b; },
     then(res, rej) { try { res(run()); } catch (e) { rej(e); } }
@@ -98,7 +98,9 @@ window.__local = (async () => { await db.open(); await db.put("profiles", { id: 
     const raw0 = (await db.all("raw")).length;
     await db.putMany("raw", Array.from({ length: 2300 }, (_, i) => ({ id: "TESTR" + String(i).padStart(5, "0"), title: "x" })));
     ok("bulk save and paged read (2,300 more items)", (await db.all("raw")).length === raw0 + 2300, `${raw0} → ${raw0 + 2300}`);
-    ok("byIndex filter", (await db.byIndex("snapshots", "nctId", "NCT2")).length === 1);
+    await db.putMany("alerts", [{ eventId: "TEST-DUP", band: "High", n: 1 }, { eventId: "TEST-DUP", band: "High", n: 2 }]);
+    ok("same key twice in one save: stored once, last wins", (await db.all("alerts")).filter(a => a.eventId === "TEST-DUP").map(a => a.n).join() === "2");
+    ok("byIndex filter",(await db.byIndex("snapshots", "nctId", "NCT2")).length === 1);
     // delete and clear
     await db.del("profiles", "P-c"); ok("delete one", (await db.get("profiles", "P-c")) === undefined);
     const snaps0 = (await db.all("snapshots")).length;

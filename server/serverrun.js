@@ -125,7 +125,7 @@ async function serverRun(opts = {}) {
   await rebuild();
   const alertsNew = (S.alerts || []).length - alertsBefore;
   const summary = { at: new Date().toISOString(), started, feeds, apis: { indications: due.map(p => p.name), errors: apiRuns.filter(r => r.ok === false).length },
-    events: (S.events || []).length, newAlerts: alertsNew, emailsWaiting: (typeof pendingMail === "function" ? pendingMail().length : 0), sender: (S.app.email || {}).sender === "cloud" ? "server" : "Outlook on a PC" };
+    events: (S.events || []).length, newAlerts: alertsNew, emailsWaiting: (typeof pendingMail === "function" ? pendingMail().length : 0), sender: mailCfg().sender === "cloud" ? "server" : "Outlook on a PC" };
   await db.setMeta("serverRun", summary);
   log(`Scored ${summary.events} items · ${alertsNew} new alert(s) · ${summary.emailsWaiting} email(s) waiting (${summary.sender})`);
   return { ok: true, ...summary };

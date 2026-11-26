@@ -118,6 +118,9 @@ In the function's **Details / Settings**, turn **Verify JWT** off (the function 
 **d. Switch the dashboard over** – **Settings › General › Email alerts › Sent by: The database server**,
 then **Send a test email to me**. Within 5 minutes the line above the button shows it as sent, or the error.
 
+**Emails older than 48 hours are not sent.** Alerts queued before the sender was set up (or while it was down)
+are marked `cancelled` with the note "expired", so nobody receives a burst of old alerts.
+
 **If an email is stuck in "sending"** (the sender stopped mid-run – rare): check it was not received, then run
 `update public.mail_outbox set status = 'queued' where status = 'sending';` It is never retried automatically,
 so nobody gets the same alert twice.
