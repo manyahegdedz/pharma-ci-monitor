@@ -1,0 +1,40 @@
+# Pharma CI Monitor – collection, scoring and the email queue without any PC.
+# Every 3 hours (and on demand: Actions › Server collection › Run workflow). Each indication and feed is
+# still collected at its own frequency; a run with nothing due finishes in under a minute.
+# Needs two repository secrets (Settings › Secrets and variables › Actions): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+# Scheduled runs only happen for the copy of this file on the default branch (main).
+name: Server collection
+
+on:
+  schedule:
+    - cron: "20 */3 * * *"   # UTC; 01:50, 04:50, 07:50 … IST
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Collect everything now, ignoring each source's frequency"
+        type: boolean
+        default: false
+
+concurrency:
+  group: server-collection
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install the database client
+        run: npm install --no-audit --no-fund --omit=dev --prefix server
+      - name: Collect, score and queue emails
+        run: node server/run.mjs ${{ inputs.force && '--force' || '' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

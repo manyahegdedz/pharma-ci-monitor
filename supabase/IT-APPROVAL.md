@@ -8,7 +8,9 @@ work only (official purpose).
 **What we ask IT to approve**
 
 1. Storing the dashboard's data in **Supabase** (hosted PostgreSQL), project region: *[fill in, e.g. Mumbai ap-south-1]*.
-2. One way to send alert emails from the server – **either**
+2. Running the scheduled collection in **GitHub Actions** on the team's private repository, with the database
+   service key kept in GitHub's encrypted secrets.
+3. One way to send alert emails from the server – **either**
    - a Microsoft 365 app registration with `Mail.Send`, restricted (application access policy) to one mailbox such as `ci-alerts@…`, **or**
    - a Resend account with one DNS record (SPF/DKIM) on a company sending domain.
 
@@ -47,6 +49,7 @@ payment data, API keys in the dashboard.
 | --- | --- |
 | Dashboard (HTML/JS) | Staff browsers; no installation |
 | Database, sign-in, email sender | Supabase (managed cloud) |
+| Collection, scoring, email queue (every 3 hours) | GitHub Actions (private repository), using the Supabase service key from GitHub's encrypted secret store; reads public feeds and the ClinicalTrials.gov, PubMed and openFDA APIs; logs show counts only, no email addresses or article text |
 | Optional website collector | A staff PC, reading public pages; respects robots.txt and never bypasses blocks |
 
 ## Open points for IT

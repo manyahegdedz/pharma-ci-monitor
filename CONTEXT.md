@@ -780,3 +780,12 @@ All thresholds can be changed in **Settings › Priority scoring**.
 - `supabase/functions/send-mail/index.ts`: Edge Function sender (Microsoft Graph or Resend), claims queued rows, 3 attempts, never auto-retries "sending". `supabase/003_mail_sender.sql`: pg_cron every 5 min via pg_net, URL + secret in the vault. README step 6.
 - `supabase/IT-APPROVAL.md`: data, access, keys and open points for IT.
 - Still browser-run: collection and scoring happen when a dashboard is open; the server only sends.
+
+## Server collection – no PC needed (26 Nov 2026)
+- `server/serverrun.js`: environment-neutral run of the dashboard's own code – RSS/Atom feeds of active indications (regex XML parser, same `R-<SHA1 16 hex>` item ids as the PC collector, per-feed frequency in meta `serverFeeds`), ClinicalTrials.gov / PubMed / openFDA for due indications (`runBrowserCollection`), then `rebuild()` → alerts → `queueEmails` → `mail_outbox` (held/queued per Sent by). Summary in meta `serverRun`; `S.app.serverRun === false` pauses it.
+- `server/run.mjs`: Node 20 loader – minimal page stand-in, loads `js/*.js` in index.html order via `vm.runInThisContext` (strips `boot()`), service key via env, feeds fetched directly. `server/package.json` (supabase-js 2.45.4).
+- `.github/workflows/server-collection.yml`: every 3 h + manual (force); secrets SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; schedule only from `main`.
+- `supabase/004_server_collection.sql`: `next_keys` / `bump_counter` allow the service role.
+- Settings › General: "Server collection" switch and last-run line (database mode).
+- `tests/server-harness.html`: 13 checks (scripts load without the page, RSS/Atom parsing, dedupe, scoring, held email, frequencies, switch-off). The Node loader itself has not been run yet (no Node on the dev PC) – first real run is in GitHub Actions.
+- Not on the server: newsroom pages without a feed, SEC filings (PC collector).

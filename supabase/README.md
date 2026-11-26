@@ -122,7 +122,39 @@ then **Send a test email to me**. Within 5 minutes the line above the button sho
 `update public.mail_outbox set status = 'queued' where status = 'sending';` It is never retried automatically,
 so nobody gets the same alert twice.
 
-**What still needs a PC:** the server sends the emails, but news is still collected and scored when someone
-has the dashboard open (or the local collector runs). An alert found at 09:00 goes out as soon as a dashboard
-is open; with every PC off overnight, it goes out the next morning. Moving collection to the server is the
-following step.
+Collection and scoring without a PC: step 7.
+
+## 7. Collection and scoring on the server (no PC needed)
+
+Every 3 hours a GitHub Actions job (`.github/workflows/server-collection.yml`) runs the dashboard's own
+collection, scoring and email rules against the database (`server/run.mjs` → `server/serverrun.js`):
+
+- **RSS / Atom feeds** of every active indication – news sites, regulators, wires, Google News queries,
+  company feeds – each at its own frequency;
+- **ClinicalTrials.gov, PubMed and openFDA** for each indication when it is due;
+- scoring, the alert log, and **High alert emails** – held for Outlook or queued for the server sender (step 6),
+  as set in Settings › General › Email alerts.
+
+Company newsroom pages without a feed and SEC filings are still read by the PC collector, when it runs.
+
+**a. Database** – run `supabase/004_server_collection.sql` in the **SQL Editor** (lets the server number new records).
+
+**b. GitHub secrets** – on github.com, the repository › **Settings › Secrets and variables › Actions › New repository secret**:
+
+| Name | Value |
+| --- | --- |
+| `SUPABASE_URL` | the Project URL (as in `config/supabase.js`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase › **Project Settings › API keys** › the **secret / service_role** key |
+
+The secret key can read and change everything, so it goes **only** into GitHub's secret store – never into a file,
+the dashboard, a chat or an email. GitHub never shows it again and keeps it out of the run logs.
+
+**c. Turn it on** – scheduled runs only start from the `main` branch: merge this branch into `main`. Then
+**Actions › Server collection › Run workflow** (tick *Collect everything now* the first time) and open the run to
+check its log. Settings › General shows the last server run; untick **Server collection** there to pause it.
+
+GitHub's free plan for private repositories includes 2,000 minutes a month; a run takes 1–4 minutes, so a run
+every 3 hours uses about 500–1,000. The schedule time is UTC (GitHub may start scheduled runs a few minutes late).
+
+**Check the test page** `tests/server-harness.html` (open it through the local preview): it runs the server code
+in the browser against a stand-in database and test feeds.

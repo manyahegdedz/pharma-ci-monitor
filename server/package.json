@@ -1,0 +1,10 @@
+{
+  "name": "pharma-ci-monitor-server",
+  "private": true,
+  "description": "Scheduled server run of the Pharma CI Monitor: collection, scoring and the email queue",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@supabase/supabase-js": "2.45.4"
+  }
+}

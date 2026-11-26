@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Server run test</title></head>
+<body style="font:14px/1.5 system-ui;padding:20px">
+<h1>Server run – test with an in-memory stand-in for Supabase</h1>
+<p>Loads the dashboard's scripts the way server/run.mjs does (without starting the page), copies this browser's data into a fake database,
+feeds two test RSS/Atom feeds, and runs server/serverrun.js twice. No network for feeds, no real database, nothing in this browser is changed.</p>
+<pre id="out">running…</pre>
+<div hidden><div id="main"></div><div id="progress"></div><select id="profileSel"></select><input id="gsearch"><button id="runNow"></button><button id="runCollector"></button><div id="hstatus"></div><div id="gfilter"></div></div>
+<script>
+/* ---------- in-memory stand-in for supabase-js ---------- */
+window.FAKE = { tables: { records: [], mail_outbox: [] }, counters: {} };
+function fakeQ(table) {
+  const st = { filters: [], op: "select", rng: null, single: false, payload: null, opts: {}, head: false, order: null, neq: [], gte: [] };
+  const run = () => {
+    const T = FAKE.tables[table] = FAKE.tables[table] || [];
+    const match = r => st.filters.every(([k, v, kind]) => kind === "in" ? v.includes(r[k]) : String(r[k]) === String(v)) && st.neq.every(([k, v]) => String(r[k]) !== String(v)) && st.gte.every(([k, v]) => String(r[k]) >= String(v));
+    if (st.op === "select") { let rows = T.filter(match); if (st.order) rows = rows.slice().sort((a, b) => String(a[st.order]).localeCompare(String(b[st.order])));
+      const count = rows.length; if (st.rng) rows = rows.slice(st.rng[0], st.rng[1] + 1); if (st.head) return { data: null, count, error: null };
+      if (st.single) return { data: rows[0] || null, error: null }; return { data: JSON.parse(JSON.stringify(rows)), error: null, count }; }
+    if (st.op === "upsert") { const keys = (st.opts.onConflict || "id").split(",");
+      for (const row of [].concat(st.payload)) { const i = T.findIndex(r => keys.every(k => r[k] === row[k]));
+        if (i >= 0) { if (!st.opts.ignoreDuplicates) T[i] = { ...T[i], ...JSON.parse(JSON.stringify(row)) }; } else T.push(JSON.parse(JSON.stringify(row))); }
+      return { data: null, error: null }; }
+    if (st.op === "insert") { for (const row of [].concat(st.payload)) T.push(JSON.parse(JSON.stringify(row))); return { data: null, error: null }; }
+    if (st.op === "delete") { FAKE.tables[table] = T.filter(r => !match(r)); return { data: null, error: null }; }
+    if (st.op === "update") { T.filter(match).forEach(r => Object.assign(r, st.payload)); return { data: null, error: null }; }
+  };
+  const b = { select(c, o = {}) { if (st.op === "select") st.head = !!o.head; return b; }, eq(k, v) { st.filters.push([k, v]); return b; }, in(k, v) { st.filters.push([k, v, "in"]); return b; },
+    neq(k, v) { st.neq.push([k, v]); return b; }, gte(k, v) { st.gte.push([k, v]); return b; }, lt() { return b; }, limit() { return b; },
+    order(k) { st.order = k; return b; }, range(a, z) { st.rng = [a, z]; return b; }, maybeSingle() { st.single = true; return b; },
+    upsert(p, o = {}) { st.op = "upsert"; st.payload = p; st.opts = o; return b; }, insert(p) { st.op = "insert"; st.payload = p; return b; },
+    delete() { st.op = "delete"; return b; }, update(p) { st.op = "update"; st.payload = p; return b; },
+    then(res, rej) { try { res(run()); } catch (e) { rej(e); } } };
+  return b;
+}
+window.FAKE_CLIENT = { from: fakeQ, rpc: async (name, a) => {
+  if (name === "next_keys") { const n = FAKE.counters[a.p_store] || 1; FAKE.counters[a.p_store] = n + a.n; return { data: n, error: null }; }
+  if (name === "bump_counter") { FAKE.counters[a.p_store] = Math.max(FAKE.counters[a.p_store] || 1, a.p_at_least); return { data: null, error: null }; }
+  return { data: "ok", error: null }; }, auth: { getSession: async () => ({ data: { session: null } }), signOut: async () => ({}) } };
+
+/* test feeds: one RSS 2.0 (with CDATA and entities) and one Atom */
+const RSS = `<?xml version="1.0"?><rss version="2.0"><channel><title>Test</title>
+<item><title><![CDATA[FDA approves tarlatamab (Imdelltra) for extensive-stage small cell lung cancer &amp; ES-SCLC]]></title><link>https://example.com/news/test-tarlatamab-approval-${Date.now()}</link>
+<description>&lt;p&gt;The U.S. Food and Drug Administration approved tarlatamab for adults with extensive-stage small cell lung cancer (ES-SCLC) after platinum chemotherapy. Amgen announced the approval.&lt;/p&gt;</description><pubDate>${new Date().toUTCString()}</pubDate><source url="https://example.com">Test Wire</source></item>
+<item><title>Company appoints new chief financial officer</title><link>https://example.com/news/test-cfo-${Date.now()}</link><description>Unrelated corporate news.</description><pubDate>${new Date().toUTCString()}</pubDate></item>
+</channel></rss>`;
+const ATOM = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Atom test</title>
+<entry><title type="html">Lurbinectedin Phase 3 trial meets primary endpoint in small cell lung cancer</title><link rel="alternate" href="https://example.org/a/test-lurbi-${Date.now()}"/><updated>${new Date().toISOString()}</updated><summary>Positive topline overall survival results in second-line SCLC.</summary></entry></feed>`;
+window.TEST_FETCH = async url => { window.FETCHED = (window.FETCHED || 0) + 1; return /ema|prnewswire/i.test(url) ? RSS : ATOM; };
+</script>
+<script>
+(async () => {
+  const log = [], ok = (n, c, x = "") => log.push(`${c ? "PASS" : "FAIL"}  ${n}${x ? "  – " + x : ""}`), out = m => log.push("      " + m);
+  const say = () => { document.getElementById("out").textContent = log.join("\n"); };
+  try {
+    // 1. the dashboard's scripts in index.html order, without starting the page (as server/run.mjs does)
+    const html = await (await fetch("../index.html", { cache: "no-store" })).text();
+    const files = [...html.matchAll(/<script src="(js\/[^"?]+)/g)].map(m => m[1]);
+    const add = code => { const s = document.createElement("script"); s.textContent = code; document.head.appendChild(s); };
+    let snapshot = null;
+    for (const f of [...files, "server/serverrun.js"]) {
+      if (f === "js/cloud.js") {   // before the database adapter takes over: copy this browser's data, then switch to the fake database
+        await db.open(); snapshot = await db.exportAll();
+        window.CI_SUPABASE = { url: "https://test.supabase.co", anonKey: "test" }; window.supabase = { createClient: () => FAKE_CLIENT };
+      }
+      let code = await (await fetch("../" + f, { cache: "no-store" })).text();
+      if (f === "js/app.js") code = code.replace(/^boot\(\)\.catch\(.*$/m, "");
+      add(code + `\n//# sourceURL=${f}`);
+    }
+    ok("dashboard scripts load without starting the page", typeof serverRun === "function" && db.cloud === true, files.length + " scripts");
+    // 2. the fake database holds a copy of this browser's data; one test recipient on each indication; APIs recently run (not due)
+    const now = new Date().toISOString();
+    for (const [store, rows] of Object.entries(snapshot)) for (const v of rows) {
+      const key = store === "meta" ? v.key : v[STORES[store].keyPath]; if (key == null) continue;
+      if (store === "meta" && /^(folderHandle|outbox|mailStatus|serverFeeds|serverRun|collector)$/.test(v.key)) continue;
+      FAKE.tables.records.push({ store, key: String(key), value: JSON.parse(JSON.stringify(v)) });
+    }
+    const profs = FAKE.tables.records.filter(r => r.store === "profiles");
+    profs.forEach(r => { if (r.value.kind !== "global") { r.value.alerts = r.value.alerts || {}; r.value.alerts.people = [{ name: "Test", email: "tester@example.com" }]; }
+      FAKE.tables.records.push({ store: "meta", key: "lastRun-" + r.key, value: { key: "lastRun-" + r.key, value: now } }); });
+    const appS = FAKE.tables.records.find(r => r.store === "meta" && r.key === "appSettings");
+    if (appS) { appS.value.value.email = { ...(appS.value.value.email || {}), since: new Date(Date.now() - 3600000).toISOString(), sender: "pc" }; }
+    const raw0 = FAKE.tables.records.filter(r => r.store === "raw").length;
+    out(`fake database: ${profs.length} profiles, ${raw0} news items, ${FAKE.tables.records.length} records`);
+    say();
+
+    // 3. first run
+    const msgs = []; const r1 = await serverRun({ fetchText: TEST_FETCH, log: m => msgs.push(m) });
+    msgs.slice(0, 12).forEach(out);
+    const raw1 = FAKE.tables.records.filter(r => r.store === "raw");
+    const added = raw1.length - raw0;
+    ok("feeds read and new items stored", r1.feeds.feeds > 0 && added > 0, `${r1.feeds.feeds} feeds, ${added} new items`);
+    const tar = raw1.find(r => /^FDA approves tarlatamab/i.test(r.value.title));
+    ok("RSS parsed: title decoded, link, date, publisher, same id format as the PC collector",
+      tar && !/CDATA|&amp;/.test(tar.value.title) && /^https:\/\/example\.com\//.test(tar.value.url) && /^R-[0-9A-F]{16}$/.test(tar.value.id) && tar.value.published && /Test Wire/.test(tar.value.via), tar ? tar.value.title : "not found");
+    ok("Atom parsed", raw1.some(r => /Lurbinectedin Phase 3/.test(r.value.title) && /^https:\/\/example\.org\//.test(r.value.url)));
+    ok("description HTML removed", tar && !/<p>|&lt;/.test(tar.value.text));
+    ok("indications not due were not collected again", (r1.apis.indications || []).length === 0);
+    const ev = (S.events || []).filter(e => /tarlatamab \(Imdelltra\)/i.test(e.headline || ""));
+    ok("test item scored by the dashboard's rules", ev.length > 0, ev.map(e => `${e.profileName}: ${e.band}`).join("; "));
+    const mails = FAKE.tables.mail_outbox;
+    out(`new alerts: ${r1.newAlerts}; emails in the database queue: ${mails.length} (${[...new Set(mails.map(m => m.status))].join(", ")})`);
+    ok("High alerts queued as emails (held for Outlook, as Settings says)", ev.some(e => e.band === "High") ? mails.length > 0 && mails.every(m => m.status === "held") : true,
+      ev.some(e => e.band === "High") ? mails.map(m => m.subject).slice(0, 2).join(" | ") : "no High item in this data – check skipped");
+    ok("run summary saved", !!FAKE.tables.records.find(r => r.store === "meta" && r.key === "serverRun"));
+
+    // 4. second run straight after: nothing due, nothing duplicated
+    const before = { raw: raw1.length, mail: mails.length, fetched: window.FETCHED };
+    const r2 = await serverRun({ fetchText: TEST_FETCH, log: () => {} });
+    ok("second run: feeds not due are not read again", window.FETCHED === before.fetched && r2.feeds.feeds === 0);
+    ok("second run: no duplicate items or emails", FAKE.tables.records.filter(r => r.store === "raw").length === before.raw && FAKE.tables.mail_outbox.length === before.mail);
+    // 5. forced run: same feed items again → stored once
+    await serverRun({ fetchText: TEST_FETCH, log: () => {}, force: false });
+    const r3 = await collectFeedsServer(TEST_FETCH, () => {}, true);
+    ok("forced feed run: items already stored are skipped", r3.feeds > 0 && r3.items === 0, `${r3.feeds} feeds read again, ${r3.items} new`);
+    // 6. switched-off server run
+    appS && (appS.value.value.serverRun = false);
+    const r4 = await serverRun({ fetchText: TEST_FETCH, log: () => {} });
+    ok("switch-off in Settings is respected", r4.off === true);
+  } catch (e) { log.push("ERROR  " + (e.stack || e.message)); }
+  say(); window.__results = log;
+})();
+</script>
+</body></html>
