@@ -29,7 +29,7 @@ const NAV = [
   { k: "pi360", label: "Intelligence 360°", tabs: [["main", "Intelligence 360°", () => pPi360()]] },
   { k: "config", label: "Monitoring Setup", tabs: [["profiles", "Profiles", cfgTab("profiles")], ["import", "Import", cfgTab("import"), true]] }
 ];
-const MORE = { k: "settings", label: "Settings", tabs: [["general", "General", () => pAppSettings()], ["summary", "Summary", () => pSummaryFormats()], ["rules", "Alert rules", () => pRules()], ["data", "Data", () => wrapSettings("Data", "Backup, restore or clear the data stored on this PC.", sData)]] };
+const MORE = { k: "settings", label: "Settings", tabs: [["general", "General", () => pAppSettings()], ["summary", "Summary", () => pSummaryFormats()], ["rules", "Alert rules", () => pRules()], ["check", "Scoring check", () => pScoreCheck()], ["people", "People", () => pPeople()], ["data", "Data", () => wrapSettings("Data", "Backup, restore or clear the data stored on this PC.", sData)]] };
 const ALL_SECTIONS = [...NAV, MORE];
 /* old page keys used by links inside pages (KPI tiles, "back" buttons) */
 const LEGACY = { overview: ["dash", "main"], dash: ["dash", "main"], news: ["news", "latest"], trials: ["news", "latest"], readouts: ["news", "latest"], regulatory: ["news", "latest"], bd: ["news", "latest"], earnings: ["pi360", "main"], companies: ["pi360", "main"], assets: ["pi360", "main"], review: ["news", "latest"], reports: ["reports", "reports"], settings: ["config", "profiles"] };
@@ -51,11 +51,17 @@ function renderShell(route) {
   const collapsed = S.app && S.app.collapsed;
   $("#layout").classList.toggle("collapsed", !!collapsed);
   const alertsN = (S.alerts || []).filter(a => Date.now() - new Date(a.at) < 86400000 && (S.pid === "all" || a.profileId === S.pid)).length;
-  $("#nav").innerHTML = `<div class="navlist">${NAV.map(n => `<button class="nb ${route.sec === n.k ? "active" : ""}" data-go="${n.k}" title="${esc(n.label)}">${ICON[n.k]}<span class="lbl">${esc(n.label)}</span></button>`).join("")}</div>
+  const navBtn = n => `<button class="nb ${route.sec === n.k ? "active" : ""}" data-go="${n.k}" title="${esc(n.label)}">${ICON[n.k]}<span class="lbl">${esc(n.label)}</span>${n.k === "news" && alertsN ? `<span class="cnt">${alertsN}</span>` : ""}</button>`;
+  // sidebar as in Intelligence 360°: brand, then the sections in two groups, settings at the foot
+  $("#nav").innerHTML = `<div class="nbrand"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="lbl"><b>Pharma CI Monitor</b><small>Competitive intelligence</small></span></div>
+    <div class="navlist"><div class="navgrp lbl">Monitor</div>${NAV.filter(n => ["dash", "news", "reports"].includes(n.k)).map(navBtn).join("")}
+      <div class="navgrp lbl">Explore</div>${NAV.filter(n => n.k === "pi360").map(navBtn).join("")}
+      <div class="navgrp lbl">Set up</div>${NAV.filter(n => !["dash", "news", "reports", "pi360"].includes(n.k)).map(navBtn).join("")}</div>
     <div class="navfoot"><button class="nb ${route.sec === "settings" ? "active" : ""}" data-go="settings/general" title="Settings">${ICON.settings}<span class="lbl">Settings</span></button>
     <button class="nb" id="collapseBtn" title="${collapsed ? "Expand sidebar" : "Collapse sidebar"}">${collapsed ? ICON.expand : ICON.collapse}<span class="lbl">Collapse</span></button></div>`;
-  const sec = ALL_SECTIONS.find(s => s.k === route.sec);
-  $("#tabbar").innerHTML = `<span class="sect">${esc(sec.label)}</span>${sec.tabs.filter(t => !t[3]).length > 1 ? sec.tabs.filter(t => !t[3] || t[0] === route.tab).map(t => `<button class="${route.tab === t[0] && !route.ent ? "active" : ""}" data-go="${sec.k}/${t[0]}">${esc(t[1])}</button>`).join("") : ""}`;
+  const sec = ALL_SECTIONS.find(s => s.k === route.sec), shown = sec.tabs.filter(t => !t[3]);
+  // tabs only where a section has more than one page (the page title already names the section)
+  $("#tabbar").innerHTML = shown.length > 1 ? sec.tabs.filter(t => !t[3] || t[0] === route.tab).map(t => `<button class="${route.tab === t[0] && !route.ent ? "active" : ""}" data-go="${sec.k}/${t[0]}">${esc(t[1])}</button>`).join("") : "";
   $("#collapseBtn").onclick = async () => { S.app.collapsed = !S.app.collapsed; await db.setMeta("appSettings", S.app); renderShell(route); };
 }
 document.addEventListener("click", e => {

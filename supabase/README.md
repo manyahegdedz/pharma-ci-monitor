@@ -1,0 +1,128 @@
+# Connecting Pharma CI Monitor to a database (Supabase)
+
+With a database, everything the dashboard stores – profiles, news, trials, notes, alerts, settings
+and every email – lives in one place that the whole team signs in to, instead of in one browser.
+Nothing has to be installed on any PC.
+
+> Before putting real company data in: confirm with your manager or IT that this service may be used
+> for it (company rule: official purpose only; recipients' email addresses are personal data).
+
+## 1. Create the project (about 5 minutes)
+
+1. Go to https://supabase.com, sign up with your work account and create a **New project**.
+   - Region: the one closest to the team (e.g. *Mumbai (ap-south-1)*).
+   - Database password: generate one and keep it in your password manager. The dashboard never needs it.
+2. Wait until the project says it is ready.
+
+## 2. Create the tables
+
+1. In the project: **SQL Editor › New query**.
+2. Open `supabase/schema.sql` from this folder, copy everything, paste it in, and press **Run**.
+3. At the bottom of the file there is a commented line for the first admin. In a new query, run it
+   with **your own work address** (lower case):
+   ```sql
+   insert into public.allowed_emails (email, role) values ('your.name@yourcompany.com', 'admin')
+   on conflict (email) do update set role = 'admin';
+   ```
+   Add colleagues the same way with role `'analyst'`.
+
+## 3. Accounts (email + password)
+
+The free plan does not let you edit sign-in emails without your own mail server, so people sign in
+with an email and password that the admin creates – no emails are sent.
+
+1. **Authentication › Sign In / Providers**: keep **Email** enabled and turn **Allow new users to sign up**
+   **off** (only accounts you create can sign in).
+2. **Authentication › Users › Add user › Create new user**: enter the person's work email and a
+   password, and tick **Auto Confirm User**. Give them the password in person or by phone, not by email.
+3. The same address must be on the invite list (`allowed_emails`, step 2) – otherwise they can sign in
+   but see nothing.
+4. Forgotten password: the admin sets a new one under **Authentication › Users** (⋯ › Reset / update password).
+
+## 4. Connect the dashboard
+
+1. In **Project Settings › API** copy the **Project URL** and the **anon / publishable** key.
+   Do **not** copy the `service_role` / secret key – it must never be in the dashboard.
+2. In the `config` folder, copy `supabase.example.js` to `supabase.js` and put the two values in.
+   `config/supabase.js` is git-ignored, so it never goes to GitHub. Don't paste keys into chats or emails.
+3. Reload the dashboard. It shows a **Sign in** screen; enter your work email and password.
+4. First time only: the database is empty, so the dashboard offers to **copy this browser's data** into it.
+
+To go back to browser-only storage, delete `config/supabase.js` and reload.
+
+## 5. Access per indication (sharing)
+
+Run `supabase/002_indication_access.sql` once in the **SQL Editor** (after `schema.sql`; safe to run again).
+From then on each person only sees the indications shared with them:
+
+| Access | Can |
+| --- | --- |
+| Viewer | See the indication, its news and its alerts |
+| Editor | Also change its settings and pause or resume it |
+| Owner | Also share it with others and delete it |
+| Admin (role) | Everything, on every indication |
+
+- **Global Monitoring** is visible to everyone; only admins change it.
+- Whoever creates a new indication becomes its owner. When the file is first run, the first admin
+  becomes the owner of every existing indication.
+- To share: **Monitoring setup › Profiles ›** ⋯ on the indication card **› Share…**, and pick the access
+  level for each person. A change applies the next time they open the dashboard.
+- Only people who already have an account appear there. To add someone, an admin puts their address
+  on the invite list (step 2) and creates their account (step 3).
+- The database enforces these rules, not only the screens. Shared reference data – collected news
+  items, trial registry records and FDA labels – stays readable by all members, because it is public
+  information that is matched to indications inside the dashboard. Shared settings (categories,
+  scoring, the collector) are also common to all members.
+
+## What is stored where
+
+| Table | Holds |
+| --- | --- |
+| `records` | Every dashboard store (profiles, raw items, trials, snapshots, labels, notes, views, runs, settings, earnings, alerts) – one row per record |
+| `mail_outbox` | Every email: recipients, subject, body, status (`held` → sent by Outlook on a PC, `queued` → for the server sender, `sent`, `failed`, `cancelled`) |
+| `app_users`, `allowed_emails` | Who may sign in, and who is admin |
+| `profile_access` | Which indication is shared with whom: viewer, editor or owner |
+| `audit_log` | Who changed which setting, profile, note or alert, and when |
+
+Access is enforced by the database itself (Row Level Security): only invited, signed-in people can
+read or write; only admins manage invitations; only the server-side sender can mark emails as sent
+from the queue.
+
+## 6. Sending email from the server (no PC needed for sending)
+
+A small program on Supabase (`supabase/functions/send-mail`) delivers the emails the dashboard queues,
+every 5 minutes. It needs a mail service – **ask IT which one** (company rule: official purpose only):
+
+| Option | Who sets it up | Notes |
+| --- | --- | --- |
+| **Microsoft 365 (Graph)** – recommended | IT: an app registration with *Mail.Send*, limited to one mailbox (e.g. `ci-alerts@…`) | Mail comes from a company mailbox; nothing new to approve beyond the app |
+| **Resend** | You, plus IT for one DNS record on the company domain | Free up to 3,000 emails a month; until the domain is verified it only sends to your own address |
+
+**a. Deploy the function** – Supabase › **Edge Functions › Deploy a new function › Via editor**.
+Name it `send-mail`, paste the whole of `supabase/functions/send-mail/index.ts`, and deploy.
+In the function's **Details / Settings**, turn **Verify JWT** off (the function checks its own secret instead).
+
+**b. Add the secrets** – **Edge Functions › Secrets** (type them there, never in chats or files):
+
+| Name | Value |
+| --- | --- |
+| `MAIL_CRON_SECRET` | a long random text, e.g. from your password manager's generator |
+| `MAIL_PROVIDER` | `graph` or `resend` |
+| `MAIL_FROM` | the sender address |
+| `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET` | from IT (Graph only) |
+| `RESEND_API_KEY` | from resend.com (Resend only) |
+
+**c. Schedule it** – open `supabase/003_mail_sender.sql`, paste it in the **SQL Editor**, replace
+`YOUR-PROJECT-URL` and `YOUR-CRON-SECRET` there (same secret as in b.), and run. Don't save the file with the values.
+
+**d. Switch the dashboard over** – **Settings › General › Email alerts › Sent by: The database server**,
+then **Send a test email to me**. Within 5 minutes the line above the button shows it as sent, or the error.
+
+**If an email is stuck in "sending"** (the sender stopped mid-run – rare): check it was not received, then run
+`update public.mail_outbox set status = 'queued' where status = 'sending';` It is never retried automatically,
+so nobody gets the same alert twice.
+
+**What still needs a PC:** the server sends the emails, but news is still collected and scored when someone
+has the dashboard open (or the local collector runs). An alert found at 09:00 goes out as soon as a dashboard
+is open; with every PC off overnight, it goes out the next morning. Moving collection to the server is the
+following step.

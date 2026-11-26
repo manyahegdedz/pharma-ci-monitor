@@ -29,24 +29,65 @@ const S = { profiles: [], pid: "all", cfg: null, events: [], trials: [], snaps: 
 
 /* navigation structure: see NAV in js/pages.js */
 
+/* account menu (database mode): who you are, your role, the indications you can open and how, sign out */
+function accountMenu(ini) {
+  const old = document.querySelector(".acctpop"); if (old) { old.remove(); return; }
+  const u = window.CI_USER || {}, admin = u.role === "admin";
+  const LV = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
+  const inds = (S.profiles || []).map(p => ({ p, a: admin ? "admin" : (window.cloudAccess ? window.cloudAccess(p.id, p) : "owner") })).filter(x => x.a)
+    .sort((x, y) => (x.p.kind === "global" ? -1 : y.p.kind === "global" ? 1 : x.p.name.localeCompare(y.p.name)));
+  const pop = document.createElement("div"); pop.className = "acctpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Your account");
+  pop.innerHTML = `<div class="ahead"><span class="av">${esc(ini)}</span><div><b>${esc(u.name || u.email || "")}</b><div class="small muted">${esc(u.email || "")}</div></div>
+      <span class="pill ${admin ? "acc-admin" : "acc-viewer"}" style="margin-left:auto">${admin ? "Admin" : "Analyst"}</span></div>
+    <div class="small muted" style="margin-top:10px">${admin ? "Admins see and change every indication, share any of them and manage who may sign in." : "You see only the indications shared with you."}</div>
+    <h4>Your indications (${inds.length})</h4>
+    ${inds.length ? inds.map(({ p, a }) => `<div class="arow"><span>${esc(p.name)}</span><span class="pill acc-${a}">${a === "admin" ? "Admin" : LV[a]}</span></div>`).join("") : '<div class="small muted">None shared with you yet.</div>'}
+    <h4>Types of access</h4>
+    <div class="alegend"><b>Viewer</b> – sees the indication, its news and alerts<br><b>Editor</b> – can also change its settings and pause it<br><b>Owner</b> – can also share it and delete it<br><b>Admin</b> – everything, on every indication</div>
+    <div class="afoot">${admin ? '<a class="btn ghost" href="#/settings/people" id="acPeople" style="margin-right:auto">Manage people</a>' : ""}<button class="btn" id="signOut">Sign out</button></div>`;
+  document.body.appendChild(pop);
+  const r = $("#acctBtn").getBoundingClientRect();
+  pop.style.top = (r.bottom + 8) + "px"; pop.style.left = Math.max(16, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 16)) + "px";
+  pop.querySelector("#signOut").onclick = () => window.cloudSignOut();
+  const ap = pop.querySelector("#acPeople"); if (ap) ap.onclick = () => pop.remove();
+  const close = e => { if (e.type === "keydown" ? e.key === "Escape" : !pop.contains(e.target)) { pop.remove(); document.removeEventListener("click", close); document.removeEventListener("keydown", close); } };
+  setTimeout(() => { document.addEventListener("click", close); document.addEventListener("keydown", close); });
+}
+
 /* ================= boot ================= */
 async function boot() {
+  // database mode (config/supabase.js): sign in first; stop here until signed in and invited
+  if (window.cloudAuthGate && !(await window.cloudAuthGate())) return;
+  if (window.CI_USER) {   // who is signed in, and a way out
+    const u = window.CI_USER, ini = (u.name || u.email || "?").split(/[\s._-]+/).map(x => x[0]).join("").slice(0, 2).toUpperCase();
+    $("#tourBtn").insertAdjacentHTML("beforebegin", `<button type="button" class="who" id="acctBtn" title="Your account" aria-haspopup="dialog"><span class="av">${esc(ini)}</span><span class="nm"><b>${esc(u.name || u.email)}</b></span></button>`);
+    $("#acctBtn").onclick = e => { e.stopPropagation(); accountMenu(ini); };
+  }
   await db.open();
+  // shared database: each person sees only the indications shared with them (enforced by the database);
+  // only admins create the starter indications, and upgrades are saved only where the person may edit
+  const canEdit = p => !db.cloud || ["owner", "editor"].includes(window.cloudAccess(p.id, p));
+  const seeder = !db.cloud || (window.CI_USER && window.CI_USER.role === "admin");
   S.profiles = await db.all("profiles");
-  if (!S.profiles.length) { const p = seedProfile(); await db.put("profiles", p); S.profiles = [p]; S.pid = p.id; await db.setMeta("migr-sclc-companies", true); }
+  if (!S.profiles.length) {
+    if (!seeder) { $("#main").innerHTML = `<h2>No indications shared with you yet</h2><p class="lead">You are signed in as ${esc(window.CI_USER.email)}. Ask an admin or the owner of an indication to share it with you (Monitoring Setup › the indication's ⋯ menu › Share), then reload this page.</p>`; return; }
+    const p = seedProfile(); await db.put("profiles", p); S.profiles = [p]; S.pid = p.id; await db.setMeta("migr-sclc-companies", true);
+  }
   // upgrade profiles saved by earlier versions (adds new fields; nothing is removed)
   const addCos = !(await db.getMeta("migr-sclc-companies", false));
-  for (const p of S.profiles) { migrateProfile(p); if (addCos && p.id === "P-sclc") addSclcCompanies(p); await db.put("profiles", p); }
-  if (addCos) await db.setMeta("migr-sclc-companies", true);
-  if (!S.profiles.some(p => p.kind === "global")) { const g = seedGlobalProfile(); await db.put("profiles", g); S.profiles.unshift(g); }
+  for (const p of S.profiles) { const before = JSON.stringify(p); migrateProfile(p); if (addCos && p.id === "P-sclc") addSclcCompanies(p); if (canEdit(p) && JSON.stringify(p) !== before) await db.put("profiles", p); }
+  if (addCos && seeder) await db.setMeta("migr-sclc-companies", true);
+  if (!S.profiles.some(p => p.kind === "global") && seeder) { const g = seedGlobalProfile(); await db.put("profiles", g); S.profiles.unshift(g); }
   // one-time: a second indication profile (NSCLC) so the app is indication-wise out of the box
-  if (!(await db.getMeta("seed-nsclc", false))) {
+  if (seeder && !(await db.getMeta("seed-nsclc", false))) {
     if (!S.profiles.some(p => p.id === "P-nsclc" || /non-small/i.test(p.name))) { const n = migrateProfile(seedNsclcProfile()); await db.put("profiles", n); S.profiles.push(n); }
     await db.setMeta("seed-nsclc", true);
   }
   S.profiles.sort((a, b) => (a.kind === "global" ? -1 : b.kind === "global" ? 1 : a.name.localeCompare(b.name)));
   applyEventCustomisation(null);   // built-in categories and priority rules
   S.app = Object.assign({ defaultDate: "30", defaultScope: "", autoRun: true, collapsed: false }, await db.getMeta("appSettings", {}));
+  // one-time move to the new default look (Intelligence 360° style); a theme picked afterwards in Settings is kept
+  if (!S.app.cleanLook) { S.app.theme = "clean"; S.app.cleanLook = true; await db.setMeta("appSettings", S.app); }
   applyTheme(S.app.theme);
   S.pid = S.app.defaultScope || await db.getMeta("activeProfile", S.profiles[0].id);
   S.f.date = S.app.defaultDate || "30";
@@ -191,19 +232,22 @@ function filterBar() {
   const CHIP = [["date", f.date !== "30" ? DATE_L[f.date] : ""], ["band", f.band && f.band + " priority"], ["company", f.company], ["asset", f.asset],
     ["etype", f.etype && ((EVENT_TYPES[f.etype] || {}).label || f.etype)], ["kw", f.kw && `Keyword: ${f.kw}`], ["subtype", f.subtype], ["phase", f.phase]].filter(([, l]) => l);
   const summary = CHIP.length ? `<span class="fsum-l">Showing</span>${CHIP.map(([k, l]) => `<span class="fchip">${esc(l)}<button data-fx="${k}" title="Remove this filter">×</button></span>`).join("")}<button class="flink" id="clearF">Clear all</button>` : "";
+  // the four everyday filters are always shown; the rest (and presets) sit behind "More filters",
+  // which opens by itself when one of them is in use so a set filter is never hidden
+  const moreSet = [f.etype, f.kw, f.subtype, f.phase].filter(Boolean).length, more = S.moreF || moreSet > 0;
   return `<div class="fbar noprint">
-    <span class="flabel"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Filters</span>
     <div class="fgrid">
     ${fc("date", "Period", f.date !== "30", [["1", "Last 24 h"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["365", "Last 12 months"], ["all", "All history"]].map(([v, l]) => `<option value="${v}" ${f.date === v ? "selected" : ""}>${l}</option>`).join(""))}
     ${fc("band", "Priority", f.band, opts(BANDS, f.band, "All"))}
     ${fc("company", "Company", f.company, opts(uniq(ev.flatMap(e => e.companies)), f.company, "All"))}
     ${fc("asset", "Drug", f.asset, opts(uniq(ev.flatMap(e => e.trackedAssets.concat(e.assets))), f.asset, "All"))}
-    ${fc("etype", "Event type", f.etype, opts(uniq(ev.map(e => e.eventType)), f.etype, "All").replace(/>([a-z_]+)</g, (m, k) => ">" + esc((EVENT_TYPES[k] || {}).label || k) + "<"))}
+    ${more ? `${fc("etype", "Event type", f.etype, opts(uniq(ev.map(e => e.eventType)), f.etype, "All").replace(/>([a-z_]+)</g, (m, k) => ">" + esc((EVENT_TYPES[k] || {}).label || k) + "<"))}
     ${fc("kw", "Keyword", f.kw, opts(scopeKeywords(), f.kw, "All"))}
     ${fc("subtype", "Subtype", f.subtype, opts(uniq(activeProfiles().flatMap(p => p.indications.flatMap(i => i.subtypes.map(s => s.name)))), f.subtype, "All"))}
     ${fc("phase", "Phase", f.phase, opts(PHASE_OPTS, f.phase, "All"))}
+    <span class="fviews" title="Save the current filters as a preset and reuse them later"><label class="fc fcp"><span class="fcap">Preset</span><select id="viewSel" title="Filter presets">${opts(views.map(v => v.name), S.curView || "", views.length ? `None (${views.length} saved)` : "None")}</select></label>${S.curView ? `<button id="delView" class="vdel" title="Delete the preset “${esc(S.curView)}”">${IC.trash}</button>` : ""}<button id="saveView" title="Save the current filters as a preset">${IC.bookmark}</button></span>` : ""}
     </div>
-    <span class="fviews" title="Save the current filters as a preset and reuse them later"><label class="fc fcp"><span class="fcap">Preset</span><select id="viewSel" title="Filter presets">${opts(views.map(v => v.name), S.curView || "", views.length ? `None (${views.length} saved)` : "None")}</select></label>${S.curView ? `<button id="delView" class="vdel" title="Delete the preset “${esc(S.curView)}”">${IC.trash}</button>` : ""}<button id="saveView" title="Save the current filters as a preset">${IC.bookmark}</button></span>
+    <button class="fmore ${more ? "on" : ""}" id="moreF" ${moreSet ? "disabled title=\"Clear the extra filters to hide them\"" : ""}>${more ? "Fewer filters" : "More filters"}${moreSet ? ` · ${moreSet}` : ""}</button>
   </div>
   ${summary ? `<div class="fsum noprint">${summary}</div>` : ""}`;
 }
@@ -221,6 +265,7 @@ function bindFilterBar(rerender) {
 /* ================= shell (navigation lives in js/pages.js) ================= */
 /* page descriptions move into an ⓘ beside the title (hover to read) – keeps pages light */
 function compactLeads() {
+  return;   // the page description now shows as a subtitle under the title (design layer, css/ui.css), as in Intelligence 360°
   $$("#main h2").forEach(h => { const p = h.nextElementSibling; if (!p || !p.classList.contains("lead") || h.querySelector(".hinfo")) return;
     const t = p.textContent.trim(); if (!t) return; h.insertAdjacentHTML("beforeend", ` <span class="hinfo" data-tip="${esc(t)}">${IC.info}</span>`); p.remove(); });
 }
@@ -596,7 +641,7 @@ function rSettings() {
   if (S.stab in CFG_LEGACY) { const m = CFG_LEGACY[S.stab]; if (!m) return go("settings", "data"); S.stab = m; }
   const tab = S.stab || "profiles", r = parseRoute();
   if (r.sec !== "config" || r.tab !== tab) { history.replaceState(null, "", `#/config/${tab}`); renderShell(parseRoute()); }
-  const titles = { profiles: ["Profiles", "One profile per indication. Each is a watchlist of names; Only High news is emailed, at once; Medium and Low stay in the dashboard feed."],
+  const titles = { profiles: ["Profiles", "One profile per indication. Each is a watchlist of names. Only High news is emailed, at once; Medium and Low stay in the dashboard feed."],
     sources: ["Collector & run log", "The local collector (company websites, RSS feeds) and the run log, for all profiles. Each profile's own sources are edited in Profiles › Edit › step 4."],
     alerts: ["Categories & scoring", "Development categories and priority scoring, shared by all profiles. Each profile's alert preferences are in Profiles › Edit › step 6."], import: ["Import", "Load a client Excel / CSV list into a profile."] }[tab] || ["Monitoring setup", ""];
   $("#main").innerHTML = `<h2>${titles[0]}</h2><p class="lead">${titles[1]}</p><div id="cfgTop"></div><div id="stbody"></div><div id="cfgExtra"></div>`;

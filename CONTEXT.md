@@ -751,3 +751,32 @@ All thresholds can be changed in **Settings › Priority scoring**.
 - Top bar "Run collector" (`requestCollectorRun()` in mail.js): writes data/requests/run-collector.json through the folder permission; the Windows task "CI Monitor Run Requests" (collector/run-requests.ps1, registered by collector/schedule-requests.ps1, every minute, exits at once with no request) deletes it and starts the "CI Monitor Collector" task (or collect.ps1). The page polls data/collected.js every 20 s and loads the results when generatedAt changes; it reports when the task is missing (no pick-up within 3 min, read from data/requests/status.js) or nothing arrives in 20 min. data/requests/ is git-ignored. `toast()` shows short messages.
 - The "Company & Asset Intelligence" section (Companies, Assets, Pipeline, Earnings Calls) is removed from the navigation. Company/drug links (`data-ent`) open Intelligence 360° on that company or drug page (`#/pi360/main/company:Name`, `pi360Hash()` resolves aliases/brands via the profiles; names not on a watchlist open the overview). Old #/intel routes fall back to the Dashboard. The functions rCompanies/rAssets/pPipeline/rEarnings remain in the code but are not routed.
 - Fixed: collectorStatusCard referenced a removed variable (hrs).
+
+## UI redesign to the Intelligence 360° look (26 Nov 2026)
+- `css/ui.css` (loaded last) is the design layer: Public Sans + Source Serif 4 titles, white surfaces on #F3F5F4, slate ink, blue accent #2747A8, thin lines, 28–32 px page padding, panels/tables/buttons/tabs/filters restyled. New default theme `clean` in THEMES (visual.js); older themes still selectable.
+- Shell (index.html + renderShell in pages.js): brand moved into a white sidebar with groups Monitor / Explore / Set up; white top bar (search, profile, status, Tour and bell as icons, Run collector, Run now); filters + section tabs sit inside the sticky #topbar; the duplicate section-name bar is gone and tabs show only for sections with several pages.
+- Filters (filterBar in app.js): Period, Priority, Company, Drug always shown; Event type, Keyword, Subtype, Phase and presets behind "More filters" (opens itself when one of them is set).
+- Page descriptions show as a subtitle again (compactLeads disabled). Chart priority colours: High orange, Medium blue, Low grey.
+- The Node.js server work is in git stash@{0} ("Phase 1 Node.js server (paused…)"); restore with `git stash pop` on branch node-server-phase1.
+
+## Database mode – Supabase (26 Nov 2026)
+- `supabase/schema.sql` (run in Supabase SQL Editor): allowed_emails (invite list, role), app_users (filled at sign-in by trigger / join_if_invited()), records (store,key,value jsonb – every dashboard store), counters + next_keys()/bump_counter() for numbered stores, mail_outbox (held/queued/sending/sent/failed/cancelled), audit_log (trigger; bulk stores not logged). Row Level Security: members only; admins manage invites; only the service role moves queued mail to sent. `supabase/README.md` = setup steps.
+- `config/supabase.js` (git-ignored; copy of config/supabase.example.js) holds the project URL and anon key; when present, index.html loads supabase-js 2.45.4 from jsdelivr and `js/cloud.js` replaces the db methods with Supabase calls (paged reads of 1000, upserts of 500), keeps folderHandle in the browser (`localDb` = untouched copy of the IndexedDB store), and `cloudAuthGate()` (called first in boot) shows sign-in by emailed 6-digit code, checks the invite, and on an empty database offers to copy this browser's data. Top bar shows the person and Sign out.
+- Email in database mode (`cloudMailSync()` in mail.js): every email is stored in mail_outbox – as "held" when Outlook on a PC sends it (row marked sent from the sent log), or "queued" for the server sender when Settings › Email › Sent by = "The database server". The server-side sender (Supabase Edge Function on a schedule) is the next step.
+- `tests/cloud-harness.html`: 17 checks of js/cloud.js against an in-memory stand-in for Supabase (save/read/update, settings, folder permission local, numbering, 2,300-row paging, delete/clear, first-run copy). It shares the browser storage of the dashboard on the same address: it only adds and removes two TEST- profiles.
+
+## Access per indication (26 Nov 2026)
+- `supabase/002_indication_access.sql`: table `profile_access` (viewer / editor / owner per indication and person); Row Level Security on profiles, alerts and `mail_outbox` by indication; Global Monitoring visible to all members, changed by admins only; the creator becomes owner; the first admin owns existing indications.
+- `js/cloud.js`: `loadAccess()` at sign-in, `cloudAccess(pid, p)`, `cloudMembers`, `cloudSharing`, `cloudSetShare`. Before 002 is run, everyone keeps full access (`CI_ACCESS_ON` false).
+- `js/config.js`: indication cards show a Viewer / Editor tag; Edit and Pause only for editors and owners; Share… and Delete only for owners; `openShare(pid)` dialog.
+- `js/app.js` boot: viewers never write profiles at start-up; only admins seed; "No indications shared with you yet" screen.
+- Known gap: raw items, trials, labels and shared settings (`meta`) are readable by all members.
+- `tests/cloud-harness.html`: 23 checks, including sharing.
+
+## Toward 8.5–9: people, scoring check, suggestions, server email (26 Nov 2026)
+- `js/admin.js` (new): `pPeople()` Settings › People (admins: invite, role, deactivate, who sees which indication); `pScoreCheck()` Settings › Scoring check (rate a sample, agreement / High precision / High recall, confusion matrix, per-type suggestions; ratings per person in meta `scoreCheck-<userId>`); `suggestBox`/`ctgovSuggest` in the profile form (drugs and industry sponsors from active phase 2–3 trials on ClinicalTrials.gov; SCLC excludes NSCLC trials; chemo backbones and combinations dropped).
+- `js/cloud.js`: `cloudPeople`, `cloudInvite`, `cloudUninvite`, `cloudSetMember`, `cloudMailStatus`, `cloudMailTest`.
+- `js/mail.js`: with "Sent by: The database server", a status line (sent / waiting / failed, last error) and "Send a test email to me".
+- `supabase/functions/send-mail/index.ts`: Edge Function sender (Microsoft Graph or Resend), claims queued rows, 3 attempts, never auto-retries "sending". `supabase/003_mail_sender.sql`: pg_cron every 5 min via pg_net, URL + secret in the vault. README step 6.
+- `supabase/IT-APPROVAL.md`: data, access, keys and open points for IT.
+- Still browser-run: collection and scoring happen when a dashboard is open; the server only sends.

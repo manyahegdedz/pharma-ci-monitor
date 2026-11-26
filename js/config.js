@@ -44,16 +44,21 @@ async function sProfiles() {
   const spark = evs => { const v = weeks.map(w => evs.filter(e => { const t = new Date(evDate(e)); return t >= w && t < +w + 7 * DAY; }).length), max = Math.max(1, ...v), W = 140, H = 34;
     const pts = v.map((x, i) => [i * (W / (v.length - 1)), H - 3 - (x / max) * (H - 6)]);
     return `<svg viewBox="0 0 ${W} ${H}" class="pspark" aria-hidden="true"><path d="${pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("")} L${W},${H} L0,${H} Z" fill="var(--accent-soft)"/><path d="${pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("")}" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/></svg>`; };
+  // database mode: what this person may do with each indication (the database enforces it too)
+  const acc = p => db.cloud && window.cloudAccess ? window.cloudAccess(p.id, p) : "owner";
+  const canEd = p => ["owner", "editor"].includes(acc(p)), canOwn = p => acc(p) === "owner";
+  const accTag = p => db.cloud && acc(p) !== "owner" ? `<span class="pill acc-${acc(p)}" title="${acc(p) === "editor" ? "You can change this indication" : "You can see this indication's news and alerts"}">${acc(p) === "editor" ? "Editor" : "Viewer"}</span> ` : "";
   const menu = p => { const g = p.kind === "global";
     return `<details class="pmenu"><summary title="More actions">${IC.more}</summary><div class="pm">
-      <button data-edit="${p.id}">Edit</button><button data-pause="${p.id}">${profStatus(p) === "Active" ? "Pause monitoring" : "Resume monitoring"}</button><button data-hist="${p.id}">Change history</button>
-      ${g ? "" : `<hr><button class="danger" data-delp="${p.id}">Delete…</button>`}</div></details>`; };
+      ${canEd(p) ? `<button data-edit="${p.id}">Edit</button><button data-pause="${p.id}">${profStatus(p) === "Active" ? "Pause monitoring" : "Resume monitoring"}</button>` : ""}<button data-hist="${p.id}">Change history</button>
+      ${db.cloud && !g && canOwn(p) ? `<button data-share="${p.id}">Share…</button>` : ""}
+      ${g || !canOwn(p) ? "" : `<hr><button class="danger" data-delp="${p.id}">Delete…</button>`}</div></details>`; };
   const card = p => { const evs = relOf(p), d30 = evs.filter(e => Date.now() - new Date(evDate(e)) < 30 * DAY).length, f = fresh(p), n = peopleOf(p).length;
     return `<div class="pcard ${profStatus(p) === "Paused" ? "arch" : ""}">
-      <div class="ph"><div class="pt"><b>${esc(p.name)}</b><div class="small muted">${esc(p.indications.map(i => i.name).join(", ") || "No indication yet")}</div></div>${statusPill(p)}</div>
+      <div class="ph"><div class="pt"><b>${esc(p.name)}</b><div class="small muted">${esc(p.indications.map(i => i.name).join(", ") || "No indication yet")}</div></div><span>${accTag(p)}${statusPill(p)}</span></div>
       <div class="pmid"><div><div class="pv">${d30}</div><div class="pl">developments · 30 days</div>${f ? `<div class="pnew">${f} new today</div>` : ""}</div>${spark(evs)}</div>
       <div class="pf"><span class="small muted">${IC.mail} ${n ? `${n} recipient${n === 1 ? "" : "s"}` : "no email recipients"}</span>
-        <span class="right flex"><button class="btn sm" data-edit="${p.id}">Edit</button>${profStatus(p) === "Active" ? `<button class="btn sm primary" data-view="${p.id}">Open</button>` : ""}${menu(p)}</span></div></div>`; };
+        <span class="right flex">${canEd(p) ? `<button class="btn sm" data-edit="${p.id}">Edit</button>` : ""}${profStatus(p) === "Active" ? `<button class="btn sm primary" data-view="${p.id}">Open</button>` : ""}${menu(p)}</span></div></div>`; };
   const glob = S.profiles.find(p => p.kind === "global"), inds = S.profiles.filter(p => p.kind !== "global");
   const cnt = st => S.profiles.filter(p => p.kind !== "global" && profStatus(p) === st).length;
   const js = S.justSaved && S.profiles.find(p => p.id === S.justSaved);
@@ -62,7 +67,7 @@ async function sProfiles() {
       <span class="small muted right">${["Active", "Paused"].map(st => [st, cnt(st)]).filter(x => x[1]).map(([st, n]) => `${n} ${st.toLowerCase()}`).join(" · ")}</span></div>
     ${glob ? `<div class="pglob"><span class="gi">${IC.globe}</span><div><b>${esc(glob.name)}</b> ${statusPill(glob)}<div class="small muted">Everything relevant across all areas: every profile's matches plus major pharma events from official sources.</div></div>
       <div class="gst"><div><b>${relOf(glob).filter(e => Date.now() - new Date(evDate(e)) < 30 * DAY).length}</b><span>30 days</span></div><div><b>${fresh(glob)}</b><span>new today</span></div></div>
-      <span class="flex"><button class="btn sm" data-edit="${glob.id}">Edit</button><button class="btn sm primary" data-view="${glob.id}">Open</button>${menu(glob)}</span></div>` : ""}
+      <span class="flex">${canEd(glob) ? `<button class="btn sm" data-edit="${glob.id}">Edit</button>` : ""}<button class="btn sm primary" data-view="${glob.id}">Open</button>${menu(glob)}</span></div>` : ""}
     <div class="pgrid">${inds.map(card).join("")}
       <button class="pcard pnewc" id="newP2"><span class="pplus">+</span><b>Monitor a new indication</b><span class="small muted">One short form: the names to watch and who gets the alerts.</span></button></div>`;
   $("#newP2").onclick = () => $("#newP").click();
@@ -80,7 +85,52 @@ async function sProfiles() {
   $$("[data-hist]").forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.hist);
     modalShell("tags", `<div><div class="small muted">Change history</div><div class="cim-title">${esc(p.name)}</div></div>`, (p.history || []).length ? `<table class="qtable"><tr><th>When</th><th>What changed</th></tr>${p.history.slice().reverse().slice(0, 40).map(h => `<tr><td class="small" style="white-space:nowrap">${fmtIST(h.at)}</td><td class="small">${h.changes.map(esc).join("<br>")}</td></tr>`).join("")}</table>` : '<div class="muted small">No changes recorded yet.</div>', ""); });
   $$("[data-dup]").forEach(b => b.onclick = async () => { const p = structuredClone(S.profiles.find(x => x.id === b.dataset.dup)); p.id = "P-" + Date.now().toString(36); p.kind = "indication"; p.name += " (copy)"; p.seed = false; p.active = false; p.draft = true; p.archived = false; p.history = [{ at: new Date().toISOString(), changes: [`Duplicated from “${S.profiles.find(x => x.id === b.dataset.dup).name}” – saved as a draft`] }]; p.sources.forEach(s => (s.id = s.id + "-" + p.id.slice(-5))); await db.put("profiles", p); S.profiles.push(p); sProfiles(); });
+  $$("[data-share]").forEach(b => b.onclick = () => openShare(b.dataset.share));
   $$("[data-delp]").forEach(b => b.onclick = async () => { const p = S.profiles.find(x => x.id === b.dataset.delp); if (!confirm(`Delete profile “${p.name}”? Stored articles are kept (they may belong to other profiles); this profile's configuration is removed.`)) return; await db.del("profiles", p.id); S.profiles = S.profiles.filter(x => x.id !== p.id); if (S.pid === p.id) S.pid = "P-global"; writeCollectorConfig(); await rebuild(); render(); });
+}
+
+/* Share an indication (database mode): who may see or change it. Owners and admins only; the database enforces it. */
+async function openShare(pid) {
+  const p = S.profiles.find(x => x.id === pid); if (!p) return;
+  let members, rows;
+  try { [members, rows] = await Promise.all([window.cloudMembers(), window.cloudSharing(pid)]); }
+  catch (e) { alert("Could not load sharing: " + e.message + "\n\nIf this mentions profile_access, run supabase/002_indication_access.sql in the Supabase SQL Editor."); return; }
+  const me = window.CI_USER || {}, level = Object.fromEntries(rows.map(r => [r.user_id, r.access]));
+  const LV = { viewer: "Viewer", editor: "Editor", owner: "Owner" };
+  const HINT = "Viewer sees news and alerts · Editor can also change it · Owner can also share and delete";
+  const admins = members.filter(u => u.role === "admin"), others = members.filter(u => u.role !== "admin");
+  const who = u => `<b>${esc(u.name || u.email)}</b>${u.id === me.id ? ' <span class="small muted">(you)</span>' : ""}<div class="small muted">${esc(u.email)}${u.active ? "" : " · inactive"}</div>`;
+  const opts = cur => Object.entries(LV).map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${l}</option>`).join("");
+  const m = modalShell("tags", `<div><div class="small muted">Share indication</div><div class="cim-title">${esc(p.name)}</div></div>`,
+    `<div class="shsearch"><input class="in" id="shQ" type="search" placeholder="Add people – search by name or email" autocomplete="off"><div id="shRes" class="shres"></div></div>
+     <div class="small muted" style="margin:6px 0 14px">${HINT}</div>
+     <div class="small" style="font-weight:600;margin-bottom:4px">People with access</div><div id="shList"></div>
+     <div id="shMsg" class="small" style="margin-top:8px"></div>`, "");
+  const root = m && m.querySelectorAll ? m : document, $r = s => root.querySelector(s);
+  const say = (ok, t) => { $r("#shMsg").innerHTML = ok ? `<span class="pill v-ok">Saved</span> ${esc(t)}` : `<span class="pill v-bad">Not saved</span> ${esc(t)}`; };
+  const save = async (uid, access) => {
+    try { await window.cloudSetShare(pid, uid, access); if (access) level[uid] = access; else delete level[uid]; say(true, "It applies the next time they open the dashboard."); return true; }
+    catch (e) { say(false, e.message); return false; }
+  };
+  const list = () => {
+    const withAcc = others.filter(u => level[u.id]).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+    $r("#shList").innerHTML = `<table class="qtable shlist">
+      ${withAcc.map(u => `<tr><td>${who(u)}</td><td class="shact"><select class="in sm" data-shu="${u.id}" ${u.id === me.id ? 'disabled title="Ask another owner or an admin to change your own access"' : ""}>${opts(level[u.id])}</select>${u.id === me.id ? "" : `<button class="btn sm ghost" data-shx="${u.id}" title="Remove access">Remove</button>`}</td></tr>`).join("")}
+      ${admins.length ? `<tr><td>${admins.map(who).join('<div style="height:6px"></div>')}</td><td class="small muted shact">Admin – sees all indications</td></tr>` : ""}
+      ${!withAcc.length ? `<tr><td colspan="2" class="small muted">Not shared with anyone yet – search above to add people.</td></tr>` : ""}</table>`;
+    root.querySelectorAll("[data-shu]").forEach(sel => sel.onchange = () => save(sel.dataset.shu, sel.value));
+    root.querySelectorAll("[data-shx]").forEach(b => b.onclick = async () => { if (await save(b.dataset.shx, null)) { list(); find(); } });
+  };
+  const find = () => {
+    const q = $r("#shQ").value.trim().toLowerCase(), box = $r("#shRes");
+    if (!q) { box.innerHTML = ""; return; }
+    const hits = others.filter(u => !level[u.id] && u.active && `${u.name || ""} ${u.email}`.toLowerCase().includes(q)).slice(0, 6);
+    box.innerHTML = hits.length ? hits.map(u => `<div class="shhit"><div>${who(u)}</div><span class="flex"><select class="in sm" data-sha="${u.id}">${opts("viewer")}</select><button class="btn sm primary" data-shadd="${u.id}">Add</button></span></div>`).join("")
+      : `<div class="shhit small muted">No one else matches. Only people with an account appear here – an admin adds them to the invite list and creates their account in Supabase.</div>`;
+    box.querySelectorAll("[data-shadd]").forEach(b => b.onclick = async () => { const uid = b.dataset.shadd;
+      if (await save(uid, box.querySelector(`[data-sha="${uid}"]`).value)) { $r("#shQ").value = ""; find(); list(); } });
+  };
+  $r("#shQ").oninput = find; list(); setTimeout(() => $r("#shQ").focus(), 50);
 }
 
 /* ---------- profile editor (expandable sections) ---------- */
@@ -151,7 +201,7 @@ function profileEditor() {
   const prio = s6.slice(s6.indexOf('<div class="tablewrap"'), s6.lastIndexOf("</details>"));
   const page = `<div class="card pform">
       ${g ? `<div class="form"><label>Name</label>${inp("name", "Global Monitoring")}</div>` : `<div class="pfrow"><div><label class="slbl">Indication *</label>${inp("indications.0.name", "e.g. Small Cell Lung Cancer")}</div>
-        <div><label class="slbl">Profile name</label>${inp("name", ind.name || "same as the indication")}</div></div>`}
+        <div><label class="slbl">Profile name</label>${inp("name", ind.name || "same as the indication")}</div></div>${suggestBox(p)}`}
       <div style="margin-top:16px">${watchlistSection(p).replace('<div id="sAdv"></div>', `<div id="sAdv"><h4 class="tsh4">Drugs</h4>${s3}<h4 class="tsh4">Companies</h4>${s4}</div>`)}</div>
       <div style="margin-top:18px">${recipientsEditor(p)}</div>
       <div class="small muted" style="margin-top:16px">${IC.globe} Watching ${apiOn.length + webOn.length} sources automatically: ${apiOn.map(a => a.name).join(", ")}${webOn.length ? `, ${webOn.length} news feeds and company newsrooms` : ""}. News checked twice a day (07:30 and 19:30); trial registries, PubMed and FDA labels ${(p.frequencyHours || 12) === 12 ? "twice a day" : "every " + p.frequencyHours + " hours"}.</div>
@@ -196,7 +246,7 @@ function bindEditor() {
   $$("[data-check]").forEach(b => b.onclick = () => checkSource(p.sources[+b.dataset.check], $("#chk" + b.dataset.check)));
   $("#edCancel").onclick = () => { if (confirm("Discard unsaved changes?")) { S.editor = null; rSettings(); } };
   $("#edSave").onclick = () => { S.saveMode = ""; saveProfile(); };
-  bindWatchlist(p, redraw); bindReview(p); bindRecipients(p, redraw);
+  bindWatchlist(p, redraw); bindReview(p); bindRecipients(p, redraw); bindSuggest(p, redraw);
   $$("[data-step]").forEach(b => b.onclick = () => { S.edStep = +b.dataset.step; profileEditor(); window.scrollTo(0, 0); });
 }
 

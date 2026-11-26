@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Database mode test</title></head>
+<body style="font:14px/1.5 system-ui;padding:20px">
+<h1>Database mode – test with an in-memory stand-in for Supabase</h1>
+<p>Loads the real js/store.js and js/cloud.js against a fake Supabase client, then checks save / read / numbering / delete / clear and the first-run copy. No network, no real database.</p>
+<pre id="out">running…</pre>
+<script>
+/* ---------- in-memory stand-in for supabase-js (only what js/cloud.js uses) ---------- */
+window.FAKE = { tables: { records: [], mail_outbox: [], app_users: [{ id: "u1", email: "tester@example.com", name: "tester", role: "admin", active: true }] }, counters: {}, session: { user: { id: "u1", email: "tester@example.com" } } };
+function q(table) {
+  const st = { table, filters: [], op: "select", rng: null, single: false, payload: null, opts: {}, head: false, count: null, order: null };
+  const run = () => {
+    const T = FAKE.tables[table] = FAKE.tables[table] || [];
+    const match = r => st.filters.every(([k, v, kind]) => kind === "in" ? v.includes(r[k]) : String(r[k]) === String(v));
+    if (st.op === "select") {
+      let rows = T.filter(match); if (st.order) rows = rows.slice().sort((a, b) => String(a[st.order]).localeCompare(String(b[st.order])));
+      const count = rows.length; if (st.rng) rows = rows.slice(st.rng[0], st.rng[1] + 1);
+      if (st.head) return { data: null, count, error: null };
+      if (st.single) return { data: rows[0] || null, error: null };
+      return { data: JSON.parse(JSON.stringify(rows)), error: null, count };
+    }
+    if (st.op === "upsert") {
+      const keys = (st.opts.onConflict || "id").split(",");
+      for (const row of [].concat(st.payload)) { const i = T.findIndex(r => keys.every(k => r[k] === row[k]));
+        if (i >= 0) { if (!st.opts.ignoreDuplicates) T[i] = { ...T[i], ...JSON.parse(JSON.stringify(row)) }; } else T.push(JSON.parse(JSON.stringify(row))); }
+      return { data: null, error: null };
+    }
+    if (st.op === "delete") { FAKE.tables[table] = T.filter(r => !match(r)); return { data: null, error: null }; }
+    if (st.op === "update") { T.filter(match).forEach(r => Object.assign(r, st.payload)); return { data: null, error: null }; }
+  };
+  const b = {
+    select(cols, o = {}) { if (st.op === "select") { st.head = !!o.head; } return b; },
+    eq(k, v) { st.filters.push([k, v]); return b; }, in(k, v) { st.filters.push([k, v, "in"]); return b; },
+    order(k) { st.order = k; return b; }, range(a, z) { st.rng = [a, z]; return b; },
+    maybeSingle() { st.single = true; return b; },
+    upsert(p, o = {}) { st.op = "upsert"; st.payload = p; st.opts = o; return b; },
+    delete() { st.op = "delete"; return b; }, update(p) { st.op = "update"; st.payload = p; return b; },
+    then(res, rej) { try { res(run()); } catch (e) { rej(e); } }
+  };
+  return b;
+}
+window.supabase = { createClient: () => ({
+  from: q,
+  rpc: async (name, a) => {
+    if (name === "next_keys") { const n = FAKE.counters[a.p_store] || 1; FAKE.counters[a.p_store] = n + a.n; return { data: n, error: null }; }
+    if (name === "bump_counter") { FAKE.counters[a.p_store] = Math.max(FAKE.counters[a.p_store] || 1, a.p_at_least); return { data: null, error: null }; }
+    return { data: "ok", error: null };
+  },
+  auth: { getSession: async () => ({ data: { session: FAKE.session } }), signOut: async () => ({}), signInWithOtp: async () => ({}), verifyOtp: async () => ({}) }
+}) };
+window.CI_SUPABASE = { url: "https://test-project.supabase.co", anonKey: "test" };
+window.esc = s => String(s ?? "");
+</script>
+<script src="../js/store.js"></script>
+<script>
+/* this browser's own data, before database mode takes over: two profiles and a numbered snapshot */
+/* NOTE: this page shares the browser storage of the dashboard on this address, so it never clears anything:
+   it adds two clearly named test profiles and removes them again at the end */
+window.__local = (async () => { await db.open(); await db.put("profiles", { id: "TEST-A", name: "Test A" }); await db.put("profiles", { id: "TEST-B", name: "Test B" }); })();
+</script>
+<script>
+(async () => {
+  const log = [], ok = (name, cond, extra = "") => log.push(`${cond ? "PASS" : "FAIL"}  ${name}${extra ? "  – " + extra : ""}`);
+  const limit = (p, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timed out: " + what)), 8000))]);
+  try {
+    await window.__local;
+    // database mode starts only now, after this browser already holds its own data (as in real use)
+    await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "../js/cloud.js?t=" + Date.now(); s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    ok("database mode switched on", db.cloud === true && typeof cloudAuthGate === "function");
+    // first sign-in on an empty database: the copy offer appears; press "Copy"
+    const gate = cloudAuthGate();
+    for (let i = 0; i < 50 && !document.querySelector("#cgCopy"); i++) await new Promise(r => setTimeout(r, 100));
+    const copyBtn = document.querySelector("#cgCopy"); ok("empty database offers to copy this browser's data", !!copyBtn);
+    copyBtn && copyBtn.click();
+    ok("sign-in gate lets a member in after the copy", await gate === true);
+    const cp = (await db.all("profiles")).map(p => p.id); ok("copied profiles are in the database", cp.includes("TEST-A") && cp.includes("TEST-B"), `${cp.length} profiles copied`);
+    ok("signed-in person known", window.CI_USER && window.CI_USER.role === "admin");
+    // save, read, update
+    await db.put("profiles", { id: "P-c", name: "NSCLC" });
+    ok("save + read one record", (await db.get("profiles", "P-c")).name === "NSCLC");
+    await db.put("profiles", { id: "P-c", name: "NSCLC v2" });
+    ok("save again updates (no duplicate)", (await db.all("profiles")).filter(p => p.id === "P-c").length === 1 && (await db.get("profiles", "P-c")).name === "NSCLC v2");
+    // settings (meta) helpers
+    await db.setMeta("appSettings", { theme: "clean" });
+    ok("settings saved", (await db.getMeta("appSettings", {})).theme === "clean");
+    const fh = await limit(localDb.get("meta", "folderHandle"), "read folder setting");
+    await limit(db.put("meta", { key: "__testLocal", value: 1 }), "save");   // ordinary settings go to the database …
+    ok("ordinary settings go to the database", FAKE.tables.records.some(r => r.key === "__testLocal"));
+    ok("folder permission is read from the browser, never the database", (await limit(db.get("meta", "folderHandle"), "read folder setting via db")) === fh && !FAKE.tables.records.some(r => r.key === "folderHandle"));
+    // auto-numbered stores
+    const k1 = await db.put("snapshots", { nctId: "NCT1" }), k2 = await db.put("snapshots", { nctId: "NCT2" });
+    const snapMax = Math.max(0, ...(await db.all("snapshots")).filter(r => r.nctId !== "NCT1" && r.nctId !== "NCT2").map(r => Number(r.id)));
+    ok("numbered store continues after the highest number", k1 === snapMax + 1 && k2 === k1 + 1, `${k1}, ${k2} after ${snapMax}`);
+    await db.putMany("snapshots", [{ id: k2 + 100, nctId: "NCT3" }]);
+    const k3 = await db.put("snapshots", { nctId: "NCT4" });
+    ok("numbering jumps past a higher imported number", k3 === k2 + 101, String(k3));
+    // bulk + paging (more than one page of 1000)
+    const raw0 = (await db.all("raw")).length;
+    await db.putMany("raw", Array.from({ length: 2300 }, (_, i) => ({ id: "TESTR" + String(i).padStart(5, "0"), title: "x" })));
+    ok("bulk save and paged read (2,300 more items)", (await db.all("raw")).length === raw0 + 2300, `${raw0} → ${raw0 + 2300}`);
+    ok("byIndex filter", (await db.byIndex("snapshots", "nctId", "NCT2")).length === 1);
+    // delete and clear
+    await db.del("profiles", "P-c"); ok("delete one", (await db.get("profiles", "P-c")) === undefined);
+    const snaps0 = (await db.all("snapshots")).length;
+    await db.clear("raw"); ok("clear a store", (await db.all("raw")).length === 0);
+    ok("other stores untouched by clear", (await db.all("snapshots")).length === snaps0);
+    // access per indication
+    ok("admin is owner of every indication", cloudAccess("TEST-A") === "owner" && cloudAccess("P-global", { kind: "global" }) === "owner");
+    FAKE.tables.app_users.push({ id: "u2", email: "analyst@example.com", name: "analyst", role: "analyst", active: true });
+    await cloudSetShare("TEST-A", "u2", "viewer");
+    ok("share an indication", (await cloudSharing("TEST-A")).some(r => r.user_id === "u2" && r.access === "viewer"));
+    await cloudSetShare("TEST-A", "u2", "editor");
+    ok("change access (no duplicate row)", (await cloudSharing("TEST-A")).filter(r => r.user_id === "u2").map(r => r.access).join() === "editor");
+    ok("members list for the share dialog", (await cloudMembers()).length === 2);
+    const admin = window.CI_USER; window.CI_USER = { id: "u2", role: "analyst" }; await (async () => { window.CI_ACCESS = { "TEST-A": "editor" }; })();
+    ok("analyst: shared → editor, not shared → none, global → viewer",
+      cloudAccess("TEST-A") === "editor" && cloudAccess("TEST-B") === null && cloudAccess("P-global", { kind: "global" }) === "viewer");
+    window.CI_USER = admin;
+    await cloudSetShare("TEST-A", "u2", null);
+    ok("remove access", !(await cloudSharing("TEST-A")).some(r => r.user_id === "u2"));
+  } catch (e) { log.push("ERROR  " + (e.stack || e.message)); }
+  try { await localDb.del("profiles", "TEST-A"); await localDb.del("profiles", "TEST-B"); log.push("(test profiles removed from this browser again)"); } catch (e) { log.push("cleanup: " + e.message); }
+  document.getElementById("out").textContent = log.join("\n");
+  window.__results = log;
+})();
+</script>
+</body></html>

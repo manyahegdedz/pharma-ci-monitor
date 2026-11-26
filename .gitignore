@@ -20,3 +20,6 @@ data/registry/*
 
 # "Run collector" requests from the dashboard (created and removed on this PC)
 data/requests/
+
+# Supabase connection (project address and public key) – each person keeps their own copy
+config/supabase.js

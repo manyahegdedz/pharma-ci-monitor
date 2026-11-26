@@ -12,6 +12,9 @@
 
 /* ---------------- colour themes ---------------- */
 const THEMES = {
+  // default: the same quiet palette as Intelligence 360° (white surfaces, slate ink, one blue accent)
+  clean: { name: "Clean (Intelligence 360°)", hdr: "#17212A", hdrLine: "#2B363F", accent: "#2747A8", hover: "#2F55C4", ink: "#1D3A8A", soft: "#E7ECFA", line: "#C9D4F2", bg: "#F3F5F4",
+    dark: "#1A3480", light: "#8AA4F2", ramp: ["#EEF2FC", "#D6DFF7", "#B4C4EF", "#8AA4E4", "#5E80D4", "#3D5FC4", "#2747A8", "#1A3480"], mark: ["#3D5FC4", "#2747A8"] },
   teal: { name: "Ink & Teal", hdr: "#0e2229", hdrLine: "#1d363d", accent: "#0f766e", hover: "#0d8a80", ink: "#134e48", soft: "#e8f4f2", line: "#b5dbd5", bg: "#f5f7f7",
     dark: "#0b4a45", light: "#5fb3a8", ramp: ["#eef7f6", "#cfe9e5", "#a3d5ce", "#6fbcb2", "#3f9f94", "#1f7f75", "#14635b", "#0c4842"], mark: ["#14a394", "#0f766e"] },
   navy: { name: "Navy & Azure", hdr: "#0d1b31", hdrLine: "#1d2d47", accent: "#2f5fb3", hover: "#3a6dc4", ink: "#1d3f80", soft: "#eef3fb", line: "#c6d4ee", bg: "#f5f6f8",
@@ -19,10 +22,10 @@ const THEMES = {
   indigo: { name: "Graphite & Indigo", hdr: "#18181f", hdrLine: "#2a2a35", accent: "#4f46e5", hover: "#6058ef", ink: "#312e81", soft: "#eff0fe", line: "#c9cbf7", bg: "#f6f6f8",
     dark: "#2e2a8f", light: "#9a96ef", ramp: ["#f1f1fe", "#dedffd", "#c3c4fa", "#a3a2f5", "#7f7bee", "#5f57e2", "#4338ca", "#312e81"], mark: ["#6d66f0", "#4338ca"] }
 };
-const themeKey = () => (S.app && THEMES[S.app.theme]) ? S.app.theme : "teal";
+const themeKey = () => (S.app && THEMES[S.app.theme]) ? S.app.theme : "clean";
 const T = () => THEMES[themeKey()];
 function applyTheme(k) {
-  const t = THEMES[k] || THEMES.teal, r = document.documentElement.style;
+  const t = THEMES[k] || THEMES.clean, r = document.documentElement.style;
   Object.entries({ "--hdr": t.hdr, "--hdr-line": t.hdrLine, "--accent": t.accent, "--accent-hover": t.hover, "--accent-ink": t.ink, "--accent-soft": t.soft, "--accent-line": t.line,
     "--blue": t.accent, "--blue-soft": t.soft, "--bg": t.bg, "--mark-a": t.mark[0], "--mark-b": t.mark[1] }).forEach(([n, v]) => r.setProperty(n, v));
 }
@@ -30,7 +33,7 @@ function applyTheme(k) {
 /* ---------------- chart helpers ---------------- */
 const DCAT = [["Clinical", "Clinical"], ["Regulatory", "Regulatory"], ["BD", "Deals"], ["Commercial", "Commercial"], ["Scientific", "Scientific"], ["Corporate", "Corporate"]];
 const DCOL = { Clinical: "#2a78d6", Regulatory: "#eb6834", BD: "#1baf7a", Commercial: "#eda100", Scientific: "#e87ba4", Corporate: "#008300" };   // fixed order, never re-assigned by rank
-const BAND_COL = { High: "#c0392b", Medium: "#e3a54a", Low: "#c9cfd8" };
+const BAND_COL = { High: "#E8590C", Medium: "#2563EB", Low: "#C9CFD8" };   // High orange, Medium blue, Low grey (summary template)
 const SEQ_ = () => T().ramp;   // one hue, light → dark (follows the theme)
 const GRID = "#e6eaf0", INK2 = "#5b6b80";
 const DAY = 86400000;

@@ -161,8 +161,32 @@ async function folderHandle(ask, change) {
 async function reloadSentLog() {
   await new Promise(res => { const sc = document.createElement("script"); sc.src = "data/sent-log.js?t=" + Date.now(); sc.onload = sc.onerror = () => { sc.remove(); res(); }; document.head.appendChild(sc); });
 }
+/* database mode: every email is stored in mail_outbox.
+   sender "cloud" – stored as queued; the server-side sender delivers it and sets its status
+   sender "pc"    – stored as held; Outlook on this PC sends it (files below) and the row is marked sent
+   Returns true when the database sender handles delivery (no files are written then). */
+async function cloudMailSync() {
+  if (!db.cloud || !window.CI_SB) return false;
+  const sb = window.CI_SB, cloud = mailCfg().sender === "cloud", now = new Date().toISOString(), list = pendingMail();
+  const ids = list.map(x => x.id), rows = {};
+  for (let i = 0; i < ids.length; i += 200) { const { data } = await sb.from("mail_outbox").select("id,status,sent_at,error").in("id", ids.slice(i, i + 200)); (data || []).forEach(r => rows[r.id] = r); }
+  for (const it of list) {
+    const r = rows[it.id];
+    if (!mailStillValid(it)) { S.mailStatus[it.id] = { status: "cancelled", at: now }; if (r && ["held", "queued"].includes(r.status)) await sb.from("mail_outbox").update({ status: "cancelled" }).eq("id", it.id); continue; }
+    if (!r) { await sb.from("mail_outbox").upsert({ id: it.id, kind: it.kind, profile_id: it.profileId || null, event_id: it.eventId || null, to_addrs: it.to, subject: it.subject, html: it.html, status: cloud ? "queued" : "held" }, { onConflict: "id", ignoreDuplicates: true }); continue; }
+    if (r.status === "sent") S.mailStatus[it.id] = { status: "sent", at: r.sent_at || now, via: cloud ? "server" : "Outlook" };
+    else if (r.status === "failed") S.mailStatus[it.id] = { status: "failed", at: now, error: r.error || "" };
+    else if (r.status === "held" && cloud) await sb.from("mail_outbox").update({ status: "queued" }).eq("id", it.id);   // switched to the server sender
+    // Outlook on this PC sent a held email: record it in the database too
+    const L = (window.CI_SENT || {})[it.id]; if (!cloud && r.status === "held" && L && L.status === "sent") await sb.from("mail_outbox").update({ status: "sent", sent_at: L.at || now }).eq("id", it.id);
+  }
+  await db.setMeta("mailStatus", S.mailStatus);
+  if (cloud) S.mailState = { written: true, pending: pendingMail().length, at: now, folder: "database" };
+  return cloud;
+}
 async function flushOutbox(ask) {
   await loadOutbox(); await reloadSentLog();
+  try { if (await cloudMailSync()) return S.mailState; } catch (e) { console.warn("database email queue", e); }
   let h = null; try { h = await folderHandle(ask); } catch { h = null; }
   if (!h) { S.mailState = { written: false, pending: pendingMail().length }; return S.mailState; }
   if (!(S.events || []).length) { S.mailState = { written: true, pending: pendingMail().length, folder: h.name }; return S.mailState; }   // wait until the data is analysed
@@ -247,6 +271,8 @@ function mailSettingsCard() {
   const ms = S.mailState || {}, pend = pendingMail().length;
   return `<div class="card mailcard" style="margin-top:14px"><h3 style="margin:0 0 4px">${IC.mail} Email alerts</h3>
     <p class="small muted" style="margin:0 0 10px">Only High news is emailed, as soon as it is found. Medium and Low are not emailed; they stay in the dashboard feed. <a href="#" id="mailPreview">Preview the High alert email</a></p>
+    ${db.cloud ? `<label class="small" style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><b>Sent by</b><select id="mailSender" class="in sm"><option value="pc"${mailCfg().sender !== "cloud" ? " selected" : ""}>Outlook on this PC (emails are also stored in the database)</option><option value="cloud"${mailCfg().sender === "cloud" ? " selected" : ""}>The database server – works with this PC off (needs the server sender set up)</option></select></label>
+      ${mailCfg().sender === "cloud" ? `<div class="small" style="margin:-4px 0 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="srvMail" class="muted">Checking the server sender…</span><button class="btn sm" id="srvTest">Send a test email to me</button></div>` : ""}` : ""}
     ${ms.written ? "" : `<div class="banner" style="margin-bottom:10px"><button class="btn sm primary" id="mailFolder">Allow sending from this browser</button> <span class="small">One time: pick the <b>pharma-ci-demo</b> folder and choose <b>Allow on every visit</b>.${pend ? ` ${pend} email${pend === 1 ? " is" : "s are"} waiting.` : ""}</span></div>`}
     ${quickRecipients()}${ms.written ? `<div class="small muted" style="margin-top:10px">${IC.check} Sending through Outlook on this PC · folder: <b>${esc(ms.folder || "")}</b> · <a href="#" id="mailChange">Change folder</a></div>` : ""}</div>`;
 }
@@ -256,6 +282,14 @@ function bindMailSettings(rerender) {
   bindQuickRecipients(rerender);
   $("#mailWeekly") && ($("#mailWeekly").onchange = async ev => { S.app.email = { ...mailCfg(), weeklyStyle: ev.target.value }; await db.setMeta("appSettings", S.app); });
   $("#mailPreview") && ($("#mailPreview").onclick = ev => { ev.preventDefault(); previewEmails(); });
+  if ($("#srvMail")) {
+    window.cloudMailStatus().then(st => { const el = $("#srvMail"); if (!el) return;
+      el.innerHTML = `Last 7 days: <b>${st.sent}</b> sent · ${st.queued} waiting${st.failed ? ` · <span class="scwarn">${st.failed} failed</span>` : ""}${st.lastSent ? ` · last sent ${fmtIST(st.lastSent)}` : ""}${st.lastError ? `<div class="scwarn">Last error: ${esc(st.lastError)}</div>` : ""}${st.queued && st.oldestQueued && Date.now() - new Date(st.oldestQueued) > 15 * 60000 ? `<div class="scwarn">Emails have waited over 15 minutes – the server sender may not be set up yet (supabase/README.md, step 6).</div>` : ""}`; })
+      .catch(e => { const el = $("#srvMail"); if (el) el.textContent = "Could not read the email log: " + e.message; });
+    $("#srvTest").onclick = async () => { const me = (window.CI_USER || {}).email; if (!me) return;
+      try { await window.cloudMailTest(me); alert(`Test email queued for ${me}. The server sends it within 5 minutes; this line then shows it as sent (or the error).`); rerender(); } catch (e) { alert("Not queued: " + e.message); } };
+  }
+  $("#mailSender") && ($("#mailSender").onchange = async ev => { S.app.email = { ...mailCfg(), sender: ev.target.value }; await db.setMeta("appSettings", S.app); await flushOutbox(); rerender(); });
   $("#mailChange") && ($("#mailChange").onclick = async ev => { ev.preventDefault(); try { await folderHandle(true, true); await flushOutbox(); } catch (e) { alert("Not changed: " + e.message); } rerender(); });
   $("#mailFolder") && ($("#mailFolder").onclick = async () => { try { await flushOutbox(true); } catch (e) { alert("Not allowed: " + e.message); } rerender(); });
   $("#mailTest") && ($("#mailTest").onclick = async () => { const to = $("#mailTestTo").value.trim(); if (!EMAIL_RX.test(to)) { $("#mailMsg").innerHTML = '<span style="color:#b42318">Enter a valid email address.</span>'; return; }
