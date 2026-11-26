@@ -63,6 +63,8 @@ async function boot() {
     $("#tourBtn").insertAdjacentHTML("beforebegin", `<button type="button" class="who" id="acctBtn" title="Your account" aria-haspopup="dialog"><span class="av">${esc(ini)}</span><span class="nm"><b>${esc(u.name || u.email)}</b></span></button>`);
     $("#acctBtn").onclick = e => { e.stopPropagation(); accountMenu(ini); };
   }
+  // shared database: the server collects on a schedule, so the manual collection buttons are not needed
+  if (db.cloud) ["#runCollector", "#runNow"].forEach(s => { const b = $(s); if (b) b.style.display = "none"; });
   await db.open();
   // shared database: each person sees only the indications shared with them (enforced by the database);
   // only admins create the starter indications, and upgrades are saved only where the person may edit
@@ -107,7 +109,7 @@ async function boot() {
   // each profile follows its own monitoring frequency
   const due = [];
   for (const p of S.profiles.filter(p => p.active)) { const lr = await db.getMeta("lastRun-" + p.id, last); if (!lr || Date.now() - new Date(lr) > (p.frequencyHours || 12) * 3600000) due.push(p); }
-  if (due.length && S.app.autoRun !== false) runNow(due);
+  if (due.length && S.app.autoRun !== false && !db.cloud) runNow(due);   // with the shared database the server collects; opening only shows
 }
 
 async function runNow(only) {
@@ -132,6 +134,7 @@ async function rebuild() {
   S.snaps = {}; snaps.forEach(s => (S.snaps[s.nctId] = S.snaps[s.nctId] || []).push(s));
   S.notes = Object.fromEntries(notes.map(n => [n.eventId, n]));
   S.collector = await db.getMeta("collector", null);
+  S.serverRun = db.cloud ? await db.getMeta("serverRun", null) : null;
   const byNct = Object.fromEntries(trials.map(t => [t.nctId, t]));
   S.events = []; S.discByProfile = {};
   const indProfiles = S.profiles.filter(p => p.kind !== "global" && inScope(p));
@@ -278,7 +281,9 @@ function render() {
   $("#profileSel").value = S.pid;
   const lastB = S.runs[0], col = S.collector;
   const ch = collectorHealth();
-  $("#hstatus").innerHTML = `Last API update: ${lastB ? fmtIST(lastB.finished) : "not run yet"}<br><a href="#/settings/general" class="hcol ${ch.level}" title="${esc(ch.text)} – click for the setup guide">Last collector run: ${col ? fmtIST(col.generatedAt) : "never"}${ch.level === "ok" ? "" : " " + IC.warn}</a>`;
+  const sr = S.serverRun, srOld = sr && Date.now() - new Date(sr.at) > 7 * 3600000;
+  if (db.cloud) $("#hstatus").innerHTML = `<a href="#/settings/general" class="hcol ${!sr || srOld ? "warn" : "ok"}" title="${sr ? `Collected and scored on the server every 3 hours. Last run: ${sr.feeds ? sr.feeds.items : 0} new news items, ${sr.newAlerts || 0} new alerts.` : "The server has not run yet – see supabase/README.md, step 7."}">Last update: ${sr ? fmtIST(sr.at) : "not yet"}${!sr || srOld ? " " + IC.warn : ""}</a>`;
+  else $("#hstatus").innerHTML = `Last API update: ${lastB ? fmtIST(lastB.finished) : "not run yet"}<br><a href="#/settings/general" class="hcol ${ch.level}" title="${esc(ch.text)} – click for the setup guide">Last collector run: ${col ? fmtIST(col.generatedAt) : "never"}${ch.level === "ok" ? "" : " " + IC.warn}</a>`;
   const route = parseRoute();
   renderShell(route); updateBell();
   // one shared filter bar, frozen under the tabs on every data page (not on setup/settings pages)
