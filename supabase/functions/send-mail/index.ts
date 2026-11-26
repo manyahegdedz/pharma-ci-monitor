@@ -12,7 +12,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
-const BATCH = 20, MAX_ATTEMPTS = 3;
+const BATCH = 20, MAX_ATTEMPTS = 3, MAX_AGE_HOURS = 48;
 
 type Mail = { id: string; to_addrs: string[]; subject: string; html: string; attempts: number };
 
@@ -58,6 +58,10 @@ Deno.serve(async req => {
 
   // an email left in "sending" by a crash mid-run is NOT retried automatically (that could send it twice);
   // the dashboard's email log shows it, and an admin can re-queue it (README, step 6)
+
+  // alerts are news: anything that waited more than 48 hours (e.g. before this sender was set up) is not sent late
+  await db.from("mail_outbox").update({ status: "cancelled", error: "expired – waited more than 48 hours, not sent" })
+    .eq("status", "queued").lt("created_at", new Date(Date.now() - MAX_AGE_HOURS * 3600000).toISOString());
 
   const { data: queued, error } = await db.from("mail_outbox").select("id,to_addrs,subject,html,attempts").eq("status", "queued").order("created_at").limit(BATCH);
   if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500 });

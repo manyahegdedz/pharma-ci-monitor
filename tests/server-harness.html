@@ -14,10 +14,10 @@ function fakeQ(table) {
   const run = () => {
     const T = FAKE.tables[table] = FAKE.tables[table] || [];
     const match = r => st.filters.every(([k, v, kind]) => kind === "in" ? v.includes(r[k]) : String(r[k]) === String(v)) && st.neq.every(([k, v]) => String(r[k]) !== String(v)) && st.gte.every(([k, v]) => String(r[k]) >= String(v));
-    if (st.op === "select") { let rows = T.filter(match); if (st.order) rows = rows.slice().sort((a, b) => String(a[st.order]).localeCompare(String(b[st.order])));
+    if (st.op === "select") { let rows = T.filter(match); if (st.order) rows = rows.slice().sort((a, b) => String(a[st.order]) < String(b[st.order]) ? -1 : String(a[st.order]) > String(b[st.order]) ? 1 : 0); if (st.gtF) rows = rows.filter(r => String(r[st.gtF[0]]) > String(st.gtF[1])); if (st.lim) rows = rows.slice(0, st.lim);
       const count = rows.length; if (st.rng) rows = rows.slice(st.rng[0], st.rng[1] + 1); if (st.head) return { data: null, count, error: null };
       if (st.single) return { data: rows[0] || null, error: null }; return { data: JSON.parse(JSON.stringify(rows)), error: null, count }; }
-    if (st.op === "upsert") { const keys = (st.opts.onConflict || "id").split(",");
+    if (st.op === "upsert") { const keys = (st.opts.onConflict || "id").split(","); { const seen = new Set(); for (const row of [].concat(st.payload)) { const k = keys.map(x => row[x]).join("|"); if (seen.has(k) && !st.opts.ignoreDuplicates) return { data: null, error: { message: "ON CONFLICT DO UPDATE command cannot affect row a second time" } }; seen.add(k); } }
       for (const row of [].concat(st.payload)) { const i = T.findIndex(r => keys.every(k => r[k] === row[k]));
         if (i >= 0) { if (!st.opts.ignoreDuplicates) T[i] = { ...T[i], ...JSON.parse(JSON.stringify(row)) }; } else T.push(JSON.parse(JSON.stringify(row))); }
       return { data: null, error: null }; }
@@ -26,8 +26,8 @@ function fakeQ(table) {
     if (st.op === "update") { T.filter(match).forEach(r => Object.assign(r, st.payload)); return { data: null, error: null }; }
   };
   const b = { select(c, o = {}) { if (st.op === "select") st.head = !!o.head; return b; }, eq(k, v) { st.filters.push([k, v]); return b; }, in(k, v) { st.filters.push([k, v, "in"]); return b; },
-    neq(k, v) { st.neq.push([k, v]); return b; }, gte(k, v) { st.gte.push([k, v]); return b; }, lt() { return b; }, limit() { return b; },
-    order(k) { st.order = k; return b; }, range(a, z) { st.rng = [a, z]; return b; }, maybeSingle() { st.single = true; return b; },
+    neq(k, v) { st.neq.push([k, v]); return b; }, gte(k, v) { st.gte.push([k, v]); return b; }, lt() { return b; }, limit(n) { st.lim = n; return b; },
+    order(k) { st.order = k; return b; }, gt(k, v) { st.gtF = [k, v]; return b; }, range(a, z) { st.rng = [a, z]; return b; }, maybeSingle() { st.single = true; return b; },
     upsert(p, o = {}) { st.op = "upsert"; st.payload = p; st.opts = o; return b; }, insert(p) { st.op = "insert"; st.payload = p; return b; },
     delete() { st.op = "delete"; return b; }, update(p) { st.op = "update"; st.payload = p; return b; },
     then(res, rej) { try { res(run()); } catch (e) { rej(e); } } };
@@ -100,7 +100,7 @@ window.TEST_FETCH = async url => { window.FETCHED = (window.FETCHED || 0) + 1; r
     ok("test item scored by the dashboard's rules", ev.length > 0, ev.map(e => `${e.profileName}: ${e.band}`).join("; "));
     const mails = FAKE.tables.mail_outbox;
     out(`new alerts: ${r1.newAlerts}; emails in the database queue: ${mails.length} (${[...new Set(mails.map(m => m.status))].join(", ")})`);
-    ok("High alerts queued as emails (held for Outlook, as Settings says)", ev.some(e => e.band === "High") ? mails.length > 0 && mails.every(m => m.status === "held") : true,
+    ok("High alerts queued as emails for the database server", ev.some(e => e.band === "High") ? mails.length > 0 && mails.every(m => m.status === "queued") : true,
       ev.some(e => e.band === "High") ? mails.map(m => m.subject).slice(0, 2).join(" | ") : "no High item in this data – check skipped");
     ok("run summary saved", !!FAKE.tables.records.find(r => r.store === "meta" && r.key === "serverRun"));
 

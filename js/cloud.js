@@ -23,12 +23,18 @@
   const num = k => (/^\d+$/.test(String(k)) ? Number(k) : k);
   const fail = (what, error) => { if (error) { console.error("Database:", what, error); throw new Error(`Database ${what}: ${error.message || error}`); } };
 
+  // large records (full trial records, snapshots, article text) are read in smaller pages
+  const PAGE_OF = { trials: 200, snapshots: 200, raw: 300, labels: 100 };
   async function allOf(store) {
-    const out = [];
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await sb.from("records").select("value").eq("store", store).order("key").range(from, from + PAGE - 1);
+    // pages follow the key ("after the last key read") – each page costs the same, however far in
+    const out = [], size = PAGE_OF[store] || PAGE; let last = null;
+    for (;;) {
+      let q = sb.from("records").select("key,value").eq("store", store).order("key").limit(size);
+      if (last !== null) q = q.gt("key", last);
+      const { data, error } = await q;
       fail(`read ${store}`, error); out.push(...data.map(r => r.value));
-      if (data.length < PAGE) return out;
+      if (data.length < size) return out;
+      last = data[data.length - 1].key;
     }
   }
   /* give records without a key a number (auto-numbered stores), keep the counter ahead of numbers already present */
@@ -51,7 +57,10 @@
     const now = new Date().toISOString(), MAXB = 1000000;
     let batch = [], bytes = 0;
     const send = async () => { if (!batch.length) return; const { error } = await sb.from("records").upsert(batch, { onConflict: "store,key" }); fail(`save ${store}`, error); batch = []; bytes = 0; };
-    for (const v of vals) {
+    // the same key twice in one save (e.g. an alert shared by two indications): the last one wins, as in the
+    // browser's own storage – the database refuses a batch that touches one row twice
+    const uniq = [...new Map(vals.map(v => [keyOf(store, v), v])).values()];
+    for (const v of uniq) {
       const row = { store, key: keyOf(store, v), value: v, updated_at: now }, n = JSON.stringify(v).length;
       if (batch.length && (batch.length >= CHUNK || bytes + n > MAXB)) await send();
       batch.push(row); bytes += n;
