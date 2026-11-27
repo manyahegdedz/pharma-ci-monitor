@@ -85,7 +85,7 @@ async function ctiMap(el, sites, valueOf) {
 /* ---------- shared UI pieces ---------- */
 function ctiDatasetBar(ds) {
   if (!ds) return "";
-  return `<div class="cti-dsbar small"><span><b>Dataset:</b> ${esc(ds.label)} · ${ctiFmt(ds.trials.length)} trials · ${ctiFmt(ds.sites.length)} site records</span>
+  return `<div class="cti-dsbar small"><span><b>Dataset:</b> ${esc(ds.label)} · ${ctiFmt(ds.trials.length)} trials${ds.noSites || ds.piKey ? "" : ` · ${ctiFmt(ds.sites.length)} site records`}</span>
     <span class="muted">ClinicalTrials.gov, loaded ${esc(fmtIST(ds.loadedAt))}${ds.truncated ? ` · <span class="scwarn" title="ClinicalTrials.gov did not return every matching study; it is tried again at the next refresh">only ${ctiFmt(ds.trials.length)} of ${ctiFmt(ds.totalAvailable)} matching studies</span>` : ""}</span></div>`;
 }
 async function ctiRunLoad(scope) {

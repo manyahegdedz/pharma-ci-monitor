@@ -6,7 +6,7 @@
    Intelligence 360° pages and are linked from here. Priority companies: Bristol Myers Squibb and
    Boehringer Ingelheim by default; more can be added (meta "pi-priority").
    Every record is real (the prototype's demonstration data is not used):
-     programmes      ← Trials Intelligence dataset (ClinicalTrials.gov, watchlist indications): lead sponsor × drug × indication
+     programmes      ← ClinicalTrials.gov, the prototype’s 29 indications, priority companies + named competitors (PI_IND, piReady): lead sponsor × drug × indication
      targets / MoA   ← watchlist assets (Monitoring Setup); otherwise biomarkers named in the trial record
      developments    ← trial starts and stops in CT.gov + the monitor's analysed news
      approvals/deals ← the monitor's analysed news (regulatory decisions, deals with their stated terms)
@@ -154,7 +154,8 @@ const hubInRange = (date, days) => { if (!date) return false;
   return Date.now() - new Date(date) <= days * 864e5 && new Date(date) <= Date.now() + 864e5; };
 const hubTAs = (d, pid) => [...new Set(d.assets.filter(a => a.developer === pid && a.isActive).map(a => a.ta))];
 const hubLead = (P, ind) => P.filter(a => a.indication === ind).reduce((m, a) => !m || hubPi(a.phase) > hubPi(m.phase) ? a : m, null);
-const hubCompetitors = (d, pid) => { const conf = d.watchCos.filter(c => c !== pid); return conf.length ? conf : hubRelevance(d, pid, {}).slice(0, 8).map(r => r.company); };
+const hubCompetitors = (d, pid) => { if (d.piComps) return d.piComps[pid] && d.piComps[pid].length ? d.piComps[pid] : hubRelevance(d, pid, {}).slice(0, 8).map(r => r.company);
+  const conf = d.watchCos.filter(c => c !== pid); return conf.length ? conf : hubRelevance(d, pid, {}).slice(0, 8).map(r => r.company); };
 
 /* ---------- competitor relevance (prototype formula) ---------- */
 function hubRelevance(d, pid, opt) {
@@ -258,21 +259,112 @@ const PI_PRIO_DEFAULT = ["Bristol Myers Squibb", "Boehringer Ingelheim"];
 async function piPrioList(force) { if (force || !S.piPrio) { const v = await db.getMeta("pi-priority", null); S.piPrio = Array.isArray(v) && v.length ? v : PI_PRIO_DEFAULT.slice(); } return S.piPrio; }
 const piDevOf = (d, name) => d.developers.find(x => hubSameCo(x, name)) || "";
 const PI_HUB_TABS = ["priority", "bench", "radar"];
+
+/* ---------- the prototype's scope: its therapeutic areas and indications, and each priority company's named competitors ----------
+   The priority-company views use this scope – not the watchlist and not the indication selected at the top.
+   [indication, therapeutic area, ClinicalTrials.gov condition search, rule that assigns a trial to the indication] */
+const PI_IND = [
+  ["NSCLC", "Oncology", '"non-small cell lung cancer"', /non[- ]?small[- ]?cell lung|\bnsclc\b/i],
+  ["RCC", "Oncology", '"renal cell carcinoma"', /renal cell|\brcc\b|kidney cancer/i],
+  ["Melanoma", "Oncology", "melanoma", /melanoma/i],
+  ["Colorectal cancer", "Oncology", '"colorectal cancer"', /colorectal|colon (cancer|carcinoma|adenocarcinoma)|rectal (cancer|carcinoma)|\bcrc\b/i],
+  ["Breast cancer", "Oncology", '"breast cancer"', /breast (cancer|neoplasm|carcinoma|tumou?r)|\btnbc\b/i],
+  ["Prostate cancer", "Oncology", '"prostate cancer"', /prostat(e|ic) (cancer|neoplasm|carcinoma|adenocarcinoma)|\bm?crpc\b|\bmhspc\b/i],
+  ["HCC", "Oncology", '"hepatocellular carcinoma"', /hepatocellular|\bhcc\b/i],
+  ["AML", "Hematology", '"acute myeloid leukemia"', /acute myeloid|acute myelogenous|\baml\b/i],
+  ["MDS", "Hematology", '"myelodysplastic syndromes"', /myelodysplastic|\bmds\b/i],
+  ["Lymphoma (DLBCL)", "Hematology", '"diffuse large B-cell lymphoma"', /diffuse large b[- ]?cell|\bdlbcl\b/i],
+  ["RRMM", "Multiple Myeloma", '"multiple myeloma"', null],          // myeloma trials are split by line of therapy below
+  ["NDMM", "Multiple Myeloma", null, null],
+  ["Heart failure", "Cardiovascular", '"heart failure"', /heart failure|\bhfr?ef\b|\bhfpef\b/i],
+  ["Hypertrophic cardiomyopathy", "Cardiovascular", '"hypertrophic cardiomyopathy"', /hypertrophic cardiomyopathy|\bo?hcm\b/i],
+  ["Thrombosis prevention", "Cardiovascular", "thrombosis OR thromboembolism", /thrombosis|thromboembolism|\bvte\b|\bdvt\b|stroke prevention|anticoagula/i],
+  ["Lp(a) / ASCVD", "Cardiovascular", '"lipoprotein(a)" OR "atherosclerotic cardiovascular disease"', /lipoprotein\s*\(a\)|\blp\(a\)|atherosclerotic cardiovascular|\bascvd\b/i],
+  ["Generalized pustular psoriasis", "Immunology", '"generalized pustular psoriasis"', /generali[sz]ed pustular psoriasis|\bgpp\b/i],
+  ["Psoriasis", "Immunology", "psoriasis", /psoriasis(?! arthritis)/i],
+  ["Ulcerative colitis", "Immunology", '"ulcerative colitis"', /ulcerative colitis/i],
+  ["SLE", "Immunology", '"systemic lupus erythematosus"', /systemic lupus|\bsle\b/i],
+  ["Schizophrenia", "Neuroscience", "schizophrenia", /schizophren/i],
+  ["Alzheimer's disease", "Neuroscience", '"alzheimer disease"', /alzheimer/i],
+  ["CKD", "Renal", '"chronic kidney disease"', /chronic kidney disease|\bckd\b|diabetic kidney disease|diabetic nephropathy/i],
+  ["Type 2 diabetes", "Metabolic Diseases", '"type 2 diabetes"', /type 2 diabetes|type ii diabetes|\bt2dm?\b/i],
+  ["Obesity", "Obesity", "obesity", /obes|overweight/i],
+  ["MASH", "MASH", 'MASH OR NASH OR "steatohepatitis"', /\bmash\b|\bnash\b|steatohepatitis/i],
+  ["COPD", "Respiratory", "COPD", /\bcopd\b|chronic obstructive pulmonary/i],
+  ["Bronchiectasis", "Respiratory", "bronchiectasis", /bronchiectasis/i],
+  ["IPF", "Fibrosis and IPF", '"idiopathic pulmonary fibrosis"', /idiopathic pulmonary fibrosis|\bipf\b/i],
+  ["PPF", "Fibrosis and IPF", '"progressive pulmonary fibrosis" OR "interstitial lung disease"', /progressive (pulmonary fibrosis|fibrosing)|\bppf\b|interstitial lung disease/i]];
+const PI_MM_LINE = t => { const x = `${t.title} ${t.officialTitle} ${t.conditions.join(" ")}`;
+  return /relapsed|refractory|\brrmm\b|previously treated|prior (lines?|therap)/i.test(x) ? "RRMM" : /newly diagnosed|\bndmm\b|transplant[- ](eligible|ineligible)|front[- ]?line|first[- ]line|induction/i.test(x) ? "NDMM" : "Multiple myeloma – line not stated"; };
+/* named competitors per priority company, from the prototype's project brief (ClinicalTrials.gov lead-sponsor names) */
+const PI_COMPETITORS = {
+  "Bristol Myers Squibb": ["Merck Sharp & Dohme", "Hoffmann-La Roche", "Genentech", "Janssen", "Pfizer", "AbbVie", "Gilead Sciences", "AstraZeneca", "Sanofi", "Novartis"],
+  "Boehringer Ingelheim": ["Eli Lilly", "Novo Nordisk", "AstraZeneca", "Amgen", "Bayer", "Hoffmann-La Roche", "Genentech", "Novartis", "Merck Sharp & Dohme"] };
+const PI_CT_NAME = n => hubSameCo(n, "Bristol Myers Squibb") ? "Bristol-Myers Squibb" : n;   // the sponsor name as ClinicalTrials.gov writes it
+function piScope(prio) {
+  const sponsors = [...new Set([...prio.map(PI_CT_NAME), ...prio.flatMap(p => PI_COMPETITORS[Object.keys(PI_COMPETITORS).find(k => hubSameCo(k, p))] || [])])].sort();
+  return { cond: PI_IND.filter(x => x[2]).map(x => x[2]).join(" OR "), spons: sponsors.map(s => `"${s}"`).join(" OR "), studyType: "INTERVENTIONAL", statuses: [], phases: [], max: 100000, sponsors };
+}
+/* assign each trial to the first of the prototype's indications its conditions name (title as a fallback); trials outside them are dropped */
+function piTag(ds) {
+  const keep = [];
+  for (const t of ds.trials) {
+    let ind = null;
+    for (const c of [...t.conditions, t.title || ""]) {
+      if (/myeloma/i.test(c)) { ind = PI_MM_LINE(t); break; }
+      const hit = PI_IND.find(x => x[3] && x[3].test(c)); if (hit) { ind = hit[0]; break; }
+    }
+    if (!ind) continue;
+    const ta = (PI_IND.find(x => x[0] === ind) || [, "Multiple Myeloma"])[1];
+    keep.push({ ...t, diseasesOrig: t.diseases, diseases: [ind], diseaseSource: "MeSH-independent: prototype indication list", tas: [ta] });
+  }
+  // site records are not used by these views and big-pharma trials list hundreds each (close to a million in all), so they are not kept;
+  // each trial keeps its own site count and countries
+  return { ...ds, trials: keep, sites: [], dropped: ds.trials.length - keep.length };
+}
+let PI_LOADING = null;
+/* the priority-company data: loaded automatically, cached in this browser, refreshed when older than a day */
+async function piReady(prio) {
+  const sc = piScope(prio), key = "pi:" + CTI.scopeKey(sc) + "|" + sc.spons;
+  let ds = S.piDs && S.piDs.piKey === key ? S.piDs : null;
+  if (!ds) { try { const c = await ctiIdb.get("pi-dataset"); if (c && c.piKey === key) ds = c; } catch { } }
+  const stale = !ds || Date.now() - new Date(ds.loadedAt) > CTI_REFRESH_H * 3600000;
+  const load = () => PI_LOADING || (PI_LOADING = (async () => {
+    const out = h => { const el = $("#piProg"); if (el) el.innerHTML = h; };
+    try {
+      const raw = await CTI.load(sc, (n, total) => out(`<div class="cti-progress"><i style="width:${total ? Math.min(100, 100 * n / total) : 10}%"></i></div>Loaded ${ctiFmt(n)}${total != null ? ` of ${ctiFmt(total)}` : ""} studies…`));
+      if (!raw.trials.length) { out(`<span class="scwarn">ClinicalTrials.gov returned no studies${raw.errors.length ? " (" + esc(raw.errors[0]) + ")" : ""}.</span>`); return null; }
+      const tagged = piTag(raw); tagged.piKey = key; tagged.noSites = true;
+      tagged.label = `Prototype scope: ${PI_IND.length} indications in ${new Set(PI_IND.map(x => x[1])).size} therapeutic areas · ${sc.sponsors.length} companies (priority companies and their named competitors) · all interventional studies, any status`;
+      try { await ctiIdb.set("pi-dataset", tagged); } catch (e) { console.warn("cache", e); }
+      S.piDs = tagged; S.hubCache = null; return tagged;
+    } catch (e) { out(`<span class="pill v-bad">Not loaded</span> ClinicalTrials.gov could not be reached (${esc(e.message)}). It will be tried again next time this page opens.`); return null; }
+    finally { PI_LOADING = null; }
+  })());
+  if (ds) { S.piDs = ds; if (stale) load().then(x => { if (x && /^#\/pi360\//.test(location.hash)) render(); }); return ds; }
+  $("#main").innerHTML = `<h2>Priority companies</h2><div class="card"><b>Loading ClinicalTrials.gov data for the priority companies</b><p class="small muted" style="margin:6px 0">${esc(prio.join(", "))} and their named competitors, across the ${PI_IND.length} indications of the prototype (${esc([...new Set(PI_IND.map(x => x[1]))].join(", "))}). The first load takes about a minute; after that it opens at once and refreshes itself daily.</p><div id="piProg" class="small"></div></div>`;
+  return load();
+}
 async function piHubPage(tab) {
   ctiKillCharts(); $("#main").innerHTML = `<div class="small muted">Loading…</div>`;
-  const ds = await ctiReady("Priority companies"), st = hubS();   // same automatic watchlist data as Trials Intelligence
+  await ctiData();   // sponsor mapping and saved settings (no trial data is taken from the watchlist)
+  const list = await piPrioList(), st = hubS();
+  const ds = await piReady(list);
   if (!ds) return;
-  const d = hubBuild(ds), list = await piPrioList();
+  const d = hubBuild(ds);
+  // competitors: the prototype's named competitors for BMS and Boehringer Ingelheim; overlap-based for companies added later
+  d.piComps = {}; for (const p of list) { const k = Object.keys(PI_COMPETITORS).find(x => hubSameCo(x, p)); const dev = piDevOf(d, PI_CT_NAME(p)); if (k && dev) d.piComps[dev] = [...new Set(PI_COMPETITORS[k].map(n => piDevOf(d, n)).filter(c => c && c !== dev))]; }
+  d.watchCos = [...new Set(Object.values(d.piComps).flat())];
   st._prio = list.map(n => ({ name: n, dev: piDevOf(d, n), fixed: PI_PRIO_DEFAULT.some(x => hubSameCo(x, n)) }));
   if (!st.pid || !st._prio.some(p => p.dev === st.pid)) { st.pid = (st._prio.find(p => p.dev) || {}).dev || ""; st.comps = null; }
   if (!st.pid) {
-    $("#main").innerHTML = `<h2>Priority companies</h2>${ctiDatasetBar(ds)}<div class="card"><b>None of the priority companies has drug programmes on ClinicalTrials.gov in your watchlist indications.</b><p class="small muted" style="margin:6px 0 0">Priority companies: ${esc(list.join(", "))}. Add an indication they work in to a monitoring profile, or add another company.</p><div style="margin-top:10px"><button class="btn" id="piAdd">+ Add a company</button></div></div>`;
+    $("#main").innerHTML = `<h2>Priority companies</h2>${ctiDatasetBar(ds)}<div class="card"><b>None of the priority companies has drug programmes on ClinicalTrials.gov in the prototype's indications.</b><p class="small muted" style="margin:6px 0 0">Priority companies: ${esc(list.join(", "))}. Add another company.</p><div style="margin-top:10px"><button class="btn" id="piAdd">+ Add a company</button></div></div>`;
     $("#piAdd").onclick = () => piAddCompany(d, tab); return;
   }
   return ({ priority: piWorkspace, bench: hubBench, radar: hubRadarPage }[tab] || piWorkspace)(d, ds, st);
 }
 function piPicker(d, st) {
-  return `<label class="cti-fl inline">Priority company<select class="in" id="hubPid" style="min-width:240px">${st._prio.map(p => `<option value="${esc(p.dev)}" ${p.dev && p.dev === st.pid ? "selected" : ""} ${p.dev ? "" : "disabled"}>${esc(p.name)}${p.dev ? "" : " – no programmes in watchlist indications"}</option>`).join("")}</select></label>
+  return `<label class="cti-fl inline">Priority company<select class="in" id="hubPid" style="min-width:240px">${st._prio.map(p => `<option value="${esc(p.dev)}" ${p.dev && p.dev === st.pid ? "selected" : ""} ${p.dev ? "" : "disabled"}>${esc(p.name)}${p.dev ? "" : " – no programmes in these indications"}</option>`).join("")}</select></label>
     <label class="cti-fl inline">Period<select class="in sm" id="hubDays">${[[90, "Last 3 months"], [180, "Last 6 months"], [365, "Last 12 months"], [730, "Last 2 years"], ["custom", "Custom range…"]].map(([v, l]) => `<option value="${v}" ${String(st.days) === String(v) ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     ${st.days === "custom" ? `<label class="cti-fl inline">From<input class="in sm" type="date" id="hubFrom" value="${esc(st.from || "")}"></label><label class="cti-fl inline">To<input class="in sm" type="date" id="hubTo" value="${esc(st.to || "")}"></label>` : ""}
     <span class="flex" style="gap:6px;align-items:flex-end"><button class="btn" id="piAdd">+ Add a company</button>${st._prio.some(p => p.dev === st.pid && !p.fixed) ? '<button class="btn ghost" id="piDel">Remove from priority list</button>' : ""}</span>`;
@@ -289,25 +381,32 @@ function piBindPicker(st, tab) {
     const list = (await piPrioList(true)).filter(n => n !== p.name); await db.setMeta("pi-priority", list); S.piPrio = list; st.pid = ""; piHubPage(tab);
   };
 }
-// Add a company: any industry sponsor with drug programmes in the watchlist indications (the only companies there is real data for)
+// Add a company: any company name; its ClinicalTrials.gov trials in the prototype's indications are then loaded automatically
 function piAddCompany(d, tab) {
   if (!d) return;
   const have = (S.piPrio || []).map(n => piDevOf(d, n)), ranked = hubRankDevs(d).filter(c => !have.includes(c));
-  const watch = d.watchCos.filter(c => ranked.includes(c));
+  const watch = d.watchCos.filter(c => ranked.includes(c));   // the named competitors already in the data
   const m = modalShell("tags", `<div class="cim-title">Add a priority company</div>`,
-    `<p class="small muted" style="margin-top:0">Pick an industry sponsor with drug programmes on ClinicalTrials.gov in your watchlist indications. A company outside those indications has no data here yet: add one of its indications to a monitoring profile first.</p>
+    `<p class="small muted" style="margin-top:0">Type the company’s name as ClinicalTrials.gov writes the lead sponsor (for example “Amgen” or “Takeda”). Its trials in the prototype’s ${PI_IND.length} indications are loaded automatically.</p>
     <div class="form"><label>Company</label><input class="in" id="piCo" list="piCoList" placeholder="Start typing a company name" autocomplete="off">
       <datalist id="piCoList">${[...watch, ...ranked.filter(c => !watch.includes(c))].slice(0, 400).map(c => `<option value="${esc(c)}">`).join("")}</datalist>
-      <label></label><div class="small muted">${watch.length ? `On your watchlists: ${esc(watch.slice(0, 12).map(hubShort).join(", "))}${watch.length > 12 ? "…" : ""}` : ""}</div>
+      <label></label><div class="small muted">${watch.length ? `Named competitors already loaded: ${esc(watch.slice(0, 12).map(hubShort).join(", "))}${watch.length > 12 ? "…" : ""}` : ""}</div>
       <label></label><div class="flex"><button class="btn primary" id="piCoSave">Add</button><span id="piCoMsg" class="small"></span></div></div>`, "");
   const root = m.querySelector ? m : document;
   root.querySelector("#piCo").focus();
   root.querySelector("#piCoSave").onclick = async () => {
     const v = root.querySelector("#piCo").value.trim(), dev = d.developers.find(c => c.toLowerCase() === v.toLowerCase()) || piDevOf(d, v), msg = root.querySelector("#piCoMsg");
     if (!v) { msg.innerHTML = '<span class="scwarn">Type or pick a company.</span>'; return; }
-    if (!dev) { msg.innerHTML = '<span class="scwarn">No drug programmes for this company in your watchlist indications.</span>'; return; }
-    const list = await piPrioList(true); if (list.some(n => hubSameCo(n, dev))) { msg.textContent = "Already a priority company."; return; }
-    const next = [...list, dev]; await db.setMeta("pi-priority", next); S.piPrio = next; hubS().pid = dev; hubS().comps = null; closePops(); piHubPage(tab);
+    const name = dev || v, list = await piPrioList(true);
+    if (list.some(n => hubSameCo(n, name))) { msg.textContent = "Already a priority company."; return; }
+    if (!dev) {   // not in the loaded data yet: check ClinicalTrials.gov before adding
+      msg.textContent = "Checking ClinicalTrials.gov…";
+      try { const u = new URL("https://clinicaltrials.gov/api/v2/studies"); u.searchParams.set("query.spons", `"${name}"`); u.searchParams.set("query.cond", piScope([]).cond); u.searchParams.set("filter.advanced", "AREA[StudyType]INTERVENTIONAL"); u.searchParams.set("countTotal", "true"); u.searchParams.set("pageSize", "1");
+        const j = await (await fetch(u)).json(); if (!j.totalCount) { msg.innerHTML = `<span class="scwarn">ClinicalTrials.gov has no interventional trials sponsored by “${esc(name)}” in these indications. Check the spelling of the sponsor name.</span>`; return; }
+        msg.textContent = `${ctiFmt(j.totalCount)} trials found – adding and loading them…`;
+      } catch (e) { msg.innerHTML = `<span class="scwarn">ClinicalTrials.gov could not be reached (${esc(e.message)}).</span>`; return; }
+    }
+    const next = [...list, name]; await db.setMeta("pi-priority", next); S.piPrio = next; hubS().pid = ""; hubS().comps = null; closePops(); piHubPage(tab);
   };
 }
 
@@ -399,7 +498,7 @@ async function hubBench(d, ds, st) {
   const rows = ALL.slice().sort((a, b) => (a.developer === pid ? 0 : 1) - (b.developer === pid ? 0 : 1) || a.developer.localeCompare(b.developer) || hubPi(b.phase) - hubPi(a.phase));
   const mix = arr => { const n = arr.length || 1; return `<div class="pi-mix">${HUB_PH.map((p, i) => { const k = arr.filter(a => a.phase === p).length; return k ? `<span style="width:${k / n * 100}%;background:var(--pi-ph${i})" title="${esc(p)}: ${k}"></span>` : ""; }).join("")}</div>`; };
   const scope = `${hubShort(pid)} versus ${comps.length ? comps.map(hubShort).join(", ") : "no competitors selected"} · scope: ${st.ind || st.ta || "all indications of " + hubShort(pid)}${minIdx ? " · " + HUB_MINPH.find(x => x[2] === minIdx)[1].toLowerCase() : ""}${st.disc ? " · discontinued included" : ""} · ${ALL.length} programmes`;
-  $("#main").innerHTML = `<h2>Competitor benchmarking</h2><p class="lead">The priority company against the competitors that overlap most with its pipeline, indication by indication. A programme is one drug in one indication; programmes come from ClinicalTrials.gov in your watchlist indications. Counts describe the data; they do not rank companies.</p>${ctiDatasetBar(ds)}
+  $("#main").innerHTML = `<h2>Competitor benchmarking</h2><p class="lead">The priority company against the competitors that overlap most with its pipeline, indication by indication. A programme is one drug in one indication; programmes come from ClinicalTrials.gov across the prototype’s indications. Counts describe the data; they do not rank companies.</p>${ctiDatasetBar(ds)}
     <div class="card"><div class="flex" style="gap:10px;flex-wrap:wrap;align-items:flex-end">${piPicker(d, st)}<label class="cti-fl inline">Therapeutic area<select class="in sm" id="hubTa"><option value="">All</option>${hubTAs(d, pid).map(t => `<option ${t === st.ta ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
       <label class="cti-fl inline">Indication<select class="in sm" id="hubInd" style="max-width:260px"><option value="">All</option>${[...new Set(d.assets.filter(a => a.developer === pid && a.isActive && (!st.ta || a.ta === st.ta)).map(a => a.indication))].sort().map(i => `<option ${i === st.ind ? "selected" : ""}>${esc(i)}</option>`).join("")}</select></label>
       <label class="cti-fl inline">Development phase<select class="in sm" id="hubMinPh">${HUB_MINPH.map(([v, l]) => `<option value="${v}" ${(st.minPh || "0") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
