@@ -178,14 +178,15 @@ function pi360Hash() {
    early-stage samples) and the technical pages (data operations, architecture) are left out. */
 const PI_TABS = [["main", "Overview", "dashboard"], ["companies", "Companies"], ["assets", "Drugs"], ["trials", "Trials"], ["tas", "Therapy areas"], ["modalities", "Modalities"],
   ["evidence", "Evidence"], ["regulatory", "Regulatory"], ["news", "News"], ["deals", "Deals"], ["graph", "Graph"], ["assistant", "Assistant"], ["reports", "Reports"]];
-function pPi360(key = "main") {
+async function pPi360(key = "main") {
+  if (!S.piPrio && typeof piPrioList === "function") { try { await piPrioList(); } catch (e) { } }   // Intelligence 360° covers the priority companies (BMS, BI + added)
   const sect = (PI_TABS.find(t => t[0] === key) || PI_TABS[0]), target = pi360Hash() || "#" + (sect[2] || sect[0]);
   const fr = $("#pi360frame");
   if (fr && fr.contentWindow) {   // already open: just switch its section, no reload
     try { if (fr.contentWindow.location.hash !== target) fr.contentWindow.location.hash = target.slice(1); } catch (e) { fr.contentWindow.postMessage({ pi360Go: target.slice(1) }, "*"); }   // opened from a folder: ask by message
     return sizePi360();
   }
-  $("#main").innerHTML = `<iframe id="pi360frame" src="pi360/index.html?v=20261127f&embed=1${target}" title="Intelligence 360°" style="display:block;width:100%;border:0;background:transparent"></iframe>`;
+  $("#main").innerHTML = `<iframe id="pi360frame" src="pi360/index.html?v=20261127g&embed=1${target}" title="Intelligence 360°" style="display:block;width:100%;border:0;background:transparent"></iframe>`;
   sizePi360();
 }
 /* the page fills the space under the tab bar; it scrolls inside, so the dashboard page itself does not */

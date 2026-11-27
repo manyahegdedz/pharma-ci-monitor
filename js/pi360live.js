@@ -39,6 +39,14 @@ function pi360Live(w) {
     const co = coMap.get(id); co.profiles.push(p.name); co.tas = uniqA([...co.tas, ...(p.therapyAreas || []).map(taId)]);
     [c.name, ...(c.aliases || []), ...(c.previousNames || []), ...(c.subsidiaries || [])].forEach(n => n && coByName.set(lc(n), id));
   }
+  // Intelligence 360° covers only the priority companies: Bristol Myers Squibb and Boehringer Ingelheim, plus any company added under
+  // Intelligence 360° › Priority companies (meta "pi-priority"). Other companies, their drugs, trials and news are left out.
+  const focus = (S.piPrio && S.piPrio.length ? S.piPrio : (typeof PI_PRIO_DEFAULT !== "undefined" ? PI_PRIO_DEFAULT : ["Bristol Myers Squibb", "Boehringer Ingelheim"]));
+  const sameName = (a, b) => typeof hubSameCo === "function" ? hubSameCo(a, b) : lc(a) === lc(b);
+  for (const f of focus) if (![...coMap.values()].some(c => [c.name, ...c.aliases].some(n => sameName(n, f)))) {   // added from ClinicalTrials.gov, not on a watchlist
+    const id = slug(f); coMap.set(id, { id, name: f, short: f, aliases: [], kind: "Priority company", hq: "", country: "", founded: "", listing: "", tickers: [], web: "", tas: [], modfocus: [], model: "", desc: "", leaders: [], src: [], strategy: [], subs: [], v: "R", profiles: [] }); coByName.set(lc(f), id); }
+  for (const [id, c] of [...coMap]) if (!focus.some(f => [c.name, ...c.aliases, ...c.subs].some(n => sameName(n, f)))) coMap.delete(id);
+  for (const [n, id] of [...coByName]) if (!coMap.has(id)) coByName.delete(n);
   const coIdOf = name => coByName.get(lc(name)) || [...coByName.entries()].find(([n]) => n.length > 3 && (wordIn(name, n)))?.[1] || "";
 
   const indMap = new Map();
@@ -54,6 +62,8 @@ function pi360Live(w) {
     const as = asMap.get(id); const ii = indId(a.indication); if (ii && !as.inds.some(x => x.i === ii)) as.inds.push({ i: ii, stage: stageOf(a.phase), note: a.subIndication || "", src: [], v: "S" });
     names.forEach(n => asNames.push([lc(n), id]));
   }
+  for (const [id, a] of [...asMap]) if (!coMap.has(a.owner)) asMap.delete(id);   // only the priority companies' drugs
+  for (let i = asNames.length - 1; i >= 0; i--) if (!asMap.has(asNames[i][1])) asNames.splice(i, 1);
   const asIdsIn = text => uniqA(asNames.filter(([n]) => wordIn(text, n)).map(x => x[1]));
 
   // ---------- sources (every link the monitor actually holds) ----------
@@ -64,13 +74,12 @@ function pi360Live(w) {
 
   // ---------- clinical trials held by the collector, kept when they involve a tracked company or drug ----------
   const PI_SPONSOR = {}, counts = {};
-  const evTrials = new Set((S.events || []).flatMap(e => e.trialIds || []));
   const TR = [];
   for (const t of S.trials || []) {
     const c = t.current || {}; if (!c.nctId) continue;
     const sponsorCo = coIdOf(c.sponsor), collabCo = (c.collaborators || []).map(coIdOf).filter(Boolean);
     const asIds = asIdsIn([c.title, ...(c.interventions || []), ...(c.interventionAliases || [])].join(" | "));
-    if (!sponsorCo && !collabCo.length && !asIds.length && !evTrials.has(c.nctId)) continue;
+    if (!sponsorCo && !collabCo.length && !asIds.length) continue;   // priority company sponsors or collaborates, or one of its drugs is tested
     if (sponsorCo) PI_SPONSOR[c.sponsor] = sponsorCo;
     (c.collaborators || []).forEach(n => { const id = coIdOf(n); if (id) PI_SPONSOR[n] = id; });
     const st = stageOf(c.phase), inds = uniqA((c.conditions || []).map(x => [...indMap.values()].find(i => wordIn(x, i.name) || wordIn(i.name, x))?.id));
@@ -132,9 +141,7 @@ function pi360Live(w) {
     // latest news per drug
     for (const a of as) { const x = asMap.get(a); if (x && (!x.latest || x.latest.d < d)) x.latest = { d, t: e.headline, src: src.slice(0, 1) }; }
   }
-  // companies that appear in several items but are not on a watchlist are shown as short profiles
-  const extra = {}; for (const e of items) for (const n of e.companies || []) if (!coIdOf(n)) extra[n] = (extra[n] || 0) + 1;
-  for (const [n, k] of Object.entries(extra)) if (k >= 3) { const id = slug(n); if (!coMap.has(id)) { coMap.set(id, { id, name: n, short: n, aliases: [], kind: "Mentioned in news", hq: "", country: "", founded: "", listing: "", tickers: [], web: "", tas: [], modfocus: [], model: "", desc: "", leaders: [], src: [], strategy: [], subs: [], v: "S", stub: true }); coByName.set(lc(n), id); } }
+  // (other companies named in the news are not added: Intelligence 360° covers the priority companies only)
   for (const ev of EV) if (!ev.co.length) { const e = seen.get(ev.id); ev.co = uniqA((e.companies || []).map(coIdOf)); }
   for (const c of coMap.values()) { c.modfocus = uniqA([...asMap.values()].filter(a => a.owner === c.id).flatMap(a => a.mods)); delete c.profiles; }
   for (const a of asMap.values()) { a.status = a.status || (a.stage ? `${a.stage} (highest stage in the monitor’s data)` : "Stage not in the monitor’s data"); a.inds.forEach(x => { x.stage = x.stage || a.stage || ""; }); }

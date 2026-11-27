@@ -11,7 +11,7 @@ if (EMBED) { document.documentElement.classList.add("embedded"); document.docume
 .embedded body{background:var(--bg)}
 .embedded .shell{grid-template-columns:200px minmax(0,1fr);column-gap:32px;padding-right:12px}
 /* the list scrolls with the page (no scrollbar of its own squeezed between the list and the content) */
-.embedded .side{position:static;height:auto;overflow:visible;background:transparent;border-right:0;padding:6px 0 24px}
+.embedded .side{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;background:transparent;border-right:0;padding:6px 0 24px}   /* frozen: stays in view while the page scrolls */
 .embedded .brand,.embedded .mode,.embedded .menu-btn,.embedded .side a.nav i,.embedded .side .navgrp.display,.embedded .side a.nav[data-act="theme"]{display:none!important}
 .embedded .side a.nav{padding:7px 10px}
 .embedded .navgrp{padding:0 10px}
