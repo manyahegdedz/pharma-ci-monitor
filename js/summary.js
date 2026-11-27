@@ -375,11 +375,13 @@ function docDiff(prevTitle, prevText, curTitle, curText) {
    numbers, units, dates and endpoint names are kept exactly; analysis is
    labelled; source name, date and link always show; no scores.
    ===================================================================== */
-const CARD_FIELDS = { happened: "What happened", findings: "Key findings / update", significance: "Significance", design: "Trial design", milestone: "Next milestone", others: "Other sources" };
-const CARD_DEFAULT = { format: "card", length: "standard", fields: { happened: true, findings: true, significance: true, design: false, milestone: true, others: false },   // other sources sit under View details (summary template)
-  order: ["happened", "findings", "design", "milestone", "significance", "others"], extra: { readout: false, deal: false, trial: false },
+const CARD_FIELDS = { happened: "What happened", findings: "Key findings / update", compare: "Trial record updates", significance: "Significance", design: "Trial design", milestone: "Next milestone", others: "Other sources" };
+const CARD_DEFAULT = { format: "card", length: "standard", fields: { happened: true, findings: true, compare: true, significance: true, design: false, milestone: true, others: false },   // other sources sit under View details (summary template)
+  order: ["happened", "findings", "compare", "design", "milestone", "significance", "others"], extra: { readout: false, deal: false, trial: false },
   analysis: "on", spelling: "US", abbrev: false, emailSame: true, emailFormat: "card", instructions: "", templateName: "" };
-const cardSet = () => { const u = S.sumSettings || {}; return { ...CARD_DEFAULT, ...u, fields: { ...CARD_DEFAULT.fields, ...(u.fields || {}) }, extra: { ...CARD_DEFAULT.extra, ...(u.extra || {}) }, order: (u.order && u.order.length ? u.order : CARD_DEFAULT.order) }; };
+const cardSet = () => { const u = S.sumSettings || {}; return { ...CARD_DEFAULT, ...u, fields: { ...CARD_DEFAULT.fields, ...(u.fields || {}) }, extra: { ...CARD_DEFAULT.extra, ...(u.extra || {}) }, order: tcOrder(u.order && u.order.length ? u.order : CARD_DEFAULT.order) }; };
+/* summaries saved before the trial comparison existed get it straight after the findings */
+const tcOrder = o => o.includes("compare") ? o : (i => [...o.slice(0, i + 1), "compare", ...o.slice(i + 1)])(o.indexOf("findings"));
 const LEN_WORDS = { short: 60, standard: 180, detailed: 300 };
 const UK = [["prioritiz", "prioritis"], ["summariz", "summaris"], ["analyz", "analys"], ["organiz", "organis"], ["recogniz", "recognis"], ["authoriz", "authoris"], ["randomiz", "randomis"], ["behavior", "behaviour"], ["center", "centre"]];
 const ABBR = { ORR: "objective response rate", PFS: "progression-free survival", OS: "overall survival", HR: "hazard ratio", CRL: "complete response letter", PDUFA: "Prescription Drug User Fee Act", SCLC: "small cell lung cancer", NSCLC: "non-small cell lung cancer", ADC: "antibody–drug conjugate" };
@@ -425,7 +427,8 @@ function cardData(e, set) {
   const design = Array.isArray(x.design) ? x.design.map(f => f.text || f) : [];
   const milestone = Array.isArray(x.next_milestones) ? x.next_milestones.map(f => f.text || f) : [];
   const sig = e.whyItMatters && !/^Not available/.test(e.whyItMatters) ? [e.whyItMatters] : [];
-  return { happened, findings: uniqF, design, milestone, significance: sig, extra: extraData(e, set) };
+  const compare = typeof trialCompareLines === "function" ? trialCompareLines(e) : [];
+  return { happened, findings: uniqF, compare, design, milestone, significance: sig, extra: extraData(e, set) };
 }
 function renderCard(e, opt = {}) {
   const set = cardSet(), fmt = opt.format || (opt.email && !set.emailSame ? set.emailFormat : set.format), budget = LEN_WORDS[set.length] || 180;
@@ -437,11 +440,12 @@ function renderCard(e, opt = {}) {
   const pick = (k, list, max) => { if (!set.fields[k] || !list.length) return []; const r = trimWords(list.slice(0, max), Math.max(15, left)); left -= r.reduce((s, x) => s + words(x), 0); return r; };
   const body = {};
   for (const k of set.order) body[k] = k === "happened" ? pick(k, d.happened, 2) : k === "findings" ? pick(k, [...d.findings, ...d.extra], set.length === "short" ? 2 : 5)
+    : k === "compare" ? (set.fields.compare && d.compare.length ? trimWords(d.compare.slice(0, set.length === "short" ? 2 : 3), set.length === "short" ? 50 : 90) : [])   // registry facts, own word allowance
     : k === "design" ? pick(k, d.design, 2) : k === "milestone" ? pick(k, d.milestone, 1) : k === "significance" ? (set.analysis !== "off" ? pick(k, d.significance.map(s => styleOwn(s, set)), 1) : []) : [];
   const others = set.fields.others && e.sources.length > 1 ? `${e.sources.length - 1} other source${e.sources.length > 2 ? "s" : ""}: ${e.sources.slice(1, 4).map(s => esc(s.name.replace(/ \(via .*$/, ""))).join(", ")}${e.sources.length > 4 ? "…" : ""}` : "";
   const q = t => `“${esc(String(t).replace(/^“|”$/g, ""))}”`;
-  const label = k => k === "significance" ? "Significance [Analysis]" : CARD_FIELDS[k];
-  const lines = set.order.filter(k => k !== "others" && (body[k] || []).length).map(k => [label(k), body[k].map(t => k === "significance" ? esc(t) : q(t))]);
+  const label = k => k === "significance" ? "Significance [Analysis]" : k === "compare" ? `${CARD_FIELDS[k]} <span style="font-weight:400;color:#667085">[ClinicalTrials.gov]</span>` : CARD_FIELDS[k];
+  const lines = set.order.filter(k => k !== "others" && (body[k] || []).length).map(k => [label(k), body[k].map(t => k === "significance" || k === "compare" ? esc(t) : q(t))]);
   const sourceLine = `<a href="${esc(src.url || "#")}" style="color:#0f766e">${esc((src.name || "Source").replace(/ \(via .*$/, ""))}</a>${src.published ? ", " + esc(fmtIST(src.published, true)) : ""}${others && set.order.includes("others") ? ` · <span style="color:#667085">${others}</span>` : ""}`;
   const head = `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:#667085;margin-bottom:4px"><span style="background:${BG[e.band]};color:${BC[e.band]};font-weight:700;border-radius:4px;padding:1px 7px">${e.band}</span><b style="color:#344054">${esc(e.eventLabel)}</b>${date ? `<span>· event ${esc(date)}</span>` : ""}</div>`;
   const title = `<div style="font-size:${opt.compact ? 14 : 15}px;font-weight:650;color:#101828;line-height:1.35">${esc(e.headline)}</div>`;
