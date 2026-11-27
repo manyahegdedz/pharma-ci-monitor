@@ -74,6 +74,11 @@ From then on each person only sees the indications shared with them:
   information that is matched to indications inside the dashboard. Shared settings (categories,
   scoring, the collector) are also common to all members.
 
+**Shared vs personal settings** – run `supabase/005_faster_reads.sql`, then `supabase/006_admin_settings.sql`.
+Alert rules, Summary settings, the server collection switch and the SEC contact apply to everyone, so only
+admins can change them (others see them read-only). Restoring a backup or deleting collected data (Settings › Data)
+is admin-only too. Theme, default scope, date range and the last-used indication are saved per person.
+
 ## What is stored where
 
 | Table | Holds |

@@ -18,6 +18,10 @@
   const local = Object.assign({}, db);
   window.localDb = local;
   const LOCAL_META = new Set(["folderHandle"]);
+  // per person: last indication opened, notifications read, welcome seen; and these fields of the app settings
+  const PERSONAL_META = new Set(["activeProfile", "notifSeen", "welcomed"]);
+  const PERSONAL_APP = ["theme", "cleanLook", "defaultDate", "defaultScope", "collapsed"];
+  const myId = () => window.CI_USER && window.CI_USER.id;
   const PAGE = 1000, CHUNK = 500;
   const keyOf = (store, v) => { const k = v[STORES[store].keyPath]; return k === undefined || k === null || k === "" ? null : String(k); };
   const num = k => (/^\d+$/.test(String(k)) ? Number(k) : k);
@@ -83,6 +87,28 @@
     async putMany(store, vals) { await upsert(store, vals); },
     async del(store, key) { const { error } = await sb.from("records").delete().eq("store", store).eq("key", String(key)); fail(`delete from ${store}`, error); },
     async clear(store) { const { error } = await sb.from("records").delete().eq("store", store); fail(`clear ${store}`, error); },
+    // personal settings live under "<key>@<user id>"; shared ones under "<key>" (only admins change shared app settings)
+    async getMeta(key, dflt) {
+      const me = myId();
+      if (me && key === "appSettings") {
+        const [sh, mine] = await Promise.all([this.get("meta", "appSettings"), this.get("meta", "appSettings@" + me)]);
+        return Object.assign({}, sh ? sh.value : dflt, mine ? mine.value : {});
+      }
+      if (me && PERSONAL_META.has(key)) { const r = await this.get("meta", key + "@" + me); if (r) return r.value; }   // else: the shared value of earlier versions
+      const r = await this.get("meta", key); return r ? r.value : dflt;
+    },
+    async setMeta(key, value) {
+      const me = myId();
+      if (me && key === "appSettings") {
+        const mine = {}, shared = Object.assign({}, value);
+        PERSONAL_APP.forEach(k => { if (k in shared) { mine[k] = shared[k]; delete shared[k]; } });
+        await this.put("meta", { key: "appSettings@" + me, value: mine });
+        if (window.CI_USER.role === "admin") await this.put("meta", { key: "appSettings", value: shared });
+        return;
+      }
+      if (me && PERSONAL_META.has(key)) return this.put("meta", { key: key + "@" + me, value });
+      return this.put("meta", { key, value });
+    },
   });
 
   /* ---------------- sign-in ---------------- */

@@ -191,3 +191,42 @@ async function ctgovSuggest(cond) {
   const top = (o, k) => Object.values(o).sort((a, b) => b.n - a.n).slice(0, k);
   return { trials: studies.length, drugs: top(drugs, 15), companies: top(cos, 12) };
 }
+
+/* ---------------- Settings › Data with the shared database ----------------
+   Everyone can download a backup of what they can see. Only admins may replace (import) or
+   delete the shared data – it affects every user – and deleting needs the word DELETE typed in. */
+function sDataShared() {
+  const admin = (window.CI_USER || {}).role === "admin";
+  const snaps = Object.values(S.snaps || {}).reduce((s, a) => s + a.length, 0);
+  $("#stbody").innerHTML = `<div class="banner info" style="margin-bottom:10px">The data is stored in the <b>shared database</b>, not on this PC. ${admin ? "Import and delete change it for <b>every user</b>." : "Only admins can import or delete data."}</div>
+    <div class="grid two"><div class="card"><h3>Backup</h3><p class="small">Download everything you can see (indications, collected items, trial history, labels, notes, settings) as one file.</p>
+      <div class="flex"><button class="btn" id="exp">Download backup (.json)</button>${admin ? `<label class="btn">Restore from backup… <input type="file" id="imp" accept=".json" style="display:none"></label>` : ""}</div><div id="dmsg" class="small"></div></div>
+    <div class="card"><h3>Stored</h3><div class="kv"><div>Indications</div><div>${S.profiles.length}</div><div>Collected items</div><div>${S.raws}</div><div>Trials</div><div>${(S.trials || []).length}</div><div>Trial snapshots</div><div>${snaps}</div><div>Label versions</div><div>${(S.labels || []).length}</div><div>Developments (computed)</div><div>${(S.events || []).length}</div></div>
+      ${admin ? `<div class="flex" style="margin-top:8px"><button class="btn danger" id="wipe">Delete all collected data…</button></div>` : ""}</div></div>`;
+  $("#exp").onclick = async () => { $("#dmsg").textContent = "Preparing…"; try { download(`ci-monitor-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await db.exportAll()), "application/json"); $("#dmsg").textContent = ""; } catch (e) { $("#dmsg").textContent = "Not downloaded: " + e.message; } };
+  if (!admin) return;
+  $("#imp").onchange = async e => { const f = e.target.files[0]; if (!f) return;
+    if (prompt(`Restoring REPLACES the shared data for every user with the contents of “${f.name}”.\n\nType RESTORE to continue.`) !== "RESTORE") return;
+    $("#dmsg").textContent = "Restoring…";
+    try { const data = JSON.parse(await f.text()); delete data.meta; await db.importAll(data); location.reload(); } catch (err) { $("#dmsg").textContent = "Not restored: " + err.message; } };
+  $("#wipe").onclick = async () => {
+    if (prompt("This deletes all collected items, trial history, label versions and run logs from the SHARED database, for every user. Indications, notes and settings are kept. It cannot be undone – download a backup first.\n\nType DELETE to continue.") !== "DELETE") return;
+    for (const s of ["raw", "trials", "snapshots", "labels", "runs"]) await db.clear(s);
+    for (const p of S.profiles) { await db.del("meta", "ctgov-baseline-" + p.id); await db.del("meta", "openfda-baseline-" + p.id); }
+    await db.del("meta", "lastBrowserRun"); location.reload();
+  };
+}
+
+/* Settings pages that apply to everyone (Alert rules, Summary): with the shared database only admins change them;
+   others see them read-only. The database refuses the change too (supabase/006_admin_settings.sql). */
+const isAdminUser = () => !db.cloud || (window.CI_USER || {}).role === "admin";
+function adminOnlyPage(fn) {
+  return async () => {
+    await fn();
+    if (isAdminUser()) return;
+    const m = $("#main"); if (!m) return;
+    m.querySelectorAll("input,select,textarea,button").forEach(el => { el.disabled = true; el.title = "Only admins can change settings that apply to everyone"; });
+    m.querySelectorAll("[contenteditable]").forEach(el => el.setAttribute("contenteditable", "false"));
+    m.insertAdjacentHTML("afterbegin", `<div class="banner info" style="margin-bottom:12px">These settings apply to everyone, so only admins can change them. You can view them here; to change one, ask an admin.</div>`);
+  };
+}

@@ -120,6 +120,19 @@ window.__local = (async () => { await db.open(); await db.put("profiles", { id: 
     window.CI_USER = admin;
     await cloudSetShare("TEST-A", "u2", null);
     ok("remove access", !(await cloudSharing("TEST-A")).some(r => r.user_id === "u2"));
+    // personal vs shared settings
+    const rec = k => (FAKE.tables.records.find(r => r.store === "meta" && r.key === k) || {}).value;
+    await db.setMeta("appSettings", { theme: "clean", defaultDate: "7", serverRun: false, secContact: "" });
+    ok("admin: personal fields saved for the admin, shared fields shared", (rec("appSettings@u1") || {}).value.theme === "clean" && (rec("appSettings") || {}).value.serverRun === false && !("theme" in (rec("appSettings") || {}).value));
+    window.CI_USER = { id: "u2", role: "analyst" };
+    await db.setMeta("appSettings", { theme: "slate", defaultDate: "90", serverRun: true });
+    const a2 = await db.getMeta("appSettings", {});
+    ok("analyst: own theme and date range kept, shared settings not changed", a2.theme === "slate" && a2.defaultDate === "90" && a2.serverRun === false && (rec("appSettings") || {}).value.serverRun === false);
+    await db.setMeta("activeProfile", "TEST-B");
+    window.CI_USER = admin; await db.setMeta("activeProfile", "TEST-A");
+    const mineA = await db.getMeta("activeProfile", null); window.CI_USER = { id: "u2", role: "analyst" }; const mineB = await db.getMeta("activeProfile", null); window.CI_USER = admin;
+    ok("last-used indication is per person", mineA === "TEST-A" && mineB === "TEST-B");
+    ok("admin sees their own theme", (await db.getMeta("appSettings", {})).theme === "clean");
   } catch (e) { log.push("ERROR  " + (e.stack || e.message)); }
   try { await localDb.del("profiles", "TEST-A"); await localDb.del("profiles", "TEST-B"); log.push("(test profiles removed from this browser again)"); } catch (e) { log.push("cleanup: " + e.message); }
   document.getElementById("out").textContent = log.join("\n");

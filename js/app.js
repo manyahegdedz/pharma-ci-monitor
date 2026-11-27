@@ -736,6 +736,7 @@ function sCollector() {
 }
 
 function sData() {
+  if (db.cloud) return sDataShared();   // shared database: js/admin.js
   $("#stbody").innerHTML = `<div class="grid two"><div class="card"><h3>Backup &amp; share</h3><p class="small">Everything (profiles, collected items, trial snapshots, label versions, comments, overrides, saved views) is stored in this browser. Export it to back up or to move to another PC.</p>
       <div class="flex"><button class="btn" id="exp">Export database (.json)</button><label class="btn">Import… <input type="file" id="imp" accept=".json" style="display:none"></label></div><div id="dmsg" class="small"></div></div>
     <div class="card"><h3>Stored</h3><div class="kv"><div>Profiles</div><div>${S.profiles.length}</div><div>Collected items</div><div>${S.raws}</div><div>Trials</div><div>${S.trials.length}</div><div>Trial snapshots</div><div>${Object.values(S.snaps).reduce((s, a) => s + a.length, 0)}</div><div>Label versions</div><div>${S.labels.length}</div><div>Events (computed)</div><div>${S.events.length}</div></div>
