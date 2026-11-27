@@ -1,0 +1,14 @@
+# Netlify (site linked to this GitHub repository): publish only the dashboard, with the database connection
+# written at deploy time from two Netlify environment variables – the key never goes into git.
+#   Netlify › Site configuration › Environment variables:
+#     SUPABASE_URL              the Project URL (https://<project>.supabase.co)
+#     SUPABASE_PUBLISHABLE_KEY  the publishable (anon) key – never the secret / service_role key
+[build]
+  command = "node scripts/netlify-build.mjs"
+  publish = "dist"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

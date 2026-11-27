@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pharma Intelligence 360°</title>
 <script>/* inside the CI Monitor dashboard: the dashboard's own tab bar is the navigation, light theme, no frame */
-var EMBED = /[?&]embed=1/.test(location.search); try { if (!EMBED) EMBED = window.parent !== window && typeof window.parent.pi360Live === "function"; } catch (e) { }
+var EMBED = /[?&]embed=1(&|$)/.test(location.search); try { if (!EMBED) EMBED = window.parent !== window && typeof window.parent.pi360Live === "function"; } catch (e) { }
 if (EMBED) { document.documentElement.classList.add("embedded"); document.documentElement.dataset.theme = "light"; }</script>
 <style>
 .embedded body{background:var(--bg)}
@@ -2559,6 +2559,8 @@ function render(keepScroll) {
   const head = hash.split("-")[0]; const navKey = NAV_ALIAS[head] || head;
   document.querySelectorAll(".side a.nav").forEach(a => a.classList.toggle("on", a.dataset.k === navKey));
   if (EMBED) try { window.parent.pi360Nav && window.parent.pi360Nav(navKey, hash); } catch (e) { }   // keep the dashboard's tab bar in step
+  // inside the dashboard the page shows live data only – never its built-in demonstration dataset
+  if (EMBED && !window.PI_LIVE) { document.getElementById("view").innerHTML = `<div class="panel" style="padding:20px 22px;max-width:720px"><h2 style="margin:0 0 8px">Live data could not be loaded</h2><p class="muted" style="margin:0 0 10px">Intelligence 360° builds its pages from the monitor's own data each time it opens, and that link was blocked here.</p><ul class="small" style="margin:0;padding-left:18px"><li>Open the dashboard through its web address (your Netlify link or the local preview) rather than as a file from a folder.</li><li>Then reload with Ctrl+F5.</li></ul></div>`; document.querySelector(".side").style.display = "none"; return; }
   let html; try { html = viewFor(hash); } catch (e) { console.error(e); html = `<div class="warnbox">This view failed to render: ${esc(e.message)}</div>`; }
   document.getElementById("view").innerHTML = html;
   document.getElementById("side").classList.remove("open");

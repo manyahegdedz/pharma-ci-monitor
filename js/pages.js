@@ -183,7 +183,7 @@ function pPi360(key = "main") {
     try { if (fr.contentWindow.location.hash !== target) fr.contentWindow.location.hash = target.slice(1); } catch (e) { }
     return sizePi360();
   }
-  $("#main").innerHTML = `<iframe id="pi360frame" src="pi360/index.html?v=20261127b&embed=1${target}" title="Intelligence 360°" style="display:block;width:100%;border:0;background:transparent"></iframe>`;
+  $("#main").innerHTML = `<iframe id="pi360frame" src="pi360/index.html?v=20261127d&embed=1${target}" title="Intelligence 360°" style="display:block;width:100%;border:0;background:transparent"></iframe>`;
   sizePi360();
 }
 /* the page fills the space under the tab bar; it scrolls inside, so the dashboard page itself does not */

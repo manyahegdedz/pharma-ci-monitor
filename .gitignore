@@ -29,3 +29,6 @@ config/feed-token.local.txt
 
 # clean copy of the dashboard for uploading to a static host (made from the project; not committed)
 site-upload/
+
+# Netlify build output
+dist/
