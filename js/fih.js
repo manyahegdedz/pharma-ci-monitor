@@ -5,7 +5,7 @@
    decision shows for everyone straight away and is kept by every later run. Rulebook: server/fih/RULEBOOK.md
    Views follow the team's original tool (quick/tool_template.html): dashboard across quarters, one tab per
    classification with the 16 rulebook columns, screening criteria, all screened trials, estimated starts,
-   Part 2 landscape (PART2_RULES.md), the reviewed audit, the decision log and method & coverage.
+   the FIH landscape (research rules: server/fih/PART2_RULES.md).
    ===================================================================== */
 const FIH_CATS = { fih: ["FIH", t => FIH.display(t.cls) === "FIH"], notfih: ["NOT FIH", t => t.cls === "NOT FIH"], notsure: ["Not sure", t => FIH.display(t.cls) === "Not sure"], excluded: ["Excluded", t => t.cls === "Excluded"] };
 const FIH_TEAM_PHASES = ["EARLY_PHASE1", "PHASE1", "PHASE1/PHASE2"];
@@ -30,7 +30,7 @@ const FIH_METHOD = [
   "NOT FIH always cites the earlier trial ID and its date. Not sure always states what is missing. Flags shown where relevant: China CTR Not open, AdisInsight PENDING, estimated start.",
   "Sources not yet automated: EU CTR/EudraCT, CTRI, jRCT, ISRCTN (used in the Q3 2026 audit only), ANZCTR, exchange filings, PubMed, conference abstracts. China CTR, ChiCTR and LinkedIn are Not open to plain requests. A missing record in one registry never proves that no earlier human study exists."];
 
-const fihState = () => (S.fihf = S.fihf || { q: "", text: "", phase: "", status: "", label: "", flag: "", upd: "", sort: "fihAsset", dir: 1, crit: {}, critOpen: false, dqA: "", dqB: "", lf: {}, auditView: "audit", auditFilter: "changed", reconCat: "diff", lastCat: "" });
+const fihState = () => (S.fihf = S.fihf || { q: "", text: "", phase: "", status: "", label: "", flag: "", upd: "", sort: "fihAsset", dir: 1, crit: {}, critOpen: false, dqA: "", dqB: "", lf: {}, lastCat: "" });
 const fihNice = v => String(v || "").toLowerCase().replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 const fihMon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fihFmt = d => { const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(d || ""); return m ? (m[3] ? m[3] + " " : "") + fihMon[+m[2] - 1] + " " + m[1] : (d || ""); };
@@ -94,7 +94,6 @@ async function pFih(cat) {
     return;
   }
   if (cat === "dash") return fihDash();
-  if (cat === "log") return fihLog();
   if (!f.q || !st.index.some(e => e.key === f.q)) f.q = st.index[st.index.length - 1].key;
   const q = await fihQuarter(f.q);
   if (!q) { $("#fihBody").innerHTML = '<div class="banner warn">This quarter\'s results could not be read.</div>'; return; }
@@ -104,26 +103,24 @@ async function pFih(cat) {
   const indexOpts = st.index.slice().reverse().map(e => `<option value="${esc(e.key)}" ${e.key === f.q ? "selected" : ""}>${esc(e.label)}${e.partial ? " (to date)" : ""} · ${e.counts ? (e.counts.assessed || 0) : ""} trials</option>`).join("");
   const review = (q.review || []).length;
   let body = "";
-  if (cat === "method") body = fihMethod(q);
-  else if (cat === "audit") body = fihAuditView(q);
-  else if (cat === "land") body = fihLandView(q);
+  if (cat === "land") body = fihLandView(q);
   else if (cat === "all") body = fihAllView(q, pass);
   else body = fihCatView(q, cat, pass);
   $("#fihBody").innerHTML = `
     <div class="flex" style="gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
       <label class="fc on"><span class="fcap">Quarter</span><select id="fihQ">${indexOpts}</select></label>
       <span class="small muted">${esc(q.from)} – ${esc(q.to)}${q.partial ? " (quarter to date)" : ""} · run ${esc(fmtIST(q.ranAt))}</span>
-      <span class="right flex" style="gap:6px;flex-wrap:wrap">${["method", "audit"].includes(cat) ? "" : `<button class="btn" id="fihCopy">Copy table as CSV</button><button class="btn" id="fihCsv">Download CSV</button><button class="btn" id="fihXlsx">Download Excel</button>`}
+      <span class="right flex" style="gap:6px;flex-wrap:wrap"><button class="btn" id="fihCopy">Copy table as CSV</button><button class="btn" id="fihCsv">Download CSV</button><button class="btn" id="fihXlsx">Download Excel</button>
         <details class="fihmenu"><summary class="btn">Workbooks ▾</summary><div class="fihmenu-pop">
           <button class="btn ghost" data-wb="prelim">Full workbook – ${esc(q.label)} (all sheets)</button>
           <button class="btn ghost" data-wb="fihonly">FIH trials only – ${esc(q.label)}</button>
           <button class="btn ghost" data-wb="tracker">Cumulative tracker ${esc(String(q.year))} (new file)</button>
           <label class="btn ghost" style="cursor:pointer">Update my tracker ${esc(String(q.year))}… <input type="file" id="fihTrk" accept=".xlsx" hidden></label>
-          ${fihLandRows(q).length ? `<button class="btn ghost" data-wb="land">Part 2 landscape – ${esc(q.label)}</button>` : ""}
+          ${fihLandRows(q).length ? `<button class="btn ghost" data-wb="land">Landscape – ${esc(q.label)}</button>` : ""}
           <div class="small muted" style="padding:4px 8px;max-width:300px">“Update my tracker” keeps every row and your Analyst notes, adds new trials and greys out rows no longer in the run.</div></div></details></span>
     </div>
     <div class="sctiles fihtiles">${Object.entries(FIH_CATS).map(([k, [l]]) => `<a class="stile ${cat === k ? "on" : ""}" href="#/fih/${k}"><div class="sv">${counts[k]}</div><div class="sl">${l}</div></a>`).join("")}</div>
-    ${review ? `<div class="banner info" style="margin-top:10px">${review} analyst decision${review === 1 ? " differs" : "s differ"} from the tool's own finding – flagged “Tool disagrees” in the table and listed under <a href="#/fih/method">Method & coverage</a>. The decisions stay.</div>` : ""}
+    ${review ? `<div class="banner info" style="margin-top:10px">${review} analyst decision${review === 1 ? " differs" : "s differ"} from the tool's own finding – flagged “Tool disagrees” in the table (open the trial for the tool's evidence). The decisions stay.</div>` : ""}
     ${q.screen && q.screen.length ? fihCritPanel(q) : ""}
     <div id="fihView">${body}</div>`;
   $("#fihQ").onchange = e => { f.q = e.target.value; pFih(cat); };
@@ -158,8 +155,7 @@ function fihBindCrit(q, cat) {
 }
 
 /* ---------- classification tabs (and Estimated start) ---------- */
-function fihPool(q, cat, pass) { return cat === "pending" ? q.pending.filter(t => { const c = fihCrit(q); return FIH_GROUPS.every(([k]) => k === "status" || c[k].has(fihGv(t, k))); }) :   // pending = not yet recruiting / withdrawn: the status step of the funnel does not apply
-    q.trials.filter(t => pass(t) && (FIH_CATS[cat] ? FIH_CATS[cat][1](t) : true)); }
+function fihPool(q, cat, pass) { return q.trials.filter(t => pass(t) && (FIH_CATS[cat] ? FIH_CATS[cat][1](t) : true)); }
 function fihRows(q, cat, pass) {
   const f = fihState(), s = f.text.trim().toLowerCase();
   let rows = cat === "all" ? q.screen.filter(pass) : fihPool(q, cat, pass);
@@ -174,7 +170,7 @@ const fihUpdSel = pool => { const f = fihState(); return `<select class="in" id=
 const fihTh = cols => { const f = fihState(); return `<tr>${cols.map(([k, l]) => `<th data-fsort="${k}" class="${f.sort === k ? "sorted" : ""}">${esc(l)}${f.sort === k ? (f.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`; };
 function fihCatView(q, cat, pass) {
   const f = fihState(), pool = fihPool(q, cat, pass), rows = fihRows(q, cat, pass);
-  return `${cat === "pending" ? '<p class="small muted" style="margin:12px 0 0">Start date in this quarter is still ESTIMATED and the trial is not yet recruiting (or withdrawn). An estimated start never establishes FIH, so these are Not sure (pending actual start) and are not counted in the quarter.</p>' : ""}
+  return `
     <div class="flex" style="gap:8px;flex-wrap:wrap;margin:12px 0 8px">
       <input class="in" id="fihText" type="search" placeholder="Search asset, NCT ID, sponsor, indication, country, remarks" value="${esc(f.text)}" style="flex:1;min-width:240px">
       ${fihOpt("fihPhase", "Phase", fihTally(pool, t => t.phase || "NA"), f.phase)}
@@ -212,77 +208,7 @@ function fihBindView(q, cat) {
   [["fihPhase", "phase"], ["fihStatus", "status"], ["fihLabel", "label"], ["fihFlag", "flag"], ["fihUpd", "upd"]].forEach(([id, k]) => { const el = $("#" + id); if (el) el.onchange = e => { f[k] = e.target.value; re(); }; });
   $$("[data-fsort]").forEach(th => th.onclick = () => { const k = th.dataset.fsort; f.dir = f.sort === k ? -f.dir : 1; f.sort = k; re(); });
   $$("[data-fih]").forEach(tr => { tr.onclick = e => { if (e.target.closest("a")) return; fihDetail(q, tr.dataset.fih, cat); }; tr.onkeydown = e => { if (e.key === "Enter") fihDetail(q, tr.dataset.fih, cat); }; });
-  if (cat === "audit") {
-    const v = $("#fihAuditView"); if (v) v.onchange = e => { f.auditView = e.target.value; re(); };
-    const a = $("#fihAuditF"); if (a) a.onchange = e => { f.auditFilter = e.target.value; re(); };
-    const r = $("#fihReconCat"); if (r) r.onchange = e => { f.reconCat = e.target.value; re(); };
-  }
   if (cat === "land") fihBindLand(q);
-}
-
-/* ---------- method & coverage ---------- */
-function fihMethod(q) {
-  const cov = q.run.coverage || {}, dc = q.run.deepCheck;
-  const assets = q.trials.reduce((n, t) => n + (t.assets || []).length, 0);
-  return `<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Sources and coverage</h3><table class="qtable">${Object.entries(cov).map(([k, v]) => `<tr><td class="nowrap"><b>${esc(k)}</b></td><td class="small ${/^(Screened|Searched)/.test(v) ? "fihok" : /Not open|PENDING|Not searched/.test(v) ? "fihgap" : ""}">${esc(v)}</td></tr>`).join("")}</table>
-    ${q.run.errors.length ? `<details class="small" style="margin-top:8px"><summary>${q.run.errors.length} request(s) failed in this run</summary><pre style="white-space:pre-wrap">${esc(q.run.errors.join("\n"))}</pre></details>` : ""}</div>
-    <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Run</h3><table class="qtable small">
-      <tr><td class="muted">Fetched and rulebook applied</td><td>${esc(fmtIST(q.ranAt))}</td></tr><tr><td class="muted">Period</td><td>${esc(q.from)} – ${esc(q.to)}${q.partial ? " (quarter to date)" : ""}</td></tr>
-      <tr><td class="muted">Trials compiled / classified / pending</td><td>${(q.screen || []).length} / ${q.trials.length} / ${q.pending.length}</td></tr><tr><td class="muted">Drug assets checked</td><td>${assets}</td></tr>
-      <tr><td class="muted">Single-study check</td><td>${dc ? `${dc.trialsChecked} trial(s), ${dc.calls} request(s)` : "not part of this run (older run)"}</td></tr><tr><td class="muted">Requests</td><td>${q.run.calls}${q.run.errors.length ? `, ${q.run.errors.length} failed` : ""}</td></tr></table></div>
-    <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Manual decisions the tool disagrees with</h3>${(q.review || []).length ? `<p class="small muted">The manual decision is kept. The tool's own evidence is shown so the team can decide whether it justifies a reassessment; nothing here is changed automatically.</p>
-      <div class="tablewrap" style="max-height:none"><table class="qtable fihtable"><tr><th>NCT ID</th><th>Asset</th><th>Manual decision</th><th>Tool finds</th><th>Tool evidence</th></tr>${q.review.map(r => `<tr data-fih="${esc(r.nct)}" tabindex="0"><td class="nowrap">${esc(r.nct)}</td><td>${esc(r.asset || "")}</td><td class="nowrap">${esc(r.manual)}<div class="small muted">${esc(r.by)}</div></td><td class="nowrap">${esc(r.tool)}</td><td class="small">${fihNcts(r.toolEvidence || "")}</td></tr>`).join("")}</table></div>`
-      : '<p class="small muted" style="margin:0">None: the tool\'s own findings agree with every manual decision in this quarter.</p>'}</div>
-    <div class="card" style="margin-top:12px"><h3 style="margin-top:0">How the rulebook is applied</h3>${FIH_METHOD.map(m => `<p class="small" style="margin:0 0 8px">${esc(m)}</p>`).join("")}
-      <p class="small muted" style="margin:0">Full rulebook: server/fih/RULEBOOK.md · decision log: <a href="#/fih/log">Decision log</a>.</p></div>`;
-}
-
-/* ---------- reviewed audit and Excel comparison ---------- */
-const fihDpill = s => { const k = /^FIH/.test(s) ? "fih" : /^NOT FIH/.test(s) ? "notfih" : /^Excluded/.test(s) ? "excluded" : /^Not sure/.test(s) ? "notsure" : ""; return k ? `<span class="pill fih-${k}">${esc(s)}</span>` : `<span class="muted">${esc(s || "–")}</span>`; };
-function fihAuditView(q) {
-  const f = fihState(), a = q.audit;
-  if (!a) return `<div class="card" style="margin-top:12px"><b>No reviewed audit for ${esc(q.label)}.</b><div class="small muted" style="margin-top:4px">The team audited Q3 2026 against the analyst workbook (142 rows), rechecking ClinicalTrials.gov, ISRCTN, EU CTIS and the analysts' cited sources. For other quarters, analyst decisions are compared with the tool's own finding under Method & coverage.</div></div>`;
-  const view = f.auditView === "recon" && (a.recon || []).length ? "recon" : "audit";
-  const head = `<div class="flex" style="gap:8px;flex-wrap:wrap;margin:12px 0 8px"><select class="in" id="fihAuditView"><option value="audit" ${view === "audit" ? "selected" : ""}>Audit: analyst sheet vs tool</option>${(a.recon || []).length ? `<option value="recon" ${view === "recon" ? "selected" : ""}>Excel comparison: Excel / Independent / Final</option>` : ""}</select>`;
-  if (view === "recon") {
-    const rc = a.recon, rows = rc.filter(r => f.reconCat === "all" || (f.reconCat === "diff" ? !/^Agree/.test(r.category) : r.category === f.reconCat));
-    const exF = rc.filter(r => r.excel === "FIH").length, inF = rc.filter(r => r.independent === "FIH" && r.scope === "In scope").length, fiF = rc.filter(r => r.final === "FIH" && r.scope === "In scope").length;
-    return `<p class="small muted" style="margin:12px 0 0">Independent = this tool's own research under the rulebook and team rules (before any Excel decision). Final = after Excel-verified decisions. Excel FIH: <b>${exF}</b> · Independent FIH in scope: <b>${inF}</b> · Final FIH in scope: <b>${fiF}</b>.</p>
-      ${head}<select class="in" id="fihReconCat"><option value="diff" ${f.reconCat === "diff" ? "selected" : ""}>All differences (${rc.filter(r => !/^Agree/.test(r.category)).length})</option><option value="all" ${f.reconCat === "all" ? "selected" : ""}>Everything (${rc.length})</option>${fihTally(rc, r => r.category).map(([c, n]) => `<option value="${esc(c)}" ${f.reconCat === c ? "selected" : ""}>${esc(c)} (${n})</option>`).join("")}</select><span class="small muted">${rows.length} shown</span></div>
-      <div class="tablewrap"><table class="qtable fihtable"><tr><th>NCT ID</th><th>Asset</th><th>Excel</th><th>Independent</th><th>Final</th><th>Finding</th><th>Scope (CT.gov)</th><th>Excel reason / earliest trial</th><th>Independent evidence</th><th>Link</th></tr>
-      ${rows.map(r => `<tr ${r.scope === "In scope" && q.trials.some(t => t.nct === r.nct) ? `data-fih="${esc(r.nct)}" tabindex="0"` : ""}><td class="nowrap">${esc(r.nct)}</td><td>${esc(r.asset || "")}</td><td>${fihDpill(r.excel)}</td><td>${fihDpill(r.independent)}</td><td>${fihDpill(r.final)}</td><td><b>${esc(r.category)}</b></td>
-        <td>${esc(r.scope)}<div class="small muted">${esc(fihNice(r.status))} · start ${esc(r.start)}</div></td><td class="small">${fihNcts(r.excelReason || "")}${r.excelEarliest ? `<div class="muted">Earliest: ${fihNcts(r.excelEarliest)}</div>` : ""}</td><td class="small">${fihNcts(r.independentReason || "")}</td><td>${fihLink(r.link, "Open")}</td></tr>`).join("")}</table></div>`;
-  }
-  const all = (a.rows || []), n = fn => all.filter(fn).length;
-  const pick = { changed: r => r.changedVsTool || r.changedVsAnalyst, tool: r => r.changedVsTool, analyst: r => r.changedVsAnalyst, est: r => /^Outside/.test(r.scope), all: () => true }[f.auditFilter] || (() => true);
-  const rows = all.filter(pick);
-  return `<p class="small muted" style="margin:12px 0 0">${esc(a.source)}. ${n(r => r.changedVsTool)} records changed from the tool's first pass; ${n(r => r.changedVsAnalyst)} final calls differ from the analyst sheet.</p>
-    ${head}<select class="in" id="fihAuditF">${[["changed", "Changed records", n(r => r.changedVsTool || r.changedVsAnalyst)], ["tool", "Changed from tool", n(r => r.changedVsTool)], ["analyst", "Differs from analyst", n(r => r.changedVsAnalyst)], ["est", "Estimated start, outside the quarter", n(r => /^Outside/.test(r.scope))], ["all", "All audited records", all.length]].map(([v, l, c]) => `<option value="${v}" ${f.auditFilter === v ? "selected" : ""}>${l} (${c})</option>`).join("")}</select><span class="small muted">${rows.length} shown</span></div>
-    <div class="tablewrap"><table class="qtable fihtable"><tr><th>NCT ID</th><th>Asset</th><th>Scope</th><th>Analyst sheet</th><th>Tool first pass</th><th>Corrected</th><th>Why (evidence)</th></tr>
-    ${rows.map(r => `<tr ${q.trials.concat(q.pending).some(t => t.nct === r.nct) ? `data-fih="${esc(r.nct)}" tabindex="0"` : ""}><td class="nowrap">${esc(r.nct)}</td><td>${esc(r.asset || "")}</td><td class="small muted">${esc(r.scope)}</td>
-      <td>${fihDpill(r.analyst)}${r.changedVsAnalyst ? '<span class="fihflag fihovr">changed</span>' : ""}</td><td>${fihDpill(r.tool)}${r.changedVsTool ? '<span class="fihflag fihovr">changed</span>' : ""}</td><td>${fihDpill(r.corrected)}</td>
-      <td class="small">${fihNcts(r.reason || "")}${[].concat(r.flags || []).map(x => `<span class="fihflag">${esc(x)}</span>`).join("")}</td></tr>`).join("") || '<tr><td colspan="7" class="small muted">No records.</td></tr>'}</table></div>`;
-}
-
-/* ---------- decision log (decision_log.ps1 → DECISION_LOG.md) ---------- */
-function fihLogGroups(ov) {
-  const g = {}; for (const o of ov) { const k = /Q4 2026/.test(o.by || "") ? "Q4 2026" : (o.date || "") <= "2026-11-24" ? "Q3 2026" : "Other"; (g[k] = g[k] || []).push(o); }
-  return Object.keys(g).sort().map(k => [k, g[k].slice().sort((a, b) => String(a.status).localeCompare(String(b.status)) || String(a.asset).localeCompare(String(b.asset)))]);
-}
-async function fihLog() {
-  const ov = (S.fih.overrides || []).map(o => FIH.tagDecision({ ...o }));
-  const rules = fihTally(ov, o => o.rule).sort((a, b) => b[1] - a[1]);
-  $("#fihBody").innerHTML = `<p class="small muted">Every manual (analyst / Excel-verified) decision the tool must honour, with the methodology rule it demonstrates. Manual decisions always win over automated findings; when the tool's own evidence disagrees, it is listed for review under Method & coverage and is never changed automatically. Decisions saved on this page are tagged the same way.</p>
-    <div class="flex" style="gap:8px;margin-bottom:10px"><button class="btn" id="fihLogMd">Download DECISION_LOG.md</button><span class="small muted">${ov.length} decisions · ${rules.map(([r, n]) => `${esc(r)} ${n}`).join(" · ")}</span></div>
-    <div class="card"><h3 style="margin-top:0">Lessons learned from corrections</h3><ul class="small" style="margin:0 0 0 18px;padding:0">${FIH.LESSONS.map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>
-    ${fihLogGroups(ov).map(([k, list]) => `<h3 style="margin:16px 0 6px">${esc(k)} (${list.length} decisions)</h3><div class="tablewrap" style="max-height:none"><table class="qtable fihtable"><tr><th>NCT ID</th><th>Asset</th><th>Decision</th><th>Rule demonstrated</th><th>Reason / evidence</th><th>By, date</th></tr>
-      ${list.map(o => `<tr><td class="nowrap">${fihNcts(o.nct)}</td><td>${esc(o.asset || "")}</td><td class="nowrap">${o.status ? fihDpill(FIH.display(o.status)) : '<span class="muted">note only</span>'}</td><td class="small">${esc(o.rule)}</td><td class="small">${fihNcts(o.reason || o.note || "")}</td><td class="small nowrap">${esc(o.by || "")}<div class="muted">${esc(o.date || "")}</div></td></tr>`).join("")}</table></div>`).join("")}`;
-  $("#fihLogMd").onclick = () => {
-    const md = ["# FIH decision log", "", "Every manual (analyst / Excel-verified) decision the tool must honour, with the methodology rule it demonstrates. Generated by the dashboard from the team decisions (meta fih-overrides). Manual decisions always win over automated findings; when the tool's own evidence disagrees, it is listed for review in the tool (Method & coverage) and is never changed automatically.", "", "## Lessons learned from corrections", "", ...FIH.LESSONS.map(l => "- " + l), ""];
-    for (const [k, list] of fihLogGroups(ov)) { md.push(`## ${k} (${list.length} decisions)`, "", "| NCT ID | Asset | Decision | Rule demonstrated | Reason / evidence | By, date |", "|---|---|---|---|---|---|");
-      for (const o of list) md.push(`| ${o.nct} | ${String(o.asset || "").replace(/\|/g, "/")} | ${o.status || "note only"} | ${o.rule} | ${String(o.reason || "").replace(/\|/g, "/").replace(/[\r\n]+/g, " ")} | ${o.by}, ${o.date} |`); md.push(""); }
-    download("DECISION_LOG.md", md.join("\r\n"), "text/markdown");
-  };
 }
 
 /* ---------- detail panel ---------- */

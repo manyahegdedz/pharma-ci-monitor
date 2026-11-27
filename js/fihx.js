@@ -1,7 +1,7 @@
 /* =====================================================================
-   FIH TRACKER – dashboard across quarters, Part 2 landscape and downloads
+   FIH TRACKER – dashboard across quarters, FIH landscape and downloads
    (ports of the team's tool_template.html dashboard / landscape views, export_excel.ps1,
-   export_fih_xlsx.ps1, export_tracker_xlsx.ps1 and the Part 2 workbook). Uses js/fih.js helpers.
+   export_fih_xlsx.ps1, export_tracker_xlsx.ps1 and the landscape workbook). Uses js/fih.js helpers.
    ===================================================================== */
 
 /* ---------- dashboard: every quarter under the same team funnel, side by side ---------- */
@@ -55,7 +55,8 @@ async function fihDash() {
   $$("[data-qk]").forEach(l => l.onclick = () => { f.q = l.dataset.qk; });
 }
 
-/* ---------- Part 2 landscape (PART2_RULES.md): Q2 "Final (2)" columns; yellow = needs team review ---------- */
+/* ---------- FIH landscape (research rules: PART2_RULES.md): Q2 "Final (2)" columns; yellow = needs team review ---------- */
+const fihLandSrc = s => String(s || "").replace(/Part 2 research under PART2_RULES\.md/i, "Landscape research").replace(/\bPart 2\b\s*/gi, "");   // older runs stored the source with the "Part 2" wording
 const FIH_LCOLS = [["A", "Generic Drug Name"], ["B", "Company"], ["C", "Partner"], ["D", "Clean Target"], ["E", "Other Target Category"], ["F", "Clearn Modality"], ["G", "Modality Detail"], ["H", "Company HQ Country"],
   ["I", "Phil Target Category"], ["J", "Solid/Heme"], ["K", "Potential Indications"], ["L", "Study"], ["M", "Link"], ["N", "Start"], ["O", "Designations"], ["P", "Other info"]];
 const FIH_LF = [["lmod", "F", "Modality"], ["lsh", "J", "Solid/Heme"], ["lhq", "H", "HQ country"], ["lphil", "I", "Phil category"]];
@@ -71,7 +72,7 @@ const fihCleanCo = v => String(v || "").replace(/,?\s*(Inc\.?|Co\.,?\s*Ltd\.?|Co
 function fihLandBase(q) {
   if (q.landscape && q.landscape.rows && q.landscape.rows.length) return q.landscape.rows;
   // no researched landscape for this quarter yet: draft rows from the FIH trials (team funnel), registry facts only; everything else is left for the team (PART2_RULES.md)
-  const c = fihDefaultCrit(q), todo = "not researched yet (PART2_RULES.md: needs an official source)";
+  const c = fihDefaultCrit(q), todo = "not researched yet (needs an official source)";
   return q.trials.filter(t => fihCritPass(c, t) && FIH.display(t.cls) === "FIH").map(t => {
     const K = t.conditions || "", heme = FIH_HEME.test(K), solid = FIH_SOLID.test(K) && !/^(lymphoma|leukemia)/i.test(K);
     return { A: t.fihAsset || "", B: fihCleanCo(t.sponsor), C: "", D: "NA", E: "NA", F: "NA", G: "NA", H: "NA", I: "Unknown", J: heme && solid ? "Solid/ Heme" : heme ? "Heme" : solid ? "Solid" : "NA", K, L: t.nct, M: t.link, N: t.start || "", O: "NA", P: "", est: t.startType !== "ACTUAL", draft: true,
@@ -95,8 +96,8 @@ function fihLandView(q) {
   const nRev = all.filter(r => (r.review || []).length).length, nEst = all.filter(r => r.est).length;
   const sh = c => fihTally(all, r => r[c]).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} <b>${n}</b>`).join(" · ");
   const sel = (id, c, l) => `<select class="in" id="${id}"><option value="">${l}: all</option>${fihTally(all, r => r[c]).map(([v, n]) => `<option value="${esc(v)}" ${lf[id] === v ? "selected" : ""}>${esc(v)} (${n})</option>`).join("")}</select>`;
-  return `<div class="card" style="margin-top:12px"><h3 style="margin-top:0">FIH Landscape (Part 2) – ${esc(q.label)}</h3>
-    <p class="small muted" style="margin:0 0 8px">${base ? `${esc(q.landscape.source)}. ` : `No researched landscape for ${esc(q.label)} yet: these are draft rows for the ${all.length} FIH trials with the registry facts filled in (company, indications, study, start); target, modality, HQ and the other fields are left NA for the team to research under PART2_RULES.md. `}
+  return `<div class="card" style="margin-top:12px"><h3 style="margin-top:0">FIH Landscape – ${esc(q.label)}</h3>
+    <p class="small muted" style="margin:0 0 8px">${base ? `${esc(fihLandSrc(q.landscape.source))}. ` : `No researched landscape for ${esc(q.label)} yet: these are draft rows for the ${all.length} FIH trials with the registry facts filled in (company, indications, study, start); target, modality, HQ and the other fields are left NA for the team to research. `}
       The FIH trials from Part 1 in the Q2 landscape format. Highlighted cells need team review (hover for the reason). ${nEst} trial(s) have an estimated start only (team rule P4). Values are never guessed: undisclosed = NA. Click a row to edit it; edits are saved for everyone.</p>
     <div class="small muted" style="display:grid;gap:4px"><div><b>Modality:</b> ${sh("F")}</div><div><b>Solid/Heme:</b> ${sh("J")}</div><div><b>HQ country:</b> ${sh("H")}</div></div></div>
     <div class="flex" style="gap:8px;flex-wrap:wrap;margin:12px 0 8px"><input class="in" id="fihText" type="search" placeholder="Search drug, company, target, indication, NCT" value="${esc(f.text)}" style="flex:1;min-width:220px">
@@ -119,8 +120,8 @@ function fihLandEdit(q, nct) {
   const r = fihLandRows(q).find(x => x.L === nct); if (!r) return;
   const opts = (k, v) => { const list = { F: FIH_MASTER["Clearn Modality"], E: FIH_MASTER["Other Target Category"], I: FIH_MASTER["Phil Target Category"], J: FIH_MASTER["Solid/Heme"] }[k];
     return list ? `<select class="in" data-lk="${k}"><option value="NA">NA</option>${list.map(x => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>` : `<input class="in" data-lk="${k}" value="${esc(v || "")}">`; };
-  const m = modalShell("tags", `<div><div class="small muted">${esc(nct)} · ${esc(q.label)} · Part 2 landscape</div><div class="cim-title">${esc(r.A)}</div></div>`,
-    `<p class="small muted" style="margin-top:0">Follow PART2_RULES.md: never guess; a value without an official or secondary source is NA and listed for team review.</p>
+  const m = modalShell("tags", `<div><div class="small muted">${esc(nct)} · ${esc(q.label)} · FIH landscape</div><div class="cim-title">${esc(r.A)}</div></div>`,
+    `<p class="small muted" style="margin-top:0">Never guess: a value without an official or secondary source is NA and listed for team review.</p>
     <div class="form">${FIH_LCOLS.filter(([k]) => !["L", "M", "N"].includes(k)).map(([k, l]) => `<label>${k} · ${esc(l)}</label>${opts(k, r[k])}`).join("")}
       <label>Needs team review</label><textarea class="in" id="lrev" rows="4" placeholder="One per line: field letter: reason, e.g. H: HQ not stated by the company">${esc((r.review || []).map(x => `${x.field}: ${x.reason}`).join("\n"))}</textarea>
       <label></label><div class="flex"><button class="btn primary" id="lsave">Save row</button>${r.edited ? '<button class="btn ghost" id="lreset">Undo my edits</button>' : ""}<span id="lmsg" class="small"></span></div></div>`, "");
@@ -145,7 +146,7 @@ function fihExportTable(q, cat) {
   const crit = fihCrit(q), pass = r => fihCritPass(crit, r);
   if (cat === "land") return { q, list: fihLandFiltered(q), cols: FIH_LCOLS.map(([k, l]) => [k, l]).concat([["review", "Team review (fields: reason)"]]), val: (r, c) => c === "review" ? (r.review || []).map(x => `${x.field}: ${x.reason}`).concat(r.est ? ["N: estimated start (P4)"] : []).join(" | ") : (r[c] == null ? "" : r[c]), tabName: "Landscape Final" };
   if (cat === "all") return { q, list: fihRows(q, "all", pass), cols: FIH_XALL, val: fihVal, tabName: `All ${q.quarter} trials` };
-  return { q, list: fihRows(q, cat, pass), cols: FIH_XCOLS, val: fihVal, tabName: cat === "pending" ? "Estimated start" : (FIH_CATS[cat] || ["Trials"])[0] };
+  return { q, list: fihRows(q, cat, pass), cols: FIH_XCOLS, val: fihVal, tabName: (FIH_CATS[cat] || ["Trials"])[0] };
 }
 const fihCsvText = x => { const c = v => `"${String(v ?? "").replace(/"/g, '""')}"`; return [x.cols.map(k => c(k[1])).join(",")].concat(x.list.map(r => x.cols.map(([k]) => c(x.val(r, k))).join(","))).join("\r\n"); };
 const fihFileBase = x => (`FIH_Tracker_${x.q.key}_${x.tabName}` + (fihState().upd ? `_updated-${fihState().upd}d` : "") + "_" + new Date().toISOString().slice(0, 10)).replace(/[^A-Za-z0-9_-]+/g, "_");
@@ -241,7 +242,7 @@ async function fihWorkbook(kind, q, file) {
     X.utils.book_append_sheet(wb, fihNotes(X, [`FIH trials, ${q.label}`, `${list.length} FIH trials in the screening scope${fihIsDefault(q) ? " (team funnel)" : " (custom criteria)"}.`, "Dates in orange are ESTIMATED on ClinicalTrials.gov; all others are ACTUAL.", `Source: ClinicalTrials.gov (fetched ${fmtIST(q.ranAt)}), team FIH rulebook; analyst decisions are final.`, `Exported ${stamp}`]), "Notes");
     X.writeFile(wb, `FIH_Trials_${q.year}_${q.quarter}.xlsx`, { cellStyles: true }); return;
   }
-  if (kind === "land") {   // Part 2: Landscape Final + Master Sheet (allowed values, extended with the values used)
+  if (kind === "land") {   // FIH landscape: Landscape Final + Master Sheet (allowed values, extended with the values used)
     const rows = fihLandRows(q).slice().sort((a, b) => String(a.N).localeCompare(String(b.N)));
     X.utils.book_append_sheet(wb, fihSheet(X, FIH_LCOLS.map(([k, l]) => [k, k === "C" ? "" : l, { A: 26, B: 26, K: 40, P: 50, M: 38, G: 20, D: 18 }[k] || 14]), rows, (r, k) => r[k] == null ? "" : r[k],
       { links: ["M"], cellStyle: (r, k) => (r.review || []).some(v => v.field === k) || (k === "N" && r.est) ? { fill: "FFFF00" } : null }), "Landscape Final");
@@ -251,7 +252,7 @@ async function fihWorkbook(kind, q, file) {
     const wm = X.utils.aoa_to_sheet([keys, ...Array.from({ length: n }, (_, i) => keys.map(k => lists[k][i] || ""))]); wm["!cols"] = keys.map(() => ({ wch: 28 }));
     keys.forEach((k, j) => { const c = wm[X.utils.encode_cell({ r: 0, c: j })]; if (c) c.s = { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "44546A" } } }; });
     X.utils.book_append_sheet(wb, wm, "Master Sheet");
-    X.utils.book_append_sheet(wb, fihNotes(X, [`${q.quarter} FIH Oncology – Part 2 landscape`, (q.landscape && q.landscape.source) || "Draft rows from the FIH trials; fields not yet researched are NA and highlighted.", "Yellow cells need team review (PART2_RULES.md: never guess; undisclosed = NA).", `Exported ${stamp}`]), "Notes");
+    X.utils.book_append_sheet(wb, fihNotes(X, [`${q.quarter} FIH Oncology – landscape`, (q.landscape && fihLandSrc(q.landscape.source)) || "Draft rows from the FIH trials; fields not yet researched are NA and highlighted.", "Yellow cells need team review (PART2_RULES.md: never guess; undisclosed = NA).", `Exported ${stamp}`]), "Notes");
     X.writeFile(wb, `${q.quarter} FIH Oncology ${q.year}.xlsx`, { cellStyles: true }); return;
   }
   if (kind === "tracker") {   // export_tracker_xlsx.ps1: one sheet per quarter; updates in place by NCT ID when the team's file is given
