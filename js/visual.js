@@ -255,8 +255,9 @@ function modalShell(cls, head, body, foot) {
 function openSummaryModal(id) {
   const e = scopedEvent(id); if (!e) return; const n = noteOf(e);
   const m = modalShell("sum", `<div class="cim-title">Summary</div>`,
-    renderSummary(e),
+    tcSummary(e) + tcBox(e),   // clinical items: the trial compared with earlier trials of the drug (js/trialcompare.js)
     `<button class="btn sm primary" data-mopen>Open full details</button>${e.sources[0].url ? `<a class="btn sm" href="${esc(e.sources[0].url)}" target="_blank" rel="noopener">${IC.ext} Open source</a>` : ""}<button class="btn sm" data-mtags>${IC.bookmark} Edit tags</button><button class="btn sm" data-msave>${n.saved ? IC.starFill + " Saved" : IC.star + " Save"}</button><span class="small muted right">Facts from the source; [Analysis] marks interpretation</span>`);
+  tcMount(m.querySelector(".tcmount"), e);
   m.querySelector("[data-mopen]").onclick = () => { m.remove(); openDrawer("event", id); };
   m.querySelector("[data-mtags]").onclick = () => openTagsModal(id);
   m.querySelector("[data-msave]").onclick = async () => { await quickNote(id, x => { x.saved = !x.saved; x.savedAt = x.saved ? new Date().toISOString() : ""; }); openSummaryModal(id); };
