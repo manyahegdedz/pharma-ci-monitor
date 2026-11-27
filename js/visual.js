@@ -356,6 +356,13 @@ const TOUR = [
   // Explore
   { route: "pi360/main", sel: "#pi360frame", title: "Intelligence 360°", text: "Companies, drugs, trials, therapeutic areas, evidence, regulatory items and deals – all built from the monitor's own live data. Use the list on the left and the search bar at the top.", wait: 1200 },
   { route: "fih/fih", sel: ".fihtiles, #fihBody", title: "FIH Tracker", text: "First-in-Human oncology trials per quarter, classified with the team rulebook: FIH, NOT FIH, Not sure and Excluded. Click a trial for the evidence and to record an analyst decision. Updated every Monday on the server.", wait: 800 },
+  { route: "cti/overview", sel: ".cti-entry", alt: "#main h2", title: "Trials Intelligence", text: "Every interventional ClinicalTrials.gov trial for your watchlist indications – loaded automatically the first time (a minute or two) and refreshed daily. Ask a question, or explore and build your own charts.", wait: 1500 },
+  { route: "cti/ask", sel: "#main .card", title: "Ask in plain words", text: "e.g. “Which hospitals in the United States have the most recruiting trials?” The question is turned into filters by rules (no AI model); the answer shows the filters used, a chart, a table, links to every trial, limitations and an export.", wait: 800 },
+  { route: "cti/explorer", sel: ".cti-ex-wrap", alt: "#main h2", title: "Trial Explorer", text: "Filter by phase, status, sponsor, disease, biomarker, country or hospital. Click an NCT ID for the full trial profile and its sites; save filter combinations for your team; export to Excel.", wait: 1500 },
+  { route: "cti/sites", sel: ".cti-grid2", alt: "#main h2", title: "Site Intelligence", text: "Hospitals ranked by trials, sponsors and recruiting sites, a map of every listed location, and competitor overlap – the hospitals where two to four sponsors all run trials.", wait: 1500 },
+  { route: "cti/builder", sel: ".cti-nw", alt: "#main h2", title: "Dashboard Builder", text: "Pick a metric, a grouping and a chart; combinations that make no sense are refused with the reason. Save dashboards for the team – they reopen from Saved Analyses. Data & Methodology explains every number.", wait: 1000 },
+  { route: "hub/overview", sel: ".cti-grid2", alt: "#main h2", title: "Company Hub", text: "One company at a time: its pipeline per indication from ClinicalTrials.gov, an activity signal per therapeutic area, recent developments and deals from the monitor's news. Pick any industry sponsor.", wait: 1500 },
+  { route: "hub/radar", sel: ".hub-cards", alt: "#main h2", title: "Benchmarking, radar, deals and report", text: "Competitors are chosen by pipeline overlap. The radar flags threats and opportunity hypotheses with fixed rules – each card separates the evidence record from the rule's interpretation. Deals and a downloadable report are in the next tabs.", wait: 1000 },
   // Set up
   { route: "config/profiles", sel: "#newP", title: "Monitoring Setup – add an indication", text: "One short form: the indication, the names to watch (Suggest drugs and companies fills them from ClinicalTrials.gov) and who gets the email alerts. It starts collecting as soon as it is saved." },
   { route: "config/profiles", sel: ".pgrid .pcard .pmenu", title: "Edit, pause or share", text: "Each indication's ⋯ menu: edit, pause monitoring, change history – and with the shared database, Share… to give colleagues viewer, editor or owner access.", when: cloudOn },
@@ -379,6 +386,7 @@ async function showTourStep() {
   // pages that load their content a moment later (FIH Tracker, Intelligence 360°, People): wait for the element
   let el = $(st.sel); const t0 = Date.now();
   while ((!el || st.wait) && Date.now() - t0 < (st.wait || 1500)) { await new Promise(res => setTimeout(res, 120)); el = $(st.sel) || el; }
+  if (!el && st.alt) el = $(st.alt);   // e.g. the trial data is still loading on a first visit: point at the page heading
   const myStep = S.tour; if (S.tour == null || myStep !== S.tour) return;   // the user moved on meanwhile
   if (el) el.scrollIntoView({ block: "nearest" });
   const TOUR = steps;   // the card counts only the steps that apply here
