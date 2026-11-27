@@ -10,9 +10,11 @@ work only (official purpose).
 1. Storing the dashboard's data in **Supabase** (hosted PostgreSQL), project region: *[fill in, e.g. Mumbai ap-south-1]*.
 2. Running the scheduled collection in **GitHub Actions** on the team's private repository, with the database
    service key kept in GitHub's encrypted secrets.
-3. One way to send alert emails from the server – **either**
-   - a Microsoft 365 app registration with `Mail.Send`, restricted (application access policy) to one mailbox such as `ci-alerts@…`, **or**
-   - a Resend account with one DNS record (SPF/DKIM) on a company sending domain.
+3. Hosting the dashboard's static files (HTML/JS, no data) on **Netlify**, behind the dashboard's own sign-in.
+4. Sending High alert emails with a **Power Automate** flow in a staff member's own Microsoft 365 account
+   (standard RSS and Outlook connectors; no app registration or admin consent needed). The flow reads a
+   private feed of waiting alert emails from Supabase (secret link) and sends each one from that person's mailbox.
+   Later option: move the flow to a shared team mailbox, so alerts do not depend on one person's account.
 
 ## What data is stored
 
@@ -39,27 +41,31 @@ payment data, API keys in the dashboard.
 ## Keys and secrets
 
 - The dashboard holds only the **publishable** key, which grants nothing without a signed-in, invited account.
-- The service (secret) key and mail credentials exist only as Supabase **Edge Function secrets** and in the
-  database **vault**; they are never in the code, the repository, the browser, chats or email.
+- The service (secret) key exists only in Supabase and GitHub's encrypted secrets; the alert-feed token only in
+  Supabase's secrets and the Power Automate flow. None is in the code, the repository, the browser, chats or email.
+- Email goes through Microsoft 365 (Power Automate, Outlook): no mail password or mail credentials are stored anywhere.
 - `config/supabase.js` (project address + publishable key) is excluded from git.
 
 ## Where things run
 
 | Part | Runs on |
 | --- | --- |
-| Dashboard (HTML/JS) | Staff browsers; no installation |
-| Database, sign-in, email sender | Supabase (managed cloud) |
+| Dashboard (HTML/JS) | Netlify (static files only) → staff browsers; no installation |
+| Database, sign-in, private alert feed | Supabase (managed cloud) |
+| Sending alert emails | Power Automate (Microsoft 365), from the flow owner's Outlook |
 | Collection, scoring, email queue (every 3 hours) | GitHub Actions (private repository), using the Supabase service key from GitHub's encrypted secret store; reads public feeds and the ClinicalTrials.gov, PubMed and openFDA APIs; logs show counts only, no email addresses or article text |
 | Optional website collector | A staff PC, reading public pages; respects robots.txt and never bypasses blocks |
 
 ## Open points for IT
 
 - Approve the Supabase region and the data classification above (client-confidential topics, staff emails).
-- Choose the mail route (Microsoft 365 app registration recommended) and provide the credentials directly
-  into Supabase › Edge Functions › Secrets.
-- Optional: single sign-on with Microsoft (Entra ID) instead of passwords – supported by Supabase Auth.
+- Confirm that sending alerts with Power Automate from a staff mailbox is acceptable, or provide a shared
+  mailbox for the flow.
+- Optional: single sign-on with Microsoft (Entra ID) instead of passwords – supported by Supabase Auth; needs
+  one app registration for sign-in only.
 - Backups: Supabase free plan keeps none to restore from; the paid plan has daily backups. The dashboard also
   exports a full backup file (Settings › Data).
 
-Technical detail: `supabase/schema.sql`, `supabase/002_indication_access.sql`, `supabase/003_mail_sender.sql`,
-`supabase/functions/send-mail/index.ts`, `supabase/README.md`.
+Technical detail: `supabase/schema.sql`, `supabase/002_indication_access.sql` … `006_admin_settings.sql`,
+`supabase/functions/alerts-feed/index.ts`, `server/`, `.github/workflows/server-collection.yml`, `supabase/README.md`.
+(`supabase/functions/send-mail` and `003_mail_sender.sql` are an unused alternative for a mail service.)

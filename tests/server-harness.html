@@ -72,7 +72,7 @@ window.TEST_FETCH = async url => { window.FETCHED = (window.FETCHED || 0) + 1; r
     const now = new Date().toISOString();
     for (const [store, rows] of Object.entries(snapshot)) for (const v of rows) {
       const key = store === "meta" ? v.key : v[STORES[store].keyPath]; if (key == null) continue;
-      if (store === "meta" && /^(folderHandle|outbox|mailStatus|serverFeeds|serverRun|collector)$/.test(v.key)) continue;
+      if (store === "meta" && (/^(folderHandle|outbox|mailStatus|serverFeeds|serverRun|collector)$/.test(v.key) || /^lastRun-/.test(v.key))) continue;
       FAKE.tables.records.push({ store, key: String(key), value: JSON.parse(JSON.stringify(v)) });
     }
     const profs = FAKE.tables.records.filter(r => r.store === "profiles");

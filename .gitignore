@@ -23,3 +23,9 @@ data/requests/
 
 # Supabase connection (project address and public key) – each person keeps their own copy
 config/supabase.js
+
+# private feed token for the Power Automate email flow
+config/feed-token.local.txt
+
+# clean copy of the dashboard for uploading to a static host (made from the project; not committed)
+site-upload/

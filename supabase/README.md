@@ -93,6 +93,32 @@ Access is enforced by the database itself (Row Level Security): only invited, si
 read or write; only admins manage invitations; only the server-side sender can mark emails as sent
 from the queue.
 
+## 6a. Email from your own Outlook with Power Automate (simplest: no IT, no PC)
+
+The database publishes waiting High alert emails as a private feed; a Power Automate flow in your own
+Microsoft 365 sends each one **from your mailbox** to the indication's recipients. Use this **or** 6 below, not both.
+
+**a. Deploy the feed** – Supabase › **Edge Functions › Deploy a new function › Via editor**, name `alerts-feed`,
+paste `supabase/functions/alerts-feed/index.ts`, Deploy. In its settings turn **Verify JWT** off.
+
+**b. Secret** – **Edge Functions › Secrets**: `FEED_TOKEN` = a long random text (40+ characters, from a password generator).
+
+**c. Your feed link** (keep it private – it shows the waiting alerts):
+`https://<your-project>.supabase.co/functions/v1/alerts-feed?token=<FEED_TOKEN>` – open it once in a browser:
+you should see a page of XML (an empty list is fine).
+
+**d. The flow** – make.powerautomate.com › **Create › Automated cloud flow**:
+1. Trigger: **RSS – When a feed item is published**. *The RSS feed URL*: your feed link. *Chosen property*: PublishDate.
+2. Action: **Office 365 Outlook – Send an email (V2)**:
+   - **To**: paste `@{triggerBody()?['id']}` and press Enter (the feed puts the recipients, separated by `;`, in the item ID)
+   - **Subject**: dynamic content **Feed title**
+   - **Body**: click `</>` (code view) and insert dynamic content **Feed summary**
+3. **Save**. Power Automate checks the feed every few minutes; each new alert is emailed once.
+
+Each email then goes from your mailbox to everyone on that indication's list, and is in your Sent Items.
+An email that waited more than 48 hours is not sent. After 2 hours an email shows as `sent` in `mail_outbox`
+with the note "handed to Power Automate" – the flow's **Run history** shows the actual sending.
+
 ## 6. Sending email from the server (no PC needed for sending)
 
 A small program on Supabase (`supabase/functions/send-mail`) delivers the emails the dashboard queues,

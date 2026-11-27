@@ -309,10 +309,7 @@ function briefAlert(e, p) {
   const parts = rows.map(r => r[0] === "findings" ? [...new Set(r[2].map(f => f[0]))].map(l => tr(esc(l), esc(r[2].filter(f => f[0] === l).map(f => f[1]).join(" ")))).join("") : tr(esc(r[1].replace(/\?$/, "")), esc(r[2]), r[0] === "significance")).join("");
   const why = (e.reason || "").split(/(?<=\.)\s/).map(s => s.replace(/\s*is High in the team default map\.?|\.$/g, "").replace(/: High under your thresholds/, "")).filter(Boolean).slice(0, 3).join(" + ") || "High under the alert rules";
   const others = e.sources.slice(1, 4).map(s => esc(bSrcName(s))).join(", ");
-  const base = String(location.href || "").split("#")[0], act = q => `${base}#/news/latest/${q}&ev=${encodeURIComponent(e.id)}&p=${encodeURIComponent(e.profileId || "")}`;
-  // the keyword to mute: the drug name first, then a matched watchlist term that is a name (not a verb such as "approves")
-  const terms = uniq((e.matched || []).filter(m => m.group !== "exclusion").map(m => m.term)).filter(t => t.length > 3 && !/^(approv|announc|report|receiv|present|grant|accept|complet|start)/i.test(t));
-  const mute = (d.tags.assets[0] || "").replace(/\s*\(.*\)$/, "").split("/")[0] || terms[0] || "";
+  // the email has one button – Read source; changing priorities or muting is done in the dashboard
   const btn = (href, label, main) => `<a href="${esc(href)}" style="display:inline-block;margin:0 8px 6px 0;padding:9px 18px;border-radius:7px;font-size:13.5px;font-weight:600;text-decoration:none;${main ? `background:#E6EEFC;border:1.5px solid #2F6FDE;color:#111` : "background:#fff;border:1.5px solid #CFD2CB;color:#111"}">${label}</a>`;
   const html = `<div style="font-family:${BRIEF_FONT};max-width:760px;margin:0 auto;background:#fff;border:1.5px solid #D9DCD3;border-radius:12px;overflow:hidden">
     <div style="padding:16px 22px 0">
@@ -324,10 +321,10 @@ function briefAlert(e, p) {
       <table role="presentation" style="width:100%;border-collapse:collapse">${parts}
         ${tr("Why High", esc(why))}
         ${tr("Source", `${esc(bSrcName(d.src))}${d.pub ? ", " + esc(bDay(d.pub)) : ""}${others ? ` · also covered by ${others}` : ""}`)}</table>
-      <div style="margin:14px 0 4px">${d.src.url ? btn(d.src.url, "Read source", true) : ""}${btn(act("act=move&to=Medium"), "Move to Medium")}${mute ? btn(act(`act=mute&kw=${encodeURIComponent(mute)}`), `Mute “${esc(mute)}”`) : ""}</div>
+      ${d.src.url ? `<div style="margin:14px 0 4px">${btn(d.src.url, "Read source", true)}</div>` : ""}
       ${d.dateNote ? `<div style="font-size:11.5px;color:#6B6F76;margin:4px 0 0">${esc(d.dateNote)}</div>` : ""}
     </div>
-    <div style="margin:12px 22px 0;border-top:1px solid #E5E7E0;padding:12px 0 16px;font-size:12px;color:#6B6F76">You get this because you follow ${esc(p.name)}. <a href="${esc(base)}#/settings/rules" style="color:#6B6F76">Change priority settings</a> · Lines marked [Analysis] are interpretation, not source-reported fact.</div></div>`;
+    <div style="margin:12px 22px 0;border-top:1px solid #E5E7E0;padding:12px 0 16px;font-size:12px;color:#6B6F76">You get this because you follow ${esc(p.name)}. Lines marked [Analysis] are interpretation, not source-reported fact.</div></div>`;
   return { subject: highSubject(e), html };
 }
 /* the Move / Mute buttons in a High alert email open the dashboard with an action; it asks before changing anything */
