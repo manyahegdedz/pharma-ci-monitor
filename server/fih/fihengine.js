@@ -45,6 +45,9 @@
   const TARGET_TOK = /^((CD|IL|HLA|FGFR|VEGFR|ERBB|HER|TROP|B7H|CLDN|DLL|GPC|KLK|CEACAM|FOLR|MUC|ROR|GPRC5|LAG|TIM|CCR|CXCR|TLR|MAGE|SSTR|STEAP|HPV|PD|CTLA|CDK|PRMT|WEE|NECTIN|GITR)[- ]?\d{1,3}[A-Z]?|(Ac|Lu|Ga|Cu|Y|In|Zr|Tc|Pb|Bi|Th|Ra|At|Sn|I|F)[- ]?\d{2,3})$/i;
   const TARGET_R = /^(CD|IL|HLA|FGFR|VEGFR|ERBB|HER|TROP|B7H|CLDN|DLL|GPC|KLK|CEACAM|FOLR|MUC|ROR|GPRC5|LAG|TIM|CCR|CXCR|TLR|MAGE|SSTR|STEAP|HPV|PD|CTLA|CDK|PRMT|WEE|NECTIN|GITR|KRAS|EGFR|BCMA|PSMA|Ac|Lu|Ga|Cu|Pb|Bi|Th|At|Zr|Tc|In|I|F|Y)-?\d{1,3}[A-Za-z]?$/i;
   const LEAD_TARGET = /^(CD|IL|HLA|FGFR|VEGFR|ERBB|HER|TROP|B7H|CLDN|DLL|GPC|KLK|CEACAM|FOLR|MUC|ROR|GPRC|LAG|TIM|CCR|CXCR|TLR|MAGE|SSTR|STEAP|HPV|PD|CTLA|CDK|PRMT|WEE|NECTIN|GITR|KRAS|EGFR|BCMA|PSMA|Ac|Lu|Ga|Cu|Pb|Bi|Th|At|Zr|Tc|In|I|F|Y)$/i;
+  // deep_check: drug target named in title/description (same sponsor search); words that are not targets
+  const DEEP_TARGET_RX = /\b(?:anti[-\s]?)?([A-Z][A-Za-z0-9]{1,9}(?:[/x][A-Z0-9]{2,9})?)\s*[-\s]?(?:targeted|targeting|directed|selective|specific)?\s*(?:inhibitor|degrader|antibody|antibody[-\s]drug conjugate|ADC|bispecific|agonist|antagonist|modulator|blocker|engager|radioligand|radioconjugate|CAR[-\s]?T|vaccine|PROTAC|glue)/gi;
+  const DEEP_SKIP = /^(PHASE|FIRST|DOSE|DOSES|ORAL|STUDY|SOLID|ADVANCED|TUMOR|TUMORS|CANCER|CANCERS|SAFETY|OPEN|LABEL|MULTI|NOVEL|SMALL|MOLECULE|HUMAN|AND|WITH|THE|IV|SC|PK|PD|MTD|RP2D|NSCLC|SCLC|HCC|AML|CLL|MDS|DLBCL|CRC|TNBC|HER|DNA|RNA|MRNA|CAR|ADC|BITE|TCE)$/;
   const GENERIC_WORD = /^(autologous|allogeneic|allogenic|autologous|engineered|enhanced|modified|bispecific|trispecific|chimeric|recombinant|humani[sz]ed|human|anti|novel|investigational|experimental|study|oral|intravenous|subcutaneous|cells?|car-?t|car-?nk|nk|t|tcr|tcr-t|til|vaccine|injection|tablets?|capsules?|drug|product|therapy|treatment|low|high|dose|part|arm|cohort|il-?\d+|cd\d+)$/i;
   const CODE_SRC = "\\b[A-Za-z]{1,8}-?[A-Za-z]?\\d{2,}[A-Za-z0-9]*\\b";
   const codesIn = v => [...s(v).matchAll(new RegExp(CODE_SRC, "g"))].map(m => m[0]);
@@ -153,6 +156,9 @@
     const p4 = ind.filter(r => r.startType !== "ACTUAL" && !["NOT_YET_RECRUITING", "WITHDRAWN"].includes(r.status));
     const cand = ind.filter(r => r.startType === "ACTUAL").concat(p4).slice(0, o.maxTrials || 1e9);
     const pendingRows = ind.filter(r => r.startType !== "ACTUAL" && ["NOT_YET_RECRUITING", "WITHDRAWN"].includes(r.status));
+    // reviewed audit (audit_apply): trials the screen missed are added so they go through the same assessment
+    const audit = o.audit && o.audit.key === `${year}-${qk}` ? o.audit : null;
+    if (audit) for (const a of audit.insert || []) if (!cand.some(r => r.nct === a.nct) && !o.maxTrials) cand.push({ nct: a.nct, startType: "ACTUAL", oncology: "Keyword only", auditInserted: a.why });
     log(`screened ${screen.length}; industry ${ind.length}; to assess ${cand.length} (P4 ${p4.length}); pending ${pendingRows.length}`);
 
     // full records (protocol + derived), 20 per request
@@ -199,8 +205,10 @@
         conditions: ((p.conditionsModule || {}).conditions || []).join("; "), oncologyBasis: c.oncology === "MeSH" ? "MeSH: Neoplasms" : "Keyword in condition",
         status: st.overallStatus, enrollment: (d.enrollmentInfo || {}).count, enrollmentType: (d.enrollmentInfo || {}).type,
         start: (st.startDateStruct || {}).date, startType: (st.startDateStruct || {}).type, firstSubmitted: st.studyFirstSubmitDate, firstPosted: (st.studyFirstPostDateStruct || {}).date,
-        lastUpdate: (st.lastUpdatePostDateStruct || {}).date, link: `https://clinicaltrials.gov/study/${id.nctId}`, p4: c.startType !== "ACTUAL" };
+        lastUpdate: (st.lastUpdatePostDateStruct || {}).date, link: `https://clinicaltrials.gov/study/${id.nctId}`, p4: c.startType !== "ACTUAL",
+        studyType: d.studyType || "", allocation: (d.designInfo || {}).allocation || "", model: (d.designInfo || {}).interventionModel || "", masking: ((d.designInfo || {}).maskingInfo || {}).masking || "" };
       t.category = "B - Newly initiated" + (t.firstSubmitted >= from && t.firstSubmitted <= to ? " + A - Newly registered" : "");
+      if (c.auditInserted) t.auditInserted = c.auditInserted;
       const text = `${id.officialTitle || ""} ${id.briefTitle || ""} ${ds.briefSummary || ""} ${ds.detailedDescription || ""}`;
       const fm = FIH_RX.exec(text); t.fihWording = "";
       if (fm) { const words = text.split(/\s+/), idx = (text.slice(0, fm.index).match(/\s+/g) || []).length; t.fihWording = words.slice(Math.max(0, idx - 5), Math.min(words.length, idx + 9)).join(" "); }
@@ -291,6 +299,50 @@
     }
     log(`news: ${Object.keys(newsCache).length} names searched, ${prHits.length} items`);
 
+    // 3b. single-study check (deep_check): for trials still "Likely FIH", search the protocol number and the drug target
+    // named in the title/description within the same sponsor for an earlier clinical study. Established agents are ignored.
+    const DEEP_FIELDS = "NCTId,BriefTitle,LeadSponsorName,StudyType,OverallStatus,EnrollmentCount,StartDate,StartDateType,InterventionName";
+    const findStudies = async term => { const j = await http.getJson(`${CT}?pageSize=100&countTotal=true&fields=${DEEP_FIELDS}&query.term=${encodeURIComponent(term)}`); if (!j) return null;
+      return (j.studies || []).map(z => { const q = z.protocolSection || {}; return { nct: q.identificationModule.nctId, title: q.identificationModule.briefTitle, sponsor: ((q.sponsorCollaboratorsModule || {}).leadSponsor || {}).name,
+        status: (q.statusModule || {}).overallStatus, enroll: ((q.designModule || {}).enrollmentInfo || {}).count, start: ((q.statusModule || {}).startDateStruct || {}).date, startType: ((q.statusModule || {}).startDateStruct || {}).type }; }); };
+    const deepTargets = trials.filter(t => /Likely FIH/.test(t.pre)); let deepCalls0 = http.stats.calls;
+    for (const t of deepTargets) {
+      const novel = uniq(t.assets.filter(a => !a.status.startsWith("Established")).map(a => a.asset)), estab = uniq(t.assets.filter(a => a.status.startsWith("Established")).map(a => a.asset));
+      const startKey = dateKey(t.start), searches = t.assets.filter(a => !a.status.startsWith("Established")).map(a => ({ term: a.asset, scope: "Intervention names and other names, all sponsors", hits: a.searched })), earlier = [];
+      const proto = s(t.protocol).trim();
+      if (proto.length >= 5 && /[A-Za-z]/.test(proto) && /\d/.test(proto)) {
+        const res = await findStudies(`"${proto}"`);
+        if (res) { const oth = res.filter(r => r.nct !== t.nct);
+          searches.push({ term: proto, scope: "Protocol number, all registry fields on ClinicalTrials.gov", hits: `${res.length} result(s)` + (oth.length ? ": " + oth.map(r => r.nct).join(", ") : " (this trial only)") });
+          for (const r of oth) { const k = dateKey(r.start); if (r.status !== "WITHDRAWN" && r.startType === "ACTUAL" && k && startKey && k < startKey) earlier.push(r); } }
+      }
+      const ds = ((full[t.nct] || {}).protocolSection || {}).descriptionModule || {};
+      const text = `${t.title} ${t.interventions} ${ds.briefSummary || ""} ${ds.detailedDescription || ""}`;
+      const tg = uniq([...text.matchAll(DEEP_TARGET_RX)].map(m => m[1]).filter(g => /[A-Z]/.test(g) && !DEEP_SKIP.test(g.toUpperCase()) && !novel.includes(g) && g.length >= 2)).slice(0, 2);
+      for (const g of tg) {
+        const res = await findStudies(`"${g}" AND AREA[LeadSponsorName]"${t.sponsor}"`); if (!res) continue;
+        const oth = res.filter(r => r.nct !== t.nct), prior = oth.filter(r => { const k = dateKey(r.start); return r.status !== "WITHDRAWN" && r.startType === "ACTUAL" && k && startKey && k < startKey && r.enroll !== 0; });
+        searches.push({ term: g, scope: `Drug target, sponsor ${t.sponsor} only`, hits: `${res.length} result(s)` + (prior.length ? "; earlier: " + prior.map(r => `${r.nct} (${r.start})`).join(", ") : oth.length ? "; none earlier" : " (this trial only)") });
+        earlier.push(...prior);
+      }
+      const isPh1 = /PHASE1|EARLY_PHASE1/.test(t.phase), deep = { searches, targets: tg.join(", "), established: estab.join(", "), rationale: [] };
+      if (earlier.length) { const e = earlier.sort((u, v) => dateKey(u.start).localeCompare(dateKey(v.start)))[0];
+        t.unverified = `Same sponsor has an earlier study that may involve this asset under another code: ${e.nct} (${e.start}), ${e.title}`; deep.result = "Earlier same-sponsor study found"; }
+      else if (!isPh1) { t.unverified = `No earlier study found, but this is a ${t.phase} trial; a first human study is usually Phase 1. Check for an unregistered or ex-US earlier study.`; deep.result = "Not Phase 1"; }
+      else {
+        deep.result = "Single clinical study";
+        deep.rationale.push(`Only one clinical study identified: ${t.nct}` + (proto ? ` (protocol ${proto})` : "") + `, a ${t.phase.replace(/PHASE/g, "Phase ").replace(/\//g, " / ")} study of ${novel.join(" / ")}.`);
+        deep.rationale.push("Searches using " + uniq([...novel, ...tg, proto]).join(", ") + " did not identify an earlier clinical study.");
+        if (estab.length) deep.rationale.push(`Established agents in this trial (${estab.join(", ")}) were not treated as the investigational asset; their earlier studies are not prior exposure to it.`);
+        if (t.countries === "China") deep.rationale.push("China-only trial: China Drug Trials (CTR) was not open, so an earlier China-registered study cannot be ruled out.");
+        deep.rationale.push("AdisInsight: not checked automatically - confirm that this is the only clinical phase listed for the asset.");
+        t.unverified = "Provisional: no official first-in-human statement; AdisInsight not checked";
+      }
+      t.deepCheck = deep;
+    }
+    const deepRun = { trialsChecked: deepTargets.length, calls: http.stats.calls - deepCalls0 };
+    log(`single-study check: ${deepTargets.length} trials`);
+
     // 4. rules (apply_rules)
     await loadFull(trials.flatMap(t => t.assets.map(a => a.earlierId)).filter(Boolean));
     const recNames = pr => { const n = []; for (const iv of ((pr || {}).armsInterventionsModule || {}).interventions || []) { n.push(iv.name, ...(iv.otherNames || [])); } return n.filter(Boolean); };
@@ -316,7 +368,7 @@
         for (const x of r.data || []) {
           const dm = /(\d{2})\/(\d{2})\/(\d{4})/.exec(s(x.decisionDateOverall)), dd = dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : null;
           if (!norm(`${x.ctTitle} ${x.product} ${x.shortTitle}`).includes(norm(n))) continue;
-          const ctn = s(x.ctNumber), same = !!((norm(x.shortTitle) && norm(x.shortTitle) === norm(protocol)) || (ctn && recordText.includes(ctn.slice(0, 14))));
+          const ctn = s(x.ctNumber), same = !!((norm(x.shortTitle) && norm(x.shortTitle) === norm(protocol)) || (ctn && recordText.toLowerCase().includes(ctn.slice(0, 14).toLowerCase())));
           out.push({ term: n, ct: x.ctNumber, title: x.ctTitle, sponsor: x.sponsor, decision: dd, sameTrial: same, earlier: !!(!same && dd && startKey && dd < startKey) });
         }
       }
@@ -460,7 +512,8 @@
           fin.ctis = ct.hits.slice(0, 10);
           const ctisEarlier = ct.hits.filter(h => h.earlier), ctisSame = uniq(ct.hits.filter(h => h.sameTrial).map(h => h.ct));
           const ctisText = !ct.open ? "EU CTIS: Not open" : !ct.hits.length ? `EU CTIS checked (${names.join(", ")}): no record naming the asset` : `EU CTIS checked: ${ct.hits.length} record(s) naming the asset` + (ctisSame.length ? ` (${ctisSame.join(", ")} = this same trial)` : "") + (ctisEarlier.length ? "; a different trial decided before this one started: " + ctisEarlier.map(h => `${h.ct} (${h.decision})`).join(", ") : "; no earlier trial");
-          const contra = /^News item dated/.test(s(t.unverified));
+          const contra = /^News item dated/.test(s(t.unverified)), deepEarlier = !!(t.deepCheck && t.deepCheck.result === "Earlier same-sponsor study found"), single = !deepEarlier;
+          if (deepEarlier) perAsset.push(`Note: same sponsor has other studies on the same target (${s(t.unverified).replace(/^Same sponsor has an earlier study that may involve this asset under another code: /, "")}); treated as different assets (team rule P1)`);
           const prOk = !!(t.prUrl && t.prDate && isPh1 && startKey && t.prDate >= addDays(startKey, -365)), official = !!(t.fihWording || prOk), dosedPR = /First patient dosed/.test(s(t.prSource));
           const idFlags = [];
           if (ident.length) idFlags.push("another investigational product in this trial has an unresolved identity question");
@@ -476,11 +529,11 @@
           else if (official) { fin.cls = "FIH"; fin.label = "FIH (sponsor/registry confirmed)";
             const src = []; if (t.fihWording) src.push(`registry wording: '${t.fihWording.split(/\s+/).slice(0, 12).join(" ")}'`); if (prOk) src.push(`press release ${fmtD(t.prDate)} (${s(t.prSource).replace(/ \[.*$/, "")})`);
             remarks.push(`FIH (sponsor/registry confirmed): ${src.join("; ")}. No earlier human study found under any searched name.`); }
-          else if (isPh1 && industry && !clean.some(a => { const tx = `${a.asset} ${a.aliases}`; return codesIn(tx).some(v => !TARGET_R.test(v)) || innTest(tx); })) {
+          else if (isPh1 && single && industry && !clean.some(a => { const tx = `${a.asset} ${a.aliases}`; return codesIn(tx).some(v => !TARGET_R.test(v)) || innTest(tx); })) {
             fin.cls = "FIH"; fin.label = "FIH (single registration, actual start; asset identity weakly characterised)";
             remarks.push(`FIH (single registration, actual start; asset identity weakly characterised): the only registered study found for '${clean.map(a => a.asset).join("; ")}', which has no product code or INN, so the search relied on the descriptive name. Team rule P1.`);
             flags.push("Team rule P1", "Identity weakly characterised"); }
-          else if (adisOk) { fin.cls = "FIH"; fin.label = "FIH (single registration, actual start; no dosing announcement)"; remarks.push(`FIH (single registration, actual start; no dosing announcement): only CT.gov trial of the asset after name and protocol searches; AdisInsight confirmed by ${ov.by} on ${ov.date}.`); if (ov.rationale) remarks.push([].concat(ov.rationale).join(" ")); }
+          else if (single && adisOk) { fin.cls = "FIH"; fin.label = "FIH (single registration, actual start; no dosing announcement)"; remarks.push(`FIH (single registration, actual start; no dosing announcement): only CT.gov trial of the asset after name and protocol searches; AdisInsight confirmed by ${ov.by} on ${ov.date}.`); if (ov.rationale) remarks.push([].concat(ov.rationale).join(" ")); }
           else if (!isPh1) { fin.cls = "NA - Not confirmed"; remarks.push(`Later-phase trial (${(dm.phases || []).join("/")}) with no registered earlier study of the asset: earlier dosing under another code or outside the registries searched is likely, so this is not FIH by single registration. Check the asset's development history.`); flags.push("Needs confirmation"); }
           else if (industry) { fin.cls = "FIH"; fin.label = "FIH (single registration, actual start; no dosing announcement)"; remarks.push("FIH (single registration, actual start; no dosing announcement): the only registered study of the asset after name, alias and protocol searches; Phase 1; actual start. Team rule P1 (Excel-verified practice); AdisInsight not checked."); flags.push("Team rule P1"); }
           else { fin.cls = "NA - Not confirmed"; fin.likely = true; remarks.push("Likely FIH: only registered study of the asset, but the lead sponsor is not industry, so team rule P1 does not apply."); flags.push("Needs confirmation"); }
@@ -506,8 +559,9 @@
         start: (st.startDateStruct || {}).date, startType: (st.startDateStruct || {}).type, startQ: qtr((st.startDateStruct || {}).date),
         pcd: (st.primaryCompletionDateStruct || {}).date, pcdType: (st.primaryCompletionDateStruct || {}).type, pcdQ: qtr((st.primaryCompletionDateStruct || {}).date),
         comp: (st.completionDateStruct || {}).date, compType: (st.completionDateStruct || {}).type, status: st.overallStatus, purpose,
-        prHits: prHits.filter(h => h.nct === t.nct).slice(0, 25), decisionSource: "Automated" });
-      delete t.unverified;
+        prHits: prHits.filter(h => h.nct === t.nct).slice(0, 25), decisionSource: ov && ov.status && !/^(Excel|Analyst)/.test(ov.by || "") ? "Verified (own protocol check)" : "Automated" });
+      t.toolSource = t.decisionSource;
+      t.unverifiedNote = t.unverified || ""; delete t.unverified;
       if (n % 10 === 0) log(`rules ${n}/${trials.length}`);
     }
     // pending (estimated start, not yet recruiting / withdrawn)
@@ -515,16 +569,35 @@
       pcd: r.pcd, pcdType: r.pcdType, pcdQ: qtr(r.pcd), comp: r.comp, compType: r.compType, conditions: r.conditions, countries: r.countries, interventions: r.interventions, link: r.link,
       cls: "NA - Not confirmed", label: "", likely: false, flags: ["Estimated start"], remarks: `Estimated start only (${fmtD(r.start)}); an estimated start never establishes FIH. Re-check when an actual start is posted.`, decisionSource: "Automated" }));
     const q = { key: `${year}-${qk}`, year, quarter: qk, label: `${qk} ${year}`, from, to, partial, ranAt: new Date().toISOString(), screen, trials, pending, prHitsCount: prHits.length,
-      run: { calls: http.stats.calls, errors: http.stats.errors.slice(0, 50), names: Object.keys(nameCache).length, newsNames: Object.keys(newsCache).length,
+      run: { calls: http.stats.calls, errors: http.stats.errors.slice(0, 50), deepCheck: deepRun, names: Object.keys(nameCache).length, newsNames: Object.keys(newsCache).length,
         coverage: { "ClinicalTrials.gov": "Screened and searched (API v2): every investigational name, alias and hyphen variant", "EU CTIS": o.skipCtis ? "Not searched in this run" : "Searched for every FIH candidate asset (containAll)", "Press releases / news": o.skipNews ? "Not searched in this run" : "Google News + Bing News RSS (exact name; company-name match required)", "China CTR / ChiCTR": "Not open (anti-bot pages; plain fetch only). CTR numbers cited in CT.gov records are used.", "AdisInsight": "Not accessible automatically: PENDING user confirmation (analyst decision)", "EU CTR, CTRI, jRCT, ISRCTN, ANZCTR, filings, PubMed": "Not searched automatically" } } };
+    if (audit) applyAudit(q, audit);
+    if (o.landscape && o.landscape.key === q.key) q.landscape = { source: o.landscape.source, rows: o.landscape.rows || [] };   // Part 2 (PART2_RULES.md), researched by the team
     applyDecisions(q, overrides);
+    return q;
+  }
+
+  /* ---------- step 4b: reviewed audit decisions for a quarter (audit_apply); the tool's result is kept as preAudit ---------- */
+  function applyAudit(q, audit) {
+    const disp = (c, l) => /^NA/.test(c || "") ? (l ? "Not sure (Likely FIH)" : "Not sure") : c;
+    for (const t of q.trials) {
+      t.preAudit = { cls: t.cls, label: t.label, likely: t.likely, remarks: t.remarks };
+      const rv = (audit.decisions || {})[t.nct];
+      if (rv) { Object.assign(t, { cls: rv.cls, label: rv.label || "", likely: !!rv.likely, remarks: rv.reason, flags: (rv.flags || []).slice() }); t.auditHow = "reviewed"; }
+      else if (/^NA/.test(t.cls) && t.likely && !/PHASE1/.test(s(t.phase))) { t.likely = false; t.remarks = `Later-phase trial (${t.phase}) with no registered earlier study: earlier development under another code or unregistered dosing is likely; not FIH by single registration.`; t.auditHow = "rule: later phase"; }
+      else if ((audit.biosimilar || {})[t.nct] && t.cls !== "Excluded") { Object.assign(t, { cls: "Excluded", label: "", likely: false, remarks: `Biosimilar wording in the record ('${audit.biosimilar[t.nct]}'), rulebook s.6.` }); t.auditHow = "rule: biosimilar"; }
+      if (t.auditHow) { t.flags = uniq((t.flags || []).concat("Audit-corrected")); if (disp(t.preAudit.cls, t.preAudit.likely) === disp(t.cls, t.likely)) t.flags = t.flags.filter(f => f !== "Audit-corrected"); }
+    }
+    for (const t of q.pending) { const pd = (audit.pending || {})[t.nct]; if (!pd) continue; t.preAudit = { cls: t.cls, remarks: t.remarks }; Object.assign(t, { cls: pd.cls, remarks: pd.reason, likely: false }); t.auditHow = "reviewed"; }
+    q.audit = { source: audit.source, rows: audit.rows || [], facts: audit.facts || {}, recon: audit.recon || [] };
+    q.run.coverage["Analyst workbook audit"] = audit.source;
     return q;
   }
 
   /* ---------- step 5: analyst / Excel decisions win; the tool's own finding stays visible (apply_overrides) ---------- */
   function applyDecisions(q, overrides) {
     const review = [];
-    for (const t of q.trials) { if (!t.toolCls) { t.toolCls = t.cls; t.toolLabel = t.label; t.toolRemarks = t.remarks; t.toolFlags = t.flags; t.toolLikely = t.likely; } else { Object.assign(t, { cls: t.toolCls, label: t.toolLabel, remarks: t.toolRemarks, flags: t.toolFlags, likely: t.toolLikely }); } t.decisionSource = "Automated"; delete t.toolFinding; delete t.decision; }
+    for (const t of q.trials) { if (!t.toolCls) { t.toolCls = t.cls; t.toolLabel = t.label; t.toolRemarks = t.remarks; t.toolFlags = t.flags; t.toolLikely = t.likely; } else { Object.assign(t, { cls: t.toolCls, label: t.toolLabel, remarks: t.toolRemarks, flags: t.toolFlags, likely: t.toolLikely }); } t.decisionSource = t.toolSource || "Automated"; delete t.toolFinding; delete t.decision; }
     for (const ov of overrides) {
       if (!ov.status || !/^(Excel|Analyst)/.test(ov.by || "")) continue;
       const t = q.trials.find(x => x.nct === ov.nct); if (!t) continue;
@@ -542,9 +615,33 @@
     return q;
   }
 
+  /* ---------- decision log (decision_log.ps1): tag a manual decision with the rule it demonstrates and its code/INN search keys ---------- */
+  const DL_CODE = /\b[A-Za-z]{1,8}-?[A-Za-z]?\d{2,}[A-Za-z0-9]*\b/g, DL_TGT = /^(CD|IL|HLA|HER|PD|CTLA|KRAS|EGFR|BCMA|PSMA|TROP|B7H|CLDN|DLL|Ac|Lu|Ga|Cu|Pb|I|F|Y)-?\d{1,3}[A-Za-z]?$/i;
+  const DL_RULES = [[/imaging|diagnostic/i, "s.6 Exclusion: imaging/diagnostic"], [/biosimilar|generic/i, "s.6 Exclusion: biosimilar/generic"], [/liposom|reformulat|delivery form|formulation/i, "s.6 Exclusion: reformulation / new delivery form"],
+    [/device/i, "s.6 Exclusion: approved active + device"], [/approved/i, "s.6 Exclusion: approved active"], [/non-oncology|not oncology|healthy volunteers|impairment/i, "Scope: not oncology"],
+    [/\bIIT\b|investigator/i, "s.5 Earlier human exposure (incl. unregistered IIT)"], [/earliest exposure|earlier trial|dosed earlier|NCT\d{8}/i, "s.5 Earlier human exposure"],
+    [/registry FIH wording/i, "s.8 Path A: registry FIH wording"], [/first-dosing|first patient|enrol|first IND/i, "s.8 Path A: sponsor announcement"], [/single registration/i, "Team rule P1: single registration"]];
+  function ruleOf(o) { if (o.pattern) return `Team rule ${o.pattern}`; const r = `${s(o.reason)} ${s(o.status)}`; const hit = DL_RULES.find(([rx]) => rx.test(r)); return hit ? hit[1] : "Analyst judgement"; }
+  function tagDecision(o) {
+    if (!o.rule) o.rule = ruleOf(o);
+    if (!o.aliases) o.aliases = uniq([...s(o.asset).matchAll(DL_CODE)].map(m => m[0]).filter(v => !DL_TGT.test(v))).join("; ");
+    if (o.status === "NOT FIH" && !o.earliestExposure) { const m = /earliest exposure:?\s*(.+?)\.?$/i.exec(s(o.reason)); if (m) o.earliestExposure = m[1].trim(); }
+    return o;
+  }
+  const LESSONS = [
+    "Q4 2026 manual check (25 Nov 2026): P4 order - only-one-trial check first (all names/codes, hyphen variants, partner/former codes, EU CTIS, China registry via mirror, AdisInsight), then the dosing search; FIH even without dosing proof. (RULEBOOK s.12 P4)",
+    "Q4 2026: one CT.gov record is not proof of FIH - search every alias and code variant; an earlier IIT cited only in a sponsor announcement (XT381) or earlier academic trials (TMV vaccine) make it NOT FIH. (s.5)",
+    "Q4 2026: never search a lone generic word (\"Autologous\", \"CAR-T\") and never treat target names (CD20, IL-15) as drug codes - similar modalities are not the same asset. (s.3)",
+    "Q4 2026: a truncated/typo code in the same trial (HRS-717 = HRS-7172) is the same asset. (s.3)",
+    "Q4 2026: the same drug code in an earlier oncology study by a partner/licensee (UB-VV400) is earlier exposure. (s.3/s.5)",
+    "Q4 2026: oncology scope uses the title as well as the conditions (misspelled \"Neoplams\" hid MST-168). (s.1)",
+    "Q4 2026: Excluded - liposomal/new delivery form of a known active, approved active (new dose/regimen), approved active + device, preventive vaccine in healthy volunteers, hepatic-impairment PK. (s.6)",
+    "Q4 2026 final: a descriptive asset name with no code/INN that is the only registration is FIH by P1, flagged \"asset identity weakly characterised\".",
+    "Q3 2026 Excel: P1 single registration, P2 separate imaging study does not block, P3 paired agent dosed earlier = NOT FIH. (s.12)"];
+
   /* ---------- display helpers shared with the tab ---------- */
   const display = c => /^NA/.test(c || "") ? "Not sure" : (c || "");
   const quarterOf = (date) => { const d = new Date(date || Date.now()); return { year: d.getUTCFullYear(), quarter: "Q" + (Math.floor(d.getUTCMonth() / 3) + 1) }; };
 
-  root.FIH = { runQuarter, applyDecisions, makeHttp, nameVariants, parseRss, display, quarterOf, fmtD, qtr, QM };
+  root.FIH = { runQuarter, applyDecisions, applyAudit, tagDecision, ruleOf, LESSONS, makeHttp, nameVariants, parseRss, display, quarterOf, fmtD, qtr, QM };
 })(typeof globalThis !== "undefined" ? globalThis : window);

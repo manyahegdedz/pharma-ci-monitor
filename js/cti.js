@@ -39,7 +39,7 @@ async function ctiReady(title) {
   if (!sc) { $("#main").innerHTML = `<h2>${esc(title)}</h2><div class="card"><b>No indications on the watchlist yet.</b><p class="small muted" style="margin:6px 0 0">This section analyses every ClinicalTrials.gov trial for the indications in your monitoring profiles. Add indications in Monitoring Setup and the data loads automatically.</p></div>`; return null; }
   const key = CTI.scopeKey(sc);
   if (ds && ds.key === key) {
-    if (Date.now() - new Date(ds.loadedAt) > CTI_REFRESH_H * 3600000) ctiAutoLoad(sc, null).then(ok => { if (ok && /^#\/cti\//.test(location.hash)) render(); });
+    if (Date.now() - new Date(ds.loadedAt) > CTI_REFRESH_H * 3600000) ctiAutoLoad(sc, null).then(ok => { if (ok && /^#\/(cti\/|pi360\/(priority|bench|radar))/.test(location.hash)) render(); });
     return ds;
   }
   $("#main").innerHTML = `<h2>${esc(title)}</h2><div class="card"><b>Loading ClinicalTrials.gov data for your watchlist indications</b><p class="small muted" style="margin:6px 0">${esc(sc.inds.join(", "))} – every interventional study, any status. The first load takes a minute or two; after that it opens at once and refreshes itself daily.</p><div id="ctiProg" class="small"></div></div>`;
@@ -86,8 +86,7 @@ async function ctiMap(el, sites, valueOf) {
 function ctiDatasetBar(ds) {
   if (!ds) return "";
   return `<div class="cti-dsbar small"><span><b>Dataset:</b> ${esc(ds.label)} · ${ctiFmt(ds.trials.length)} trials · ${ctiFmt(ds.sites.length)} site records</span>
-    <span class="muted">ClinicalTrials.gov, loaded ${esc(fmtIST(ds.loadedAt))}${ds.truncated ? ` · <span class="scwarn" title="ClinicalTrials.gov did not return every matching study; it is tried again at the next refresh">only ${ctiFmt(ds.trials.length)} of ${ctiFmt(ds.totalAvailable)} matching studies</span>` : ""}</span>
-    <a href="#/cti/data">About the data</a></div>`;
+    <span class="muted">ClinicalTrials.gov, loaded ${esc(fmtIST(ds.loadedAt))}${ds.truncated ? ` · <span class="scwarn" title="ClinicalTrials.gov did not return every matching study; it is tried again at the next refresh">only ${ctiFmt(ds.trials.length)} of ${ctiFmt(ds.totalAvailable)} matching studies</span>` : ""}</span></div>`;
 }
 async function ctiRunLoad(scope) {
   const st = ctiS(), out = h => { if (CTI_PROG && CTI_PROG.isConnected) CTI_PROG.innerHTML = h; };
@@ -124,7 +123,7 @@ async function ctiPage(tab) {
   $("#main").innerHTML = `<div class="small muted">Loading…</div>`;
   const ds = await ctiReady({ overview: "Trials Intelligence", ask: "Ask", explorer: "Trial Explorer", sites: "Site Intelligence", companies: "Company Intelligence", builder: "Dashboard Builder", saved: "Saved Analyses", data: "Data & Methodology" }[tab] || "Trials Intelligence");
   if (!ds) return;
-  const fn = { overview: ctiOverview, ask: ctiAsk, explorer: ctiExplorer, sites: ctiSites, companies: ctiCompanies, builder: ctiBuilder, saved: ctiSaved, data: ctiDataPage }[tab] || ctiOverview;
+  const fn = { ask: ctiAsk, explorer: ctiExplorer, sites: ctiSites, companies: ctiCompanies, builder: ctiBuilder, saved: ctiSaved }[tab] || ctiAsk;
   return fn(ds);
 }
 

@@ -664,7 +664,7 @@ function trialDrawer(nct) {
    Profiles (list + 7-step wizard for everything per profile) · Collector & Run Log (all profiles) */
 async function renderInto(el, fn) { const st = $("#stbody"); st.id = "stbody-main"; el.id = "stbody"; try { await fn(); } finally { el.id = el.dataset.box; st.id = "stbody"; } }
 function rSettings() {
-  if (S.stab in CFG_LEGACY) { const m = CFG_LEGACY[S.stab]; if (!m) return go("settings", "data"); S.stab = m; }
+  if (S.stab in CFG_LEGACY) { const m = CFG_LEGACY[S.stab]; if (!m) return go("settings", "general"); S.stab = m; }
   const tab = S.stab || "profiles", r = parseRoute();
   if (r.sec !== "config" || r.tab !== tab) { history.replaceState(null, "", `#/config/${tab}`); renderShell(parseRoute()); }
   const titles = { profiles: ["Profiles", "One profile per indication. Each is a watchlist of names. Only High news is emailed, at once; Medium and Low stay in the dashboard feed."],
