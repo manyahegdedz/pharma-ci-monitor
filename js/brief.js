@@ -25,6 +25,11 @@ const B_INN_STOP = /^(covid|positive|leucel|gene|registrant|demonstrant|remonstr
 const bOverlap = (a, b) => { const A = new Set(a.toLowerCase().match(/[a-z0-9.%]{4,}/g) || []), B = b.toLowerCase().match(/[a-z0-9.%]{4,}/g) || []; return B.length ? B.filter(w => A.has(w)).length / B.length : 0; };
 const bNotDup = (list, s) => !list.filter(Boolean).some(x => bOverlap(x, s) > 0.55 || bOverlap(s, x) > 0.55);
 const bClip = (s, n = 260) => s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "").replace(/[,;:(]$/, "") + "…" : s;
+// "What happened?": the whole opening sentence. Only an extremely long one (over n characters) is shortened, and then at a natural
+// break (comma, semicolon, dash) in its second half, never mid-phrase; a sentence with no such break falls back to the last whole word.
+const bSentence = (s, n = 600) => { s = String(s || ""); if (s.length <= n) return s;
+  const head = s.slice(0, n), cut = Math.max(head.lastIndexOf(", "), head.lastIndexOf("; "), head.lastIndexOf(" – "), head.lastIndexOf(" — "));
+  return cut >= n * 0.5 ? head.slice(0, cut).trim() + "…" : bClip(s, n); };
 const bDay = d => { if (!d) return ""; if (/T/.test(d)) return fmtIST(d, true); const x = new Date(d + "T12:00:00Z"); return isNaN(x) ? d : x.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }); };
 const bSrcName = s => ((s || {}).name || "Source").replace(/ \(via .*$/, "").trim();
 const bEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -124,8 +129,8 @@ function briefDataRaw(e) {
 
   const what = e.kind === "Registry" && tr
     ? `ClinicalTrials.gov now lists ${tr.sponsor ? tr.sponsor + "’s " : ""}${tr.phase && tr.phase !== "Not reported" ? tr.phase + " " : ""}study of ${assets[0] || "the asset"}${ind[0] ? " in " + bInSentence(ind[0]) : ""} as ${String(tr.status || "updated").toLowerCase()}.`
-    : bClip((() => { const now = ss.filter(s => !/\b(previously|earlier this year|last (year|month|quarter)|in 20\d\d,)\b/i.test(s));
-        return now.find(s => /\btoday\b/i.test(s)) || bLead(e) || now.find(s => /\bannounced\b/i.test(s)) || now.find(s => /\b(reported|entered|approved|granted|accepted|met|signed|agreed|acquire|recommend\w*|adopted)\b/i.test(s)) || now[0] || ss[0] || bSnippet(e); })(), 360);
+    : bSentence((() => { const now = ss.filter(s => !/\b(previously|earlier this year|last (year|month|quarter)|in 20\d\d,)\b/i.test(s));
+        return now.find(s => /\btoday\b/i.test(s)) || bLead(e) || now.find(s => /\bannounced\b/i.test(s)) || now.find(s => /\b(reported|entered|approved|granted|accepted|met|signed|agreed|acquire|recommend\w*|adopted)\b/i.test(s)) || now[0] || ss[0] || bSnippet(e); })());
   const used = [what], F = [];
   const pick = pred => ss.find(s => pred(s) && bNotDup([...used, ...F.map(x => x[1])], s));
   const push = (label, s, n = 360) => { if (s && bNotDup([...used, ...F.map(x => x[1])], s)) F.push([label, bClip(s, n)]); };
