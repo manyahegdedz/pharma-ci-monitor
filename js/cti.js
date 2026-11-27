@@ -39,7 +39,7 @@ async function ctiReady(title) {
   if (!sc) { $("#main").innerHTML = `<h2>${esc(title)}</h2><div class="card"><b>No indications on the watchlist yet.</b><p class="small muted" style="margin:6px 0 0">This section analyses every ClinicalTrials.gov trial for the indications in your monitoring profiles. Add indications in Monitoring Setup and the data loads automatically.</p></div>`; return null; }
   const key = CTI.scopeKey(sc);
   if (ds && ds.key === key) {
-    if (Date.now() - new Date(ds.loadedAt) > CTI_REFRESH_H * 3600000) ctiAutoLoad(sc, null).then(ok => { if (ok && /^#\/cti\//.test(location.hash)) render(); });
+    if (Date.now() - new Date(ds.loadedAt) > CTI_REFRESH_H * 3600000) ctiAutoLoad(sc, null).then(ok => { if (ok && /^#\/(cti\/|pi360\/(priority|bench|radar))/.test(location.hash)) render(); });
     return ds;
   }
   $("#main").innerHTML = `<h2>${esc(title)}</h2><div class="card"><b>Loading ClinicalTrials.gov data for your watchlist indications</b><p class="small muted" style="margin:6px 0">${esc(sc.inds.join(", "))} – every interventional study, any status. The first load takes a minute or two; after that it opens at once and refreshes itself daily.</p><div id="ctiProg" class="small"></div></div>`;

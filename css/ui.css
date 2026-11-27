@@ -355,3 +355,23 @@ tr.sel td{background:var(--accent-soft)}
 .fihrk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fihrtrack{height:10px;background:#F4F6F9;border-radius:3px}.fihrbar{display:block;height:100%;background:#2E9E5B;border-radius:3px}.fihrv{text-align:right}
 .fihalist{margin:4px 0 0 18px;padding:0;columns:1}
 @media (max-width:900px){ .fihdtiles{grid-template-columns:repeat(2,minmax(0,1fr))} .fihpair{grid-template-columns:1fr} .fihqrow{grid-template-columns:80px 1fr 80px} }
+
+/* ---------- Intelligence 360° › Priority companies, Benchmarking, Threats & opportunities (js/pi360hub.js) ---------- */
+:root{--pi-ph0:#d9e2f1;--pi-ph1:#b9c9e8;--pi-ph2:#97afdd;--pi-ph3:#7594d0;--pi-ph4:#5679c0;--pi-ph5:#3c5fab;--pi-ph6:#2a4a8f;--pi-ph7:#1b3266}
+.pi-mix{display:flex;height:12px;border-radius:3px;overflow:hidden;background:#eef2f6}.pi-mix span{display:block;height:100%}
+.pi-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}.pi-legend span{display:inline-flex;align-items:center;gap:5px}.pi-legend i{display:inline-block;width:10px;height:10px;border-radius:2px}
+.hub-ph{display:inline-block;position:relative;min-width:86px;padding:2px 8px;border-radius:6px;background:#eef2f6;font-size:11.5px;font-weight:600;color:#1d2939;overflow:hidden;z-index:0;white-space:nowrap}
+.hub-ph::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:#c7d4f2;z-index:-1}
+.hub-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.hub-chips .chipbtn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;color:#344054}
+.hub-chips .chipbtn.on{background:var(--blue-soft);border-color:var(--blue);color:var(--navy)}
+.hub-chips .chipbtn b{color:#667085;font-weight:600;margin-left:2px}
+.hub-cmp td{min-width:120px}
+.hub-ins{padding:6px 0;border-top:1px solid var(--line)} .hub-ins:first-of-type{border-top:0} .hub-ins ul{margin:4px 0 0;padding-left:18px}
+.hub-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hub-card{border-left:3px solid #b42318} .hub-card.o{border-left-color:#0F766E}
+.hub-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.hub-meta span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#98a2b3}
+.hub-layer{border-top:1px solid var(--line);padding:6px 0}
+@media (max-width:900px){.hub-cards,.hub-meta{grid-template-columns:1fr}}
+.pi-tarow td{background:#F6F8FB}

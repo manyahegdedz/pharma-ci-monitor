@@ -28,7 +28,7 @@ const NAV = [
   { k: "dash", label: "Dashboard", tabs: [["main", "Dashboard", () => pDashboard()]] },
   { k: "news", label: "News & Alerts", tabs: [["latest", "Latest News", () => rNews()], ["alerts", "Alert History", () => pAlertHistory()], ["saved", "Saved articles", () => pSaved()], ["search", "Search results", () => pSearch(), true]] },
   { k: "reports", label: "Reports & Analytics", tabs: [["reports", "Reports", () => rReports()], ["trends", "Trends", () => pTrends()]] },
-  { k: "pi360", label: "Intelligence 360°", tabs: [["main", "Intelligence 360°", () => pPi360("main")]] },
+  { k: "pi360", label: "Intelligence 360°", tabs: [["main", "Intelligence 360°", () => pPi360("main")], ["priority", "Priority companies", () => piHubPage("priority")], ["bench", "Benchmarking", () => piHubPage("bench")], ["radar", "Threats & opportunities", () => piHubPage("radar")]] },
   { k: "fih", label: "FIH Tracker", tabs: [["dash", "Dashboard", () => pFih("dash")], ["fih", "FIH", () => pFih("fih")], ["notfih", "NOT FIH", () => pFih("notfih")], ["notsure", "Not sure", () => pFih("notsure")], ["excluded", "Excluded", () => pFih("excluded")], ["pending", "Estimated start", () => pFih("pending")], ["all", "All trials", () => pFih("all")], ["land", "Landscape (Part 2)", () => pFih("land")], ["audit", "Audit", () => pFih("audit")], ["log", "Decision log", () => pFih("log")], ["method", "Method & coverage", () => pFih("method")]] },
   { k: "cti", label: "Trials Intelligence", tabs: [["overview", "Overview", () => ctiPage("overview")], ["ask", "Ask", () => ctiPage("ask")], ["explorer", "Trial Explorer", () => ctiPage("explorer")], ["sites", "Site Intelligence", () => ctiPage("sites")], ["companies", "Company Intelligence", () => ctiPage("companies")], ["builder", "Dashboard Builder", () => ctiPage("builder")], ["saved", "Saved Analyses", () => ctiPage("saved")], ["data", "Data & Methodology", () => ctiPage("data")]] },
   { k: "config", label: "Monitoring Setup", tabs: [["profiles", "Profiles", cfgTab("profiles")], ["import", "Import", cfgTab("import"), true]] }
@@ -65,7 +65,7 @@ function renderShell(route) {
     <button class="nb" id="collapseBtn" title="${collapsed ? "Expand sidebar" : "Collapse sidebar"}">${collapsed ? ICON.expand : ICON.collapse}<span class="lbl">Collapse</span></button></div>`;
   const sec = ALL_SECTIONS.find(s => s.k === route.sec), shown = sec.tabs.filter(t => !t[3]);
   // tabs only where a section has more than one page (the page title already names the section)
-  $("#tabbar").innerHTML = shown.length > 1 ? sec.tabs.filter(t => !t[3] || t[0] === route.tab).map(t => `<button class="${route.tab === t[0] && !route.ent ? "active" : ""}" data-go="${sec.k}/${t[0]}">${esc(t[1])}</button>`).join("") : "";
+  $("#tabbar").innerHTML = shown.length > 1 ? sec.tabs.filter(t => !t[3] || t[0] === route.tab).map(t => `<button class="${(route.tab === t[0] || (sec.k === "pi360" && t[0] === "main" && !PI_HUB_TABS.includes(route.tab))) && (!route.ent || sec.k === "pi360") ? "active" : ""}" data-go="${sec.k}/${t[0]}">${esc(t[1])}</button>`).join("") : "";
   $("#collapseBtn").onclick = async () => { S.app.collapsed = !S.app.collapsed; await db.setMeta("appSettings", S.app); renderShell(route); };
 }
 document.addEventListener("click", e => {
