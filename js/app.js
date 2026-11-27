@@ -306,7 +306,7 @@ function render() {
   const route = parseRoute();
   renderShell(route); updateBell();
   // one shared filter bar, frozen under the tabs on every data page (not on setup/settings pages)
-  const showF = !["config", "settings", "pi360", "fih"].includes(route.sec) && !(route.sec === "news" && ["views", "search"].includes(route.tab));
+  const showF = !["config", "settings", "pi360", "fih", "cti", "hub"].includes(route.sec) && !(route.sec === "news" && ["views", "search"].includes(route.tab));
   $("#gfilter").innerHTML = showF ? filterBar() : "";
   if (showF) bindFilterBar(render);
   // company / asset intelligence views: #/intel/companies/<name>, #/intel/assets/<name>

@@ -282,3 +282,62 @@ tr.sel td{background:var(--accent-soft)}
 /* source column: a link to the original */
 .srclink{color:var(--accent);text-decoration:none;font-weight:500}
 .srclink:hover{text-decoration:underline}
+
+/* ---------- Trials Intelligence ---------- */
+.cti-entry{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin-bottom:14px}
+.cti-askcard h3{margin:0 0 10px}
+.cti-ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cti-ex .chipbtn{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:4px 10px;font-size:12px;color:#344054;cursor:pointer;text-align:left}
+.cti-ex .chipbtn:hover{background:var(--blue-soft);border-color:var(--blue)}
+.cti-dsbar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:8px 12px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;margin:6px 0 10px}
+.cti-dsbar a{margin-left:auto}
+.cti-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0 12px}
+.cti-kpis .stile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+.cti-kpis .sv{font-size:22px;font-weight:700;color:var(--navy)} .cti-kpis .sl{font-size:12px;color:#667085}
+.cti-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
+.cti-grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;margin-top:12px}
+.cti-h{font-size:14px;margin:0 0 8px}
+.cti-chart{position:relative;width:100%}
+.cti-progress{height:6px;background:#eef2f6;border-radius:4px;overflow:hidden;margin:4px 0;max-width:420px}
+.cti-progress i{display:block;height:100%;background:var(--blue);transition:width .3s}
+.cti-answer .cti-sec{padding:10px 0;border-top:1px solid var(--line)} .cti-answer .cti-sec:first-child{border-top:0;padding-top:0}
+.cti-lbl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#667085;margin-bottom:6px}
+.cti-direct{font-size:15px;font-weight:600;color:#101828}
+.cti-ncts a{margin-right:6px}
+.cti-group h4{margin:10px 0 4px}
+.cti-ex-wrap{display:grid;grid-template-columns:270px 1fr;gap:14px;align-items:start}
+.cti-ex-wrap>aside{position:static;height:auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;max-height:calc(100vh - 160px);overflow:auto}
+.cti-fg{border-bottom:1px solid var(--line);padding:6px 0} .cti-fg summary{cursor:pointer;font-weight:600;font-size:13px}
+.cti-fl{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#475467;margin:6px 0}
+.cti-fl.inline{margin:0}
+.cti-checks{display:flex;flex-direction:column;gap:2px;max-height:180px;overflow:auto} .cti-checks label{font-size:12px;color:#344054}
+.cti-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px} .cti-chips .chip{background:var(--blue-soft);border-radius:999px;padding:2px 8px;font-size:11px} .cti-chips b{cursor:pointer;margin-left:2px}
+.cti-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--blue);vertical-align:middle}
+.cti-tbl th[data-srt]{cursor:pointer;white-space:nowrap} .cti-tbl .cti-tt{min-width:260px}
+.cti-map{height:420px;border-radius:8px;border:1px solid var(--line);z-index:0}
+.cti-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cti-w.wide{grid-column:1/-1}
+.cti-wt{border:0;font-weight:600;font-size:14px;background:transparent;flex:1;min-width:0;padding:2px 0}
+.cti-wt:focus{outline:1px solid var(--blue);border-radius:4px}
+.cti-wbody{margin-top:8px}
+.cti-scope{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 12px}
+.cti-clar .btn{margin:0}
+@media (max-width:900px){.cti-entry,.cti-grid2,.cti-ex-wrap,.cti-board{grid-template-columns:1fr}.cti-grid{grid-template-columns:1fr}}
+
+/* ---------- Company Hub ---------- */
+.hub-ph{display:inline-block;position:relative;min-width:86px;padding:2px 8px;border-radius:6px;background:#eef2f6;font-size:11.5px;font-weight:600;color:#1d2939;overflow:hidden;z-index:0;white-space:nowrap}
+.hub-ph::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:#c7d4f2;z-index:-1}
+.hub-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.hub-chips .chipbtn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;color:#344054}
+.hub-chips .chipbtn.on{background:var(--blue-soft);border-color:var(--blue);color:var(--navy)}
+.hub-chips .chipbtn b{color:#667085;font-weight:600;margin-left:2px}
+.hub-cmp td{min-width:120px}
+.hub-ins{padding:6px 0;border-top:1px solid var(--line)} .hub-ins:first-of-type{border-top:0} .hub-ins ul{margin:4px 0 0;padding-left:18px}
+.hub-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hub-card{border-left:3px solid #b42318} .hub-card.o{border-left-color:#0F766E}
+.hub-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.hub-meta span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#98a2b3}
+.hub-layer{border-top:1px solid var(--line);padding:6px 0}
+.hub-hl td{background:#f5f8ff}
+.hub-rep{width:100%;height:760px;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#fff}
+@media (max-width:900px){.hub-cards,.hub-meta{grid-template-columns:1fr}}
