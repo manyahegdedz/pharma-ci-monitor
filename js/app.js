@@ -347,7 +347,9 @@ function eventTable(list, opt = {}) {
       e.relevance !== "Relevant" ? `<span class="tag">${esc(relLabel(e.relevance))}</span>` : "", e.override ? '<span class="tag" title="Priority changed by an analyst">Priority adjusted</span>' : "",
       ...e.tags.map(t => `<span class="tag">#${esc(t)}</span>`), e.comments.length ? `<span class="tag">${IC.comment} ${e.comments.length}</span>` : ""].join("");
     const assets = (e.trackedAssets.length ? e.trackedAssets : e.assets).slice(0, 3).map(a => ent("asset", a)).join(", ");
-    const src = `<td class="small">${esc(e.sources[0].name.replace(/ \(via .*\)$/, "").slice(0, 32))}${e.sources.length > 1 ? ` <span class="muted">+${e.sources.length - 1}</span>` : ""}</td>`;
+    // the source opens the original page in a new tab (the row itself still opens the details)
+    const s0 = e.sources[0], sName = esc(s0.name.replace(/ \(via .*\)$/, "").slice(0, 32)), sUrl = /^https?:\/\//i.test(s0.url || "") ? s0.url : "";
+    const src = `<td class="small">${sUrl ? `<a class="srclink" href="${esc(sUrl)}" target="_blank" rel="noopener" title="Open the source: ${esc(s0.title || s0.name)}">${sName}</a>` : sName}${e.sources.length > 1 ? ` <span class="muted">+${e.sources.length - 1}</span>` : ""}</td>`;
     const head = `<td class="hl"><b>${esc(e.headline)}</b>${badges ? `<div class="badges">${badges}</div>` : ""}${wide && (S.pid === "all" || S.pid !== e.profileId) ? `<div class="small muted">Profile: ${esc(e.profileName)}</div>` : ""}</td>`;
     const sel = `<td class="noprint"><input type="checkbox" data-selev="${esc(e.id)}" ${(S.selected || new Set()).has(e.id) ? "checked" : ""}></td>`;
     const cells = wide

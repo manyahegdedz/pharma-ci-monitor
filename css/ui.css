@@ -278,3 +278,7 @@ tr.sel td{background:var(--accent-soft)}
 .fihfunnel summary{cursor:pointer}
 .fihcard{background:#FBFCFE}
 @media (max-width:900px){ .fihtiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+/* source column: a link to the original */
+.srclink{color:var(--accent);text-decoration:none;font-weight:500}
+.srclink:hover{text-decoration:underline}
