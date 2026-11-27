@@ -189,9 +189,11 @@ const scopeKeywords = () => uniq(activeProfiles().map(p => profileView(p, S.prof
 const evDate = e => e.published || e.firstSeen;
 function applyFilters(list, opt = {}) {
   // opt.ignore: filter keys a page does not use (e.g. ["date"] where the page has its own period)
-  const f = opt.ignore ? { ...S.f, ...Object.fromEntries(opt.ignore.map(k => [k, k === "date" ? "all" : k === "sort" ? "date" : ""])) } : S.f, q = f.q.trim().toLowerCase(), since = f.date === "all" ? 0 : Date.now() - (+f.date) * 86400000;
+  const f = opt.ignore ? { ...S.f, ...Object.fromEntries(opt.ignore.map(k => [k, k === "date" ? "all" : k === "sort" ? "date" : ""])) } : S.f, q = f.q.trim().toLowerCase(), { since, until } = periodRange(f), custom = f.date === "custom";
   return list.filter(e => (f.showAll || opt.keepAll || e.relevance === "Relevant") && !e.dismissed && e.verification === "Primary confirmed" &&
-    (!since || new Date(evDate(e)) >= since || new Date(e.firstSeen) >= since) &&
+    // a custom range is about when it happened (the event date); the rolling periods also keep anything first seen recently
+    (custom ? ((!since || +new Date(evDate(e)) >= since) && (!until || +new Date(evDate(e)) <= until))
+            : (!since || new Date(evDate(e)) >= since || new Date(e.firstSeen) >= since)) &&
     (!f.company || e.companies.includes(f.company)) && (!f.asset || e.assets.includes(f.asset) || e.trackedAssets.includes(f.asset)) &&
     (!f.subtype || e.subtypes.includes(f.subtype)) && phaseMatch(f.phase, e.phase, e.eventType) && (!f.etype || e.eventType === f.etype) &&
     (!f.band || e.band === (f.band === "Critical & High" ? "High" : f.band)) && (!f.stype || e.sources.some(s => s.type === f.stype) && (f.stype !== "Secondary" || e.verification === "Secondary only")) &&
@@ -223,6 +225,18 @@ function filterNote(txt) {
 const TRIAL_NOTE = "company (lead sponsor or collaborator), asset, phase and sub-indication apply to trials. Date, priority, event type, keyword and source don't apply to trial records.";
 const opts = (arr, sel, all = "All") => [`<option value="">${all}</option>`, ...arr.map(a => `<option ${a === sel ? "selected" : ""} value="${esc(a)}">${esc(a)}</option>`)].join("");
 /* one filter control: a small caption (what it is) above the chosen value (what is selected) */
+/* the Period filter as a time range: { since, until } in ms (0 / null = open); f.date "custom" uses f.from / f.to (YYYY-MM-DD, whole days) */
+const isoDay = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function periodRange(f = S.f) {
+  if (f.date === "all") return { since: 0, until: null };
+  if (f.date === "custom") {
+    const a = f.from ? new Date(f.from + "T00:00:00") : null, b = f.to ? new Date(f.to + "T23:59:59.999") : null;
+    return { since: a && !isNaN(a) ? +a : 0, until: b && !isNaN(b) ? +b : null };
+  }
+  return { since: Date.now() - (+f.date || 30) * 86400000, until: null };
+}
+const dayLabel = s => s ? new Date(s + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+const customLabel = (f = S.f) => f.from && f.to ? `${dayLabel(f.from)} – ${dayLabel(f.to)}` : f.from ? `From ${dayLabel(f.from)}` : f.to ? `Until ${dayLabel(f.to)}` : "Custom range";
 const fc = (key, cap, on, options) => `<label class="fc ${on ? "on" : ""}"><span class="fcap">${cap}</span><select data-f="${key}" aria-label="${cap}">${options}</select></label>`;
 function filterBar() {
   // source, source type, sort order and "include mention-only" were removed from the bar: keep them neutral
@@ -232,7 +246,7 @@ function filterBar() {
   const views = (S.views || []).filter(v => v.profileId === S.pid);
   // every filter is always visible; filters that are set turn into blue pills and are listed as removable chips below
   const DATE_L = { "1": "Last 24 h", "7": "Last 7 days", "30": "Last 30 days", "90": "Last 90 days", "365": "Last 12 months", all: "All history" };
-  const CHIP = [["date", f.date !== "30" ? DATE_L[f.date] : ""], ["band", f.band && f.band + " priority"], ["company", f.company], ["asset", f.asset],
+  const CHIP = [["date", f.date === "custom" ? customLabel(f) : f.date !== "30" ? DATE_L[f.date] : ""], ["band", f.band && f.band + " priority"], ["company", f.company], ["asset", f.asset],
     ["etype", f.etype && ((EVENT_TYPES[f.etype] || {}).label || f.etype)], ["kw", f.kw && `Keyword: ${f.kw}`], ["subtype", f.subtype], ["phase", f.phase]].filter(([, l]) => l);
   const summary = CHIP.length ? `<span class="fsum-l">Showing</span>${CHIP.map(([k, l]) => `<span class="fchip">${esc(l)}<button data-fx="${k}" title="Remove this filter">×</button></span>`).join("")}<button class="flink" id="clearF">Clear all</button>` : "";
   // the four everyday filters are always shown; the rest (and presets) sit behind "More filters",
@@ -240,7 +254,8 @@ function filterBar() {
   const moreSet = [f.etype, f.kw, f.subtype, f.phase].filter(Boolean).length, more = S.moreF || moreSet > 0;
   return `<div class="fbar noprint">
     <div class="fgrid">
-    ${fc("date", "Period", f.date !== "30", [["1", "Last 24 h"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["365", "Last 12 months"], ["all", "All history"]].map(([v, l]) => `<option value="${v}" ${f.date === v ? "selected" : ""}>${l}</option>`).join(""))}
+    ${fc("date", "Period", f.date !== "30", [["1", "Last 24 h"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["365", "Last 12 months"], ["all", "All history"], ["custom", "Custom range…"]].map(([v, l]) => `<option value="${v}" ${f.date === v ? "selected" : ""}>${l}</option>`).join(""))}
+    ${f.date === "custom" ? `<span class="fc on frange"><span class="fcap">From</span><input type="date" data-f="from" value="${esc(f.from || "")}" max="${esc(f.to || isoDay(Date.now()))}" aria-label="From date"><span class="fcap">to</span><input type="date" data-f="to" value="${esc(f.to || "")}" min="${esc(f.from || "")}" max="${esc(isoDay(Date.now()))}" aria-label="To date"></span>` : ""}
     ${fc("band", "Priority", f.band, opts(BANDS, f.band, "All"))}
     ${fc("company", "Company", f.company, opts(uniq(ev.flatMap(e => e.companies)), f.company, "All"))}
     ${fc("asset", "Drug", f.asset, opts(uniq(ev.flatMap(e => e.trackedAssets.concat(e.assets))), f.asset, "All"))}
@@ -256,7 +271,11 @@ function filterBar() {
 }
 function bindFilterBar(rerender) {
   $("#scopeSel") && ($("#scopeSel").onchange = async e => { S.pid = e.target.value; S.f.kw = ""; S.f.src = ""; await db.setMeta("activeProfile", S.pid); render(); });
-  $$("[data-f]").forEach(el => el.onchange = () => { S.f[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; S.curView = null; rerender(); });
+  $$("[data-f]").forEach(el => el.onchange = () => { S.f[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value;
+    // choosing Custom range starts from the last 30 days, so the list never goes empty while picking dates
+    if (el.dataset.f === "date" && el.value === "custom" && !S.f.from && !S.f.to) { S.f.from = isoDay(Date.now() - 29 * 86400000); S.f.to = isoDay(Date.now()); }
+    if (S.f.from && S.f.to && S.f.from > S.f.to) [S.f.from, S.f.to] = [S.f.to, S.f.from];   // dates picked the wrong way round
+    S.curView = null; rerender(); });
   $$("[data-fx]").forEach(b => b.onclick = () => { const k = b.dataset.fx; S.f[k] = k === "date" ? "30" : ""; S.curView = null; rerender(); });
   $("#moreF") && ($("#moreF").onclick = () => { S.moreF = !S.moreF; rerender(); });
   $("#delView") && ($("#delView").onclick = async () => { const v = S.views.find(x => x.name === S.curView && x.profileId === S.pid); if (!v || !confirm(`Delete the filter preset “${v.name}”? The current filters stay as they are.`)) return; await db.del("views", v.id); S.views = S.views.filter(x => x.id !== v.id); S.curView = null; rerender(); });

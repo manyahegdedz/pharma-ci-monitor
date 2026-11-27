@@ -76,9 +76,10 @@ const subPills = (key, items, cur) => `<div class="steps" style="margin-bottom:1
 
 /* ---------------- News & Alerts ---------------- */
 function pAlertHistory() {
-  const since = S.f.date === "all" ? 0 : Date.now() - (+S.f.date) * 86400000;
+  const { since, until } = periodRange();
   const list = (S.alerts || []).filter(a => S.pid === "all" || a.profileId === S.pid).filter(a => {
     if (since && new Date(a.at) < since) return false;
+    if (until && new Date(a.at) > until) return false;
     const e = S.events.find(x => x.id === a.eventId);
     return e ? applyFilters([{ ...e, dismissed: false }], { keepAll: true, ignore: ["date"] }).length > 0 : (!S.f.band || a.band === S.f.band);
   });

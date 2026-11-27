@@ -153,7 +153,7 @@ function briefStrip(cur, period) {
   const items = briefItems(cur);
   return `<div class="brief"><span class="bl">In brief · ${esc(period)}</span>${items.length ? items.map((it, i) => `<button class="bi" data-brief="${i}">${it.raw ? `${esc(it.text)} <b>(${it.v})</b>` : `<b>${it.v}</b> ${esc(it.text)}`}</button>`).join('<span class="bsep"></span>') : '<span class="muted">A quiet period – no major developments.</span>'}</div>`;
 }
-const periodLabel = () => ({ "1": "last 24 hours", "7": "last 7 days", "30": "last 30 days", "90": "last 90 days", "365": "last 12 months", all: "all history" })[S.f.date] || "this period";
+const periodLabel = () => S.f.date === "custom" ? customLabel() : ({ "1": "last 24 hours", "7": "last 7 days", "30": "last 30 days", "90": "last 90 days", "365": "last 12 months", all: "all history" })[S.f.date] || "this period";
 
 /* one-page leadership briefing: opens a print-ready page (Save as PDF from the print dialog) */
 function openBriefing() {
@@ -185,8 +185,10 @@ function openBriefing() {
 /* ---------------- the page ---------------- */
 function pDashboard() {
   const all = dashEvents(false), cur = dashEvents(true);
-  const days = S.f.date === "all" ? null : +S.f.date;
-  const prevCount = pred => { if (!days) return null; const a = Date.now() - 2 * days * DAY, b = Date.now() - days * DAY; return all.filter(e => { const t = +new Date(evDate(e)); return t >= a && t < b && pred(e); }).length; };
+  // the period and the one just before it, of the same length (a custom range compares with the days before it)
+  const pr = periodRange(), pEnd = pr.until || Date.now(), span = pr.since ? pEnd - pr.since : 0;
+  const days = span ? Math.max(1, Math.round(span / DAY)) : null;
+  const prevCount = pred => { if (!days) return null; const a = pr.since - span, b = pr.since; return all.filter(e => { const t = +new Date(evDate(e)); return t >= a && t < b && pred(e); }).length; };
   const weeks = weeksBack(12);
   const sparkOf = pred => weeks.map(w => all.filter(e => { const t = new Date(evDate(e)); return t >= w && t < +w + 7 * DAY && pred(e); }).length);
   const tile = (label, pred, go, hint) => { const v = cur.filter(pred).length, p = prevCount(pred);
