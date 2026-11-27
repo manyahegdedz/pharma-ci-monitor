@@ -337,27 +337,51 @@ function toggleInline(row, panel, keep) {
 }
 
 /* ---------------- guided tour ---------------- */
+/* one walk through every section; steps with `when` only show where they apply (shared database, admins) */
+const cloudOn = () => !!(window.db && db.cloud), adminOn = () => cloudOn() && (window.CI_USER || {}).role === "admin";
 const TOUR = [
-  { route: "dash/main", sel: ".stiles", title: "Your CI dashboard", text: "Headline numbers for the selected indication, with a 12-week trend under each. Click any tile to jump to the matching list." },
+  // Dashboard
+  { route: "dash/main", sel: ".stiles", title: "Dashboard – the headline numbers", text: "The selected indication at a glance, with a 12-week trend under each number. Click any tile to jump to the matching list." },
   { route: "dash/main", sel: ".dgrid", title: "See the landscape", text: "Weekly activity by category, the priority mix, who is doing what, key developments over 90 days and the pipeline race. Hover for details; click to drill in." },
-  { route: "dash/main", sel: "#profileSel", title: "Pick an indication", text: "Each indication (SCLC, NSCLC, PDAC…) is its own monitoring profile with its own keywords, drugs, companies and sources. Global Monitoring covers everything." },
-  { route: "dash/main", sel: "#gfilter .fbar", title: "One set of filters for every page", text: "Date, priority, company, drug and event type. Filters you set appear under “Showing” and can be removed with ×; save combinations as presets." },
-  { route: "news/latest", sel: "table.evt tr.xrow", title: "Latest news – click a headline", text: "One row per development, the official source first and press coverage merged underneath. Clicking a headline opens it right here: open the source, edit tags, change the priority with a reason, or show the Clinical Intelligence Summary.",
+  { route: "dash/main", sel: "#profileSel", title: "Pick an indication", text: "Each indication (SCLC, NSCLC…) is its own monitoring profile with its own watchlist, sources and email recipients. Global Monitoring covers everything you follow." },
+  { route: "dash/main", sel: "#gfilter .fbar", title: "One set of filters for every page", text: "Period (including a custom date range), priority, company and drug; more under “More filters”. Filters you set appear under “Showing” and can be removed with ×; save combinations as presets." },
+  // News & Alerts
+  { route: "news/latest", sel: "table.evt tr.xrow", title: "News & Alerts – click a headline", text: "One row per development, the official source first and press coverage merged underneath. The source name opens the original. Clicking a headline opens the summary right here: tags, priority change with a reason, and the Clinical Intelligence Summary.",
     after: () => { const w = $("#main .tablewrap"); if (w) w.scrollTop = 0; window.scrollTo(0, 0); const r = $("table.evt tr.row"); if (r && !$("tr.xrow")) toggleInline(r); } },
   { route: "news/latest", sel: ".steps.noprint", title: "Jump to what matters", text: "Clinical, regulatory, deals and more – plus Trial updates: changes detected in ClinicalTrials.gov records, such as new trials, stopped trials and date slips." },
-  { route: "news/latest", sel: "#bellBtn", title: "Alerts", text: "High-priority developments raise an alert here and are emailed at once. Medium and Low are not emailed; they stay in the feed." },
-  { route: "config/profiles", sel: "#newP", title: "Set up a new indication in minutes", text: "A 7-step guided setup: keywords with suggestions, a visual AND / OR / NOT builder, sources, a test search on real articles before activating, and alert preferences." },
-  { route: "config/profiles", sel: "header .status", title: "Always know if data is fresh", text: "When the official APIs and the website collector last ran. Amber means the collector needs attention – click it for a 2-minute setup guide." }
+  { route: "news/latest", sel: "#bellBtn", title: "Alerts", text: "High-priority developments raise an alert here and are emailed to the indication's recipients. Medium and Low stay in the feed." },
+  { route: "news/alerts", sel: "#main .tablewrap, #main h2", title: "Alert history", text: "Every alert, logged once, with its priority and when it was raised. Saved articles (next tab) keeps the items you starred." },
+  // Reports & Analytics
+  { route: "reports/reports", sel: "#main h2", title: "Reports & Analytics", text: "Ready-made reports for the selected indication and period – download as Excel, print to PDF or send by email. Trends (next tab) shows activity per month over the last 12 months." },
+  // Explore
+  { route: "pi360/main", sel: "#pi360frame", title: "Intelligence 360°", text: "Companies, drugs, trials, therapeutic areas, evidence, regulatory items and deals – all built from the monitor's own live data. Use the list on the left and the search bar at the top.", wait: 1200 },
+  { route: "fih/fih", sel: ".fihtiles, #fihBody", title: "FIH Tracker", text: "First-in-Human oncology trials per quarter, classified with the team rulebook: FIH, NOT FIH, Not sure and Excluded. Click a trial for the evidence and to record an analyst decision. Updated every Monday on the server.", wait: 800 },
+  // Set up
+  { route: "config/profiles", sel: "#newP", title: "Monitoring Setup – add an indication", text: "One short form: the indication, the names to watch (Suggest drugs and companies fills them from ClinicalTrials.gov) and who gets the email alerts. It starts collecting as soon as it is saved." },
+  { route: "config/profiles", sel: ".pgrid .pcard .pmenu", title: "Edit, pause or share", text: "Each indication's ⋯ menu: edit, pause monitoring, change history – and with the shared database, Share… to give colleagues viewer, editor or owner access.", when: cloudOn },
+  { route: "config/profiles", sel: "#hstatus", title: "Always know if data is fresh", text: "When the data was last updated. With the shared database the server collects every 3 hours on its own; a warning appears if it has not run for a while." },
+  // Settings
+  { route: "settings/general", sel: "#main .card", title: "Settings – your preferences", text: "Default date range, starting indication, sidebar and colour theme – saved for you only. Summary and Alert rules (next tabs) set how summaries look and what counts as High, Medium or Low." },
+  { route: "settings/check", sel: ".sctiles, #main h2", title: "Scoring check", text: "Rate a sample of recent items as you would. The dashboard shows how often it agrees with you and which rules to adjust." },
+  { route: "settings/people", sel: "#main .card", title: "People (admins)", text: "Invite colleagues, set analyst or admin, deactivate leavers and see who can open which indication.", when: adminOn },
+  { route: "dash/main", sel: "#acctBtn", title: "Your account", text: "Your role, the indications you can open and how, and Sign out.", when: cloudOn },
+  { route: "dash/main", sel: "#tourBtn", title: "That's the tour", text: "Start it again any time with the ? button. Tip: press / in Intelligence 360° to search everything." }
 ];
+const tourSteps = () => TOUR.filter(s => !s.when || s.when());
 function startTour(i = 0) { S.tour = i; showTourStep(); }
 function endTour() { S.tour = null; $$(".tourmask,.tourcard").forEach(x => x.remove()); }
-function showTourStep() {
+async function showTourStep() {
   $$(".tourmask,.tourcard").forEach(x => x.remove());
-  const st = TOUR[S.tour]; if (!st) return endTour();
+  const steps = tourSteps(), st = steps[S.tour]; if (!st) return endTour();
   const [sec, tab] = st.route.split("/"); const r = parseRoute();
   if (r.sec !== sec || r.tab !== tab) { if (sec === "config") S.stab = tab; S.editor = null; history.replaceState(null, "", `#/${sec}/${tab}`); render(); }
   if (st.after) st.after();
-  const el = $(st.sel); if (el) el.scrollIntoView({ block: "nearest" });
+  // pages that load their content a moment later (FIH Tracker, Intelligence 360°, People): wait for the element
+  let el = $(st.sel); const t0 = Date.now();
+  while ((!el || st.wait) && Date.now() - t0 < (st.wait || 1500)) { await new Promise(res => setTimeout(res, 120)); el = $(st.sel) || el; }
+  const myStep = S.tour; if (S.tour == null || myStep !== S.tour) return;   // the user moved on meanwhile
+  if (el) el.scrollIntoView({ block: "nearest" });
+  const TOUR = steps;   // the card counts only the steps that apply here
   requestAnimationFrame(() => {
     const b = el ? el.getBoundingClientRect() : { left: innerWidth / 2 - 150, top: innerHeight / 2 - 50, width: 300, height: 100 };
     const pad = 6, mask = document.createElement("div"); mask.className = "tourmask";
