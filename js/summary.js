@@ -438,8 +438,10 @@ function renderCard(e, opt = {}) {
   // fit the word budget: what happened first, then findings, then the rest in the chosen order
   let left = budget - words(e.headline) - 12;
   const pick = (k, list, max) => { if (!set.fields[k] || !list.length) return []; const r = trimWords(list.slice(0, max), Math.max(15, left)); left -= r.reduce((s, x) => s + words(x), 0); return r; };
+  // "What happened?": whole sentences only – the first always in full, a second only if it fits the budget
+  const pickWhole = (k, list, max) => { if (!set.fields[k] || !list.length) return []; const r = []; for (const s of list.slice(0, max)) { if (r.length && words(s) > left) break; r.push(s); left -= words(s); } return r; };
   const body = {};
-  for (const k of set.order) body[k] = k === "happened" ? pick(k, d.happened, 2) : k === "findings" ? pick(k, [...d.findings, ...d.extra], set.length === "short" ? 2 : 5)
+  for (const k of set.order) body[k] = k === "happened" ? pickWhole(k, (() => { const h = d.happened.filter(s => String(s).length <= 600 && !/…$/.test(s)); return (h.length ? h : [e.headline]).map(bFullStop); })(), 2) : k === "findings" ? pick(k, [...d.findings, ...d.extra], set.length === "short" ? 2 : 5)
     : k === "compare" ? (set.fields.compare && d.compare.length ? trimWords(d.compare.slice(0, set.length === "short" ? 2 : 3), set.length === "short" ? 50 : 90) : [])   // registry facts, own word allowance
     : k === "design" ? pick(k, d.design, 2) : k === "milestone" ? pick(k, d.milestone, 1) : k === "significance" ? (set.analysis !== "off" ? pick(k, d.significance.map(s => styleOwn(s, set)), 1) : []) : [];
   const others = set.fields.others && e.sources.length > 1 ? `${e.sources.length - 1} other source${e.sources.length > 2 ? "s" : ""}: ${e.sources.slice(1, 4).map(s => esc(s.name.replace(/ \(via .*$/, ""))).join(", ")}${e.sources.length > 4 ? "…" : ""}` : "";

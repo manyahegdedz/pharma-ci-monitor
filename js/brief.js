@@ -25,11 +25,11 @@ const B_INN_STOP = /^(covid|positive|leucel|gene|registrant|demonstrant|remonstr
 const bOverlap = (a, b) => { const A = new Set(a.toLowerCase().match(/[a-z0-9.%]{4,}/g) || []), B = b.toLowerCase().match(/[a-z0-9.%]{4,}/g) || []; return B.length ? B.filter(w => A.has(w)).length / B.length : 0; };
 const bNotDup = (list, s) => !list.filter(Boolean).some(x => bOverlap(x, s) > 0.55 || bOverlap(s, x) > 0.55);
 const bClip = (s, n = 260) => s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "").replace(/[,;:(]$/, "") + "…" : s;
-// "What happened?": the whole opening sentence. Only an extremely long one (over n characters) is shortened, and then at a natural
-// break (comma, semicolon, dash) in its second half, never mid-phrase; a sentence with no such break falls back to the last whole word.
-const bSentence = (s, n = 600) => { s = String(s || ""); if (s.length <= n) return s;
-  const head = s.slice(0, n), cut = Math.max(head.lastIndexOf(", "), head.lastIndexOf("; "), head.lastIndexOf(" – "), head.lastIndexOf(" — "));
-  return cut >= n * 0.5 ? head.slice(0, cut).trim() + "…" : bClip(s, n); };
+// "What happened?" is always one complete sentence ending with a full stop – never cut, never "…".
+// Candidates come in order of preference; the first that is a real sentence (up to n characters) wins. A run of headlines
+// with no full stops (longer than n) is skipped; if nothing qualifies, the headline is used as the sentence.
+const bFullStop = s => { s = String(s || "").trim().replace(/\s*(…|\.\.\.)$/, ""); return !s ? "" : /[.!?]["”’)\]]?$/.test(s) ? s : s.replace(/[,;:–—-]\s*$/, "") + "."; };
+const bSentence = (cands, headline, n = 600) => bFullStop(cands.map(s => String(s || "").trim()).find(s => s && s.length <= n && !/…$/.test(s)) || headline);
 const bDay = d => { if (!d) return ""; if (/T/.test(d)) return fmtIST(d, true); const x = new Date(d + "T12:00:00Z"); return isNaN(x) ? d : x.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }); };
 const bSrcName = s => ((s || {}).name || "Source").replace(/ \(via .*$/, "").trim();
 const bEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -129,8 +129,8 @@ function briefDataRaw(e) {
 
   const what = e.kind === "Registry" && tr
     ? `ClinicalTrials.gov now lists ${tr.sponsor ? tr.sponsor + "’s " : ""}${tr.phase && tr.phase !== "Not reported" ? tr.phase + " " : ""}study of ${assets[0] || "the asset"}${ind[0] ? " in " + bInSentence(ind[0]) : ""} as ${String(tr.status || "updated").toLowerCase()}.`
-    : bSentence((() => { const now = ss.filter(s => !/\b(previously|earlier this year|last (year|month|quarter)|in 20\d\d,)\b/i.test(s));
-        return now.find(s => /\btoday\b/i.test(s)) || bLead(e) || now.find(s => /\bannounced\b/i.test(s)) || now.find(s => /\b(reported|entered|approved|granted|accepted|met|signed|agreed|acquire|recommend\w*|adopted)\b/i.test(s)) || now[0] || ss[0] || bSnippet(e); })());
+    : bSentence((() => { const now = ss.filter(s => !/\b(previously|earlier this year|last (year|month|quarter)|in 20\d\d,)\b/i.test(s)), f = rx => now.filter(s => rx.test(s));
+        return [...f(/\btoday\b/i), bLead(e), ...f(/\bannounced\b/i), ...f(/\b(reported|entered|approved|granted|accepted|met|signed|agreed|acquire|recommend\w*|adopted)\b/i), ...now, ...ss]; })(), e.headline);
   const used = [what], F = [];
   const pick = pred => ss.find(s => pred(s) && bNotDup([...used, ...F.map(x => x[1])], s));
   const push = (label, s, n = 360) => { if (s && bNotDup([...used, ...F.map(x => x[1])], s)) F.push([label, bClip(s, n)]); };
@@ -240,7 +240,7 @@ function briefRows(e, set = briefSet(), d = briefData(e)) {
     if (!set.fields[k] || left < 6) continue;
     const v = content[k]; if (!v || (Array.isArray(v) && !v.length)) continue;
     if (Array.isArray(v)) { const items = []; for (const [l, t] of v) { if (left < 6) break; const c = bCut(t, left); items.push([l, c]); left -= bWords(c) + 1; } if (items.length) rows.push([k, B_FIELD_LABEL[k], items]); }
-    else { if (k !== "happened" && bWords(v) > left && left < 0.7 * bWords(v)) continue; const c = bCut(v, left); rows.push([k, B_FIELD_LABEL[k], c]); left -= bWords(c); }
+    else { if (k !== "happened" && bWords(v) > left && left < 0.7 * bWords(v)) continue; const c = k === "happened" ? v : bCut(v, left); rows.push([k, B_FIELD_LABEL[k], c]); left -= bWords(c); }
   }
   return { d, rows, set };
 }
