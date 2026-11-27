@@ -86,8 +86,7 @@ async function ctiMap(el, sites, valueOf) {
 function ctiDatasetBar(ds) {
   if (!ds) return "";
   return `<div class="cti-dsbar small"><span><b>Dataset:</b> ${esc(ds.label)} · ${ctiFmt(ds.trials.length)} trials · ${ctiFmt(ds.sites.length)} site records</span>
-    <span class="muted">ClinicalTrials.gov, loaded ${esc(fmtIST(ds.loadedAt))}${ds.truncated ? ` · <span class="scwarn" title="ClinicalTrials.gov did not return every matching study; it is tried again at the next refresh">only ${ctiFmt(ds.trials.length)} of ${ctiFmt(ds.totalAvailable)} matching studies</span>` : ""}</span>
-    <a href="#/cti/data">About the data</a></div>`;
+    <span class="muted">ClinicalTrials.gov, loaded ${esc(fmtIST(ds.loadedAt))}${ds.truncated ? ` · <span class="scwarn" title="ClinicalTrials.gov did not return every matching study; it is tried again at the next refresh">only ${ctiFmt(ds.trials.length)} of ${ctiFmt(ds.totalAvailable)} matching studies</span>` : ""}</span></div>`;
 }
 async function ctiRunLoad(scope) {
   const st = ctiS(), out = h => { if (CTI_PROG && CTI_PROG.isConnected) CTI_PROG.innerHTML = h; };
@@ -124,7 +123,7 @@ async function ctiPage(tab) {
   $("#main").innerHTML = `<div class="small muted">Loading…</div>`;
   const ds = await ctiReady({ overview: "Trials Intelligence", ask: "Ask", explorer: "Trial Explorer", sites: "Site Intelligence", companies: "Company Intelligence", builder: "Dashboard Builder", saved: "Saved Analyses", data: "Data & Methodology" }[tab] || "Trials Intelligence");
   if (!ds) return;
-  const fn = { overview: ctiOverview, ask: ctiAsk, explorer: ctiExplorer, sites: ctiSites, companies: ctiCompanies, builder: ctiBuilder, saved: ctiSaved, data: ctiDataPage }[tab] || ctiOverview;
+  const fn = { ask: ctiAsk, explorer: ctiExplorer, sites: ctiSites, companies: ctiCompanies, builder: ctiBuilder, saved: ctiSaved }[tab] || ctiAsk;
   return fn(ds);
 }
 
