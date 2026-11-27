@@ -148,7 +148,10 @@ function hubBuild(ds) {
   const d = { trialInd, assets, developers, watchCos: watchCos.map(devOf).filter(Boolean), devs, regs, deals, inds, indTA, ds };
   S.hubCache = { key, d }; return d;
 }
-const hubInRange = (date, days) => !!date && Date.now() - new Date(date) <= days * 864e5 && new Date(date) <= Date.now() + 864e5;
+// days = number of days back, or "custom" = the From / To dates chosen in the Period selector (whole days; an empty end is open)
+const hubInRange = (date, days) => { if (!date) return false;
+  if (days === "custom") { const s = hubS(), d = String(date).slice(0, 10); return (!s.from || d >= s.from) && (!s.to || d <= s.to); }
+  return Date.now() - new Date(date) <= days * 864e5 && new Date(date) <= Date.now() + 864e5; };
 const hubTAs = (d, pid) => [...new Set(d.assets.filter(a => a.developer === pid && a.isActive).map(a => a.ta))];
 const hubLead = (P, ind) => P.filter(a => a.indication === ind).reduce((m, a) => !m || hubPi(a.phase) > hubPi(m.phase) ? a : m, null);
 const hubCompetitors = (d, pid) => { const conf = d.watchCos.filter(c => c !== pid); return conf.length ? conf : hubRelevance(d, pid, {}).slice(0, 8).map(r => r.company); };
@@ -270,12 +273,15 @@ async function piHubPage(tab) {
 }
 function piPicker(d, st) {
   return `<label class="cti-fl inline">Priority company<select class="in" id="hubPid" style="min-width:240px">${st._prio.map(p => `<option value="${esc(p.dev)}" ${p.dev && p.dev === st.pid ? "selected" : ""} ${p.dev ? "" : "disabled"}>${esc(p.name)}${p.dev ? "" : " – no programmes in watchlist indications"}</option>`).join("")}</select></label>
-    <label class="cti-fl inline">Period<select class="in sm" id="hubDays">${[[90, "Last 3 months"], [180, "Last 6 months"], [365, "Last 12 months"], [730, "Last 2 years"]].map(([v, l]) => `<option value="${v}" ${+st.days === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label class="cti-fl inline">Period<select class="in sm" id="hubDays">${[[90, "Last 3 months"], [180, "Last 6 months"], [365, "Last 12 months"], [730, "Last 2 years"], ["custom", "Custom range…"]].map(([v, l]) => `<option value="${v}" ${String(st.days) === String(v) ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    ${st.days === "custom" ? `<label class="cti-fl inline">From<input class="in sm" type="date" id="hubFrom" value="${esc(st.from || "")}"></label><label class="cti-fl inline">To<input class="in sm" type="date" id="hubTo" value="${esc(st.to || "")}"></label>` : ""}
     <span class="flex" style="gap:6px;align-items:flex-end"><button class="btn" id="piAdd">+ Add a company</button>${st._prio.some(p => p.dev === st.pid && !p.fixed) ? '<button class="btn ghost" id="piDel">Remove from priority list</button>' : ""}</span>`;
 }
 function piBindPicker(st, tab) {
   $("#hubPid").onchange = e => { st.pid = e.target.value; st.comps = null; st.ta = ""; st.ind = ""; piHubPage(tab); };
-  $("#hubDays").onchange = e => { st.days = +e.target.value; piHubPage(tab); };
+  $("#hubDays").onchange = e => { const v = e.target.value; if (v === "custom" && !st.from && !st.to) { st.to = new Date().toISOString().slice(0, 10); st.from = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10); }   // starts from the last 12 months
+    st.days = v === "custom" ? "custom" : +v; piHubPage(tab); };
+  [["hubFrom", "from"], ["hubTo", "to"]].forEach(([id, k]) => { const el = $("#" + id); if (el) el.onchange = e => { st[k] = e.target.value; piHubPage(tab); }; });
   $("#piAdd").onclick = () => piAddCompany(S.hubCache && S.hubCache.d, tab);
   const del = $("#piDel");
   if (del) del.onclick = async () => {

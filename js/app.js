@@ -92,7 +92,7 @@ async function boot() {
   if (!S.app.cleanLook) { S.app.theme = "clean"; S.app.cleanLook = true; await db.setMeta("appSettings", S.app); }
   applyTheme(S.app.theme);
   S.pid = S.app.defaultScope || await db.getMeta("activeProfile", S.profiles[0].id);
-  S.f.date = S.app.defaultDate || "30";
+  S.f.date = S.app.defaultDate || "30"; if (S.f.date === "custom") Object.assign(S.f, { from: S.app.defaultFrom || "", to: S.app.defaultTo || "" });   // a saved custom range opens as it was set
   S.cfg = structuredClone(DEFAULT_SCORING);
   S.views = await db.all("views");
   S.sumTpl = await db.getMeta("summaryTemplates", {});

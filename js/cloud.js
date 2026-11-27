@@ -20,7 +20,7 @@
   const LOCAL_META = new Set(["folderHandle"]);
   // per person: last indication opened, notifications read, welcome seen; and these fields of the app settings
   const PERSONAL_META = new Set(["activeProfile", "notifSeen", "welcomed"]);
-  const PERSONAL_APP = ["theme", "cleanLook", "defaultDate", "defaultScope", "collapsed"];
+  const PERSONAL_APP = ["theme", "cleanLook", "defaultDate", "defaultFrom", "defaultTo", "defaultScope", "collapsed"];
   const myId = () => window.CI_USER && window.CI_USER.id;
   const PAGE = 1000, CHUNK = 500;
   const keyOf = (store, v) => { const k = v[STORES[store].keyPath]; return k === undefined || k === null || k === "" ? null : String(k); };

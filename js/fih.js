@@ -159,14 +159,18 @@ function fihPool(q, cat, pass) { return q.trials.filter(t => pass(t) && (FIH_CAT
 function fihRows(q, cat, pass) {
   const f = fihState(), s = f.text.trim().toLowerCase();
   let rows = cat === "all" ? q.screen.filter(pass) : fihPool(q, cat, pass);
-  rows = rows.filter(t => (!f.phase || (t.phase || "NA") === f.phase) && (!f.status || t.status === f.status) && (!f.upd || fihDaysAgo(t.lastUpdate) <= +f.upd)
+  rows = rows.filter(t => (!f.phase || (t.phase || "NA") === f.phase) && (!f.status || t.status === f.status) && fihUpdOk(f, t)
     && (!f.label || (f.label === "likely" ? t.likely : t.label === f.label)) && (!f.flag || (t.flags || []).some(x => x.indexOf(f.flag) === 0))
     && (!s || [t.fihAsset, t.nct, t.title, t.briefTitle, t.sponsor, t.conditions, t.countries, t.interventions, t.otherIds, t.remarks].join(" ").toLowerCase().includes(s)));
   const k = f.sort, dir = f.dir;
   return rows.sort((a, b) => (String(a[k] ?? "").localeCompare(String(b[k] ?? ""), undefined, { numeric: true }) || String(a.start || "").localeCompare(String(b.start || ""))) * dir);
 }
 const fihOpt = (id, lbl, vals, cur, fmt) => `<select class="in" id="${id}"><option value="">${lbl}: all</option>${vals.map(([v, n]) => `<option value="${esc(v)}" ${cur === v ? "selected" : ""}>${esc(fmt ? fmt(v) : v)} (${n})</option>`).join("")}</select>`;
-const fihUpdSel = pool => { const f = fihState(); return `<select class="in" id="fihUpd"><option value="">Updated: any time</option>${FIH_UPD.map(([v, l]) => `<option value="${v}" ${f.upd === v ? "selected" : ""}>${l} (${pool.filter(t => fihDaysAgo(t.lastUpdate) <= +v).length})</option>`).join("")}</select>`; };
+// "Updated on ClinicalTrials.gov": last 1 / 7 / 30 days, or a custom From–To range (whole days; an empty end is open)
+const fihUpdOk = (f, t) => !f.upd || (f.upd === "custom" ? !!t.lastUpdate && (!f.updFrom || t.lastUpdate >= f.updFrom) && (!f.updTo || String(t.lastUpdate).slice(0, 10) <= f.updTo) : fihDaysAgo(t.lastUpdate) <= +f.upd);
+const fihUpdLabel = f => !f.upd ? "" : f.upd === "custom" ? `updated ${f.updFrom || "…"} to ${f.updTo || "…"}` : `updated in last ${f.upd} day(s)`;
+const fihUpdSel = pool => { const f = fihState(); return `<select class="in" id="fihUpd"><option value="">Updated: any time</option>${FIH_UPD.map(([v, l]) => `<option value="${v}" ${f.upd === v ? "selected" : ""}>${l} (${pool.filter(t => fihDaysAgo(t.lastUpdate) <= +v).length})</option>`).join("")}<option value="custom" ${f.upd === "custom" ? "selected" : ""}>Updated: custom range…</option></select>`
+  + (f.upd === "custom" ? `<span class="flex" style="gap:4px;align-items:center"><input class="in" type="date" id="fihUpdFrom" value="${esc(f.updFrom || "")}" title="Updated from"> to <input class="in" type="date" id="fihUpdTo" value="${esc(f.updTo || "")}" title="Updated to"> <span class="small muted">(${pool.filter(t => fihUpdOk(f, t)).length})</span></span>` : ""); };
 const fihTh = cols => { const f = fihState(); return `<tr>${cols.map(([k, l]) => `<th data-fsort="${k}" class="${f.sort === k ? "sorted" : ""}">${esc(l)}${f.sort === k ? (f.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>`; };
 function fihCatView(q, cat, pass) {
   const f = fihState(), pool = fihPool(q, cat, pass), rows = fihRows(q, cat, pass);
@@ -205,7 +209,7 @@ function fihBindView(q, cat) {
   const f = fihState(), re = () => pFih(cat);
   const txt = $("#fihText");
   if (txt) { let tmr; txt.oninput = e => { f.text = e.target.value; clearTimeout(tmr); tmr = setTimeout(() => pFih(cat).then(() => { const i = $("#fihText"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }), 250); }; }
-  [["fihPhase", "phase"], ["fihStatus", "status"], ["fihLabel", "label"], ["fihFlag", "flag"], ["fihUpd", "upd"]].forEach(([id, k]) => { const el = $("#" + id); if (el) el.onchange = e => { f[k] = e.target.value; re(); }; });
+  [["fihPhase", "phase"], ["fihStatus", "status"], ["fihLabel", "label"], ["fihFlag", "flag"], ["fihUpd", "upd"], ["fihUpdFrom", "updFrom"], ["fihUpdTo", "updTo"]].forEach(([id, k]) => { const el = $("#" + id); if (el) el.onchange = e => { f[k] = e.target.value; re(); }; });
   $$("[data-fsort]").forEach(th => th.onclick = () => { const k = th.dataset.fsort; f.dir = f.sort === k ? -f.dir : 1; f.sort = k; re(); });
   $$("[data-fih]").forEach(tr => { tr.onclick = e => { if (e.target.closest("a")) return; fihDetail(q, tr.dataset.fih, cat); }; tr.onkeydown = e => { if (e.key === "Enter") fihDetail(q, tr.dataset.fih, cat); }; });
   if (cat === "land") fihBindLand(q);

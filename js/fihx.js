@@ -149,7 +149,7 @@ function fihExportTable(q, cat) {
   return { q, list: fihRows(q, cat, pass), cols: FIH_XCOLS, val: fihVal, tabName: (FIH_CATS[cat] || ["Trials"])[0] };
 }
 const fihCsvText = x => { const c = v => `"${String(v ?? "").replace(/"/g, '""')}"`; return [x.cols.map(k => c(k[1])).join(",")].concat(x.list.map(r => x.cols.map(([k]) => c(x.val(r, k))).join(","))).join("\r\n"); };
-const fihFileBase = x => (`FIH_Tracker_${x.q.key}_${x.tabName}` + (fihState().upd ? `_updated-${fihState().upd}d` : "") + "_" + new Date().toISOString().slice(0, 10)).replace(/[^A-Za-z0-9_-]+/g, "_");
+const fihFileBase = x => (`FIH_Tracker_${x.q.key}_${x.tabName}` + (fihState().upd === "custom" ? `_updated-${fihState().updFrom || "start"}-to-${fihState().updTo || "today"}` : fihState().upd ? `_updated-${fihState().upd}d` : "") + "_" + new Date().toISOString().slice(0, 10)).replace(/[^A-Za-z0-9_-]+/g, "_");
 
 /* ---------- Excel: styled workbooks (xlsx-js-style; falls back to plain SheetJS) ---------- */
 let fihXlsxP = null;
@@ -190,7 +190,7 @@ async function fihXlsxExport(q, cat) {
     const ws = fihSheet(X, x.cols.map(([k, l]) => [k, l, fihWidth(k)]), x.list, x.val, { links: ["link", "M"],
       cellStyle: (r, k) => k === "clsDisplay" && FIH_FILL[FIH.display(r.cls)] ? { fill: FIH_FILL[FIH.display(r.cls)] } : cat === "land" && (r.review || []).some(v => v.field === k) ? { fill: "FFFF00" } : null });
     const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, `${x.tabName} ${q.label}`.slice(0, 31));
-    X.utils.book_append_sheet(wb, fihNotes(X, ["FIH Tracker export", `${q.label}, tab: ${x.tabName}${fihState().upd ? `, updated in last ${fihState().upd} day(s)` : ""}, ${x.list.length} rows${fihIsDefault(q) ? "" : " (custom screening criteria)"}`,
+    X.utils.book_append_sheet(wb, fihNotes(X, ["FIH Tracker export", `${q.label}, tab: ${x.tabName}${fihState().upd ? `, ${fihUpdLabel(fihState())}` : ""}, ${x.list.length} rows${fihIsDefault(q) ? "" : " (custom screening criteria)"}`,
       `Source: ClinicalTrials.gov (fetched ${fmtIST(q.ranAt)}), classified under the team FIH rulebook; analyst decisions are final.`, "Date Type columns say ACTUAL or ESTIMATED, exactly as on ClinicalTrials.gov.", `Exported ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`]), "Notes");
     X.writeFile(wb, fihFileBase(x) + ".xlsx", { cellStyles: true });
   } catch (e) { alert("Could not build the Excel file here (" + e.message + "). Use Download CSV instead."); }
