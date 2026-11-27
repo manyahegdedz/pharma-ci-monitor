@@ -1304,8 +1304,34 @@ D.EA.forEach(ea => ea.history.forEach(h => D.CH.push({ d: h.d, ent: "as:" + ea.i
 })();
 
 "use strict";
-/* Pharma CI Monitor: when shown inside the dashboard, use the monitor's live data instead of the built-in demonstration dataset (js/pi360live.js) */
-try { if (window.parent !== window && typeof window.parent.pi360Live === "function") console.info("Intelligence 360: live data", window.parent.pi360Live(window)); } catch (e) { console.warn("Intelligence 360: live data not loaded, showing the built-in dataset", e); }
+/* Pharma CI Monitor: when shown inside the dashboard, use the monitor's live data instead of the built-in demonstration dataset (js/pi360live.js).
+   Normally the page calls the dashboard directly. When the dashboard is opened from a folder (file://), Chrome and Edge block that call,
+   so the page asks the dashboard by message and starts once the data has arrived (piBoot). */
+let piRemote = false;
+if (EMBED) window.addEventListener("message", ev => { const m = ev.data || {}; if (ev.source === window.parent && typeof m.pi360Go === "string" && location.hash.slice(1) !== m.pi360Go) location.hash = m.pi360Go; });   // section change from the dashboard tab bar
+try { if (window.parent !== window && typeof window.parent.pi360Live === "function") console.info("Intelligence 360: live data", window.parent.pi360Live(window)); }
+catch (e) { piRemote = EMBED && window.parent !== window; if (!piRemote) console.warn("Intelligence 360: live data not loaded, showing the built-in dataset", e); }
+function piApplyLive(x) {
+  const PI = window.PI; Object.keys(PI).forEach(k => { delete PI[k]; }); Object.assign(PI, x.live);
+  window.PI_DEF = x.DEF; window.PI_TRIALS = x.TR; window.PI_COUNTS = x.counts; window.PI_SPONSOR = x.PI_SPONSOR; window.PI_LIVE = { at: x.at, remote: true };
+  const WORDS = [[/Demonstration data mode/g, "Live data · Pharma CI Monitor"], [/the Pharma Intelligence 360° demonstration dataset/g, "Pharma CI Monitor’s live data"], [/\(demonstration data\)/g, "(live data from Pharma CI Monitor)"],
+    [/This reflects the demonstration dataset, not the absence of news\./g, "Pharma CI Monitor has not collected news on this yet."], [/coverage gaps in the demonstration data/g, "coverage gaps in the monitor’s data"],
+    [/the demonstration dataset/g, "the monitor’s data"], [/in this demonstration/g, "in this build"], [/profiled in this demonstration/g, "on a Pharma CI Monitor watchlist"]];
+  const reword = root => { const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = it.nextNode())) { if (!/emonstration/.test(n.nodeValue)) continue; let v = n.nodeValue; WORDS.forEach(([a, b]) => { v = v.replace(a, b); }); if (v !== n.nodeValue) n.nodeValue = v; } };
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) reword(n); else if (n.nodeType === 3 && n.parentNode) reword(n.parentNode); }))).observe(document.documentElement, { childList: true, subtree: true });
+  if (document.body) reword(document.body);
+  const lbl = document.querySelector(".mode"); if (lbl) { lbl.textContent = `Live data from Pharma CI Monitor · ${x.today}`; lbl.title = "Built from the monitor's profiles, collected news and ClinicalTrials.gov records each time this page opens"; }
+}
+if (piRemote) {
+  window.addEventListener("message", function piLiveMsg(ev) {
+    const m = ev.data || {}; if (ev.source !== window.parent || !("pi360Data" in m)) return;
+    window.removeEventListener("message", piLiveMsg);
+    try { if (m.pi360Data) piApplyLive(m.pi360Data); } catch (e) { console.warn("Intelligence 360: live data not applied", e); }
+    piBoot();
+  });
+  window.parent.postMessage({ pi360Need: { TA: window.PI.TA, MOD: window.PI.MOD, STAGES: window.PI.STAGES, EST: window.PI.EST } }, "*");
+} else piBoot();
+function piBoot() {
 const D = window.PI, TRIALS = window.PI_TRIALS, COUNTS = window.PI_COUNTS;
 TRIALS.forEach(t => { if (t.nct) D.S["ct_" + t.nct] = ["ClinicalTrials.gov record " + t.nct, "ClinicalTrials.gov", "https://clinicaltrials.gov/study/" + t.nct, "registry", t.lastUpdate]; });
 
@@ -2559,7 +2585,7 @@ function render(keepScroll) {
   const y = window.scrollY; const changed = hash !== CUR; CUR = hash;
   const head = hash.split("-")[0]; const navKey = NAV_ALIAS[head] || head;
   document.querySelectorAll(".side a.nav").forEach(a => a.classList.toggle("on", a.dataset.k === navKey));
-  if (EMBED) try { window.parent.pi360Nav && window.parent.pi360Nav(navKey, hash); } catch (e) { }   // keep the dashboard's tab bar in step
+  if (EMBED) try { window.parent.pi360Nav && window.parent.pi360Nav(navKey, hash); } catch (e) { try { window.parent.postMessage({ pi360Nav: [navKey, hash] }, "*"); } catch (e2) { } }   // keep the dashboard's tab bar in step
   // inside the dashboard the page shows live data only – never its built-in demonstration dataset
   if (EMBED && !window.PI_LIVE) { document.getElementById("view").innerHTML = `<div class="panel" style="padding:20px 22px;max-width:720px"><h2 style="margin:0 0 8px">Live data could not be loaded</h2><p class="muted" style="margin:0 0 10px">Intelligence 360° builds its pages from the monitor's own data each time it opens, and that link was blocked here.</p><ul class="small" style="margin:0;padding-left:18px"><li>Open the dashboard through its web address (your Netlify link or the local preview) rather than as a file from a folder.</li><li>Then reload with Ctrl+F5.</li></ul></div>`; document.querySelector(".side").style.display = "none"; return; }
   let html; try { html = viewFor(hash); } catch (e) { console.error(e); html = `<div class="warnbox">This view failed to render: ${esc(e.message)}</div>`; }
@@ -2656,6 +2682,7 @@ document.addEventListener("keydown", e => {
   document.addEventListener("cap-ready", () => { if (CUR === "assistant") render(true); });
   render(false);
 })();
+}
 </script>
 </body>
 </html>

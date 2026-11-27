@@ -146,6 +146,8 @@ function pi360Live(w) {
 
   // ---------- hand over (copied into the page's own realm) ----------
   const live = { SNAP: today, S: SRC, TA, IND: [...indMap.values()], MOD, STAGES, CO: [...coMap.values()], AS: [...asMap.values()], EV, RG, DL, RS, PUBS, FN: [], CH, PT: [], DUP_FEED: [], EA: [], EST: PI.EST, INST: [] };   // EST = early-stage definitions (reference list)
+  // a 360° page the dashboard cannot reach directly (dashboard opened from a folder: Chrome/Edge treat each file as its own site) gets the same data by message
+  if (w.__remote) return { live, DEF, TR, counts, PI_SPONSOR, at: (window.CI_COLLECTED || {}).generatedAt || new Date().toISOString(), today };
   const copy = x => w.JSON.parse(JSON.stringify(x));
   Object.keys(PI).forEach(k => { delete PI[k]; });
   Object.assign(PI, copy(live));
@@ -160,3 +162,13 @@ function pi360Live(w) {
   const lbl = w.document.querySelector(".mode"); if (lbl) { lbl.textContent = `Live data from Pharma CI Monitor · ${today}`; lbl.title = "Built from the monitor's profiles, collected news and ClinicalTrials.gov records each time this page opens"; }
   return { companies: PI.CO.length, assets: PI.AS.length, trials: TR.length, events: EV.length };
 }
+
+/* Opened from a folder (file://), Chrome and Edge do not let the 360° page reach the dashboard window, so it asks by message:
+   it sends its reference lists (therapeutic areas, modalities, stages, early-stage definitions) and gets the live dataset back. */
+window.addEventListener("message", ev => {
+  const fr = document.getElementById("pi360frame"), m = ev.data || {};
+  if (!fr || ev.source !== fr.contentWindow) return;
+  if (m.pi360Need) { let data = null; try { data = pi360Live({ __remote: true, PI: m.pi360Need }); } catch (e) { console.warn("Intelligence 360: live data not built", e); }
+    fr.contentWindow.postMessage({ pi360Data: data }, "*"); }
+  if (m.pi360Nav && window.pi360Nav) window.pi360Nav(m.pi360Nav[0], m.pi360Nav[1]);
+});

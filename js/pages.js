@@ -182,10 +182,10 @@ function pPi360(key = "main") {
   const sect = (PI_TABS.find(t => t[0] === key) || PI_TABS[0]), target = pi360Hash() || "#" + (sect[2] || sect[0]);
   const fr = $("#pi360frame");
   if (fr && fr.contentWindow) {   // already open: just switch its section, no reload
-    try { if (fr.contentWindow.location.hash !== target) fr.contentWindow.location.hash = target.slice(1); } catch (e) { }
+    try { if (fr.contentWindow.location.hash !== target) fr.contentWindow.location.hash = target.slice(1); } catch (e) { fr.contentWindow.postMessage({ pi360Go: target.slice(1) }, "*"); }   // opened from a folder: ask by message
     return sizePi360();
   }
-  $("#main").innerHTML = `<iframe id="pi360frame" src="pi360/index.html?v=20261127e&embed=1${target}" title="Intelligence 360°" style="display:block;width:100%;border:0;background:transparent"></iframe>`;
+  $("#main").innerHTML = `<iframe id="pi360frame" src="pi360/index.html?v=20261127f&embed=1${target}" title="Intelligence 360°" style="display:block;width:100%;border:0;background:transparent"></iframe>`;
   sizePi360();
 }
 /* the page fills the space under the tab bar; it scrolls inside, so the dashboard page itself does not */
