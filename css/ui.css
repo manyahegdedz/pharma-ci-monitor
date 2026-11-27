@@ -258,3 +258,23 @@ tr.sel td{background:var(--accent-soft)}
 /* custom date range in the filter bar */
 .fc.frange{display:inline-flex;align-items:center;gap:6px}
 .fc.frange input[type=date]{border:0;background:transparent;font:inherit;color:inherit;padding:0;min-width:0}
+
+/* FIH Tracker */
+.fihtiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fihtiles .stile{text-decoration:none;color:inherit;cursor:pointer}
+.fihtiles .stile.on{border-color:var(--accent)!important;box-shadow:0 0 0 1px var(--accent) inset!important}
+.fihtable td{vertical-align:top}
+.fihtable th[data-fsort]{cursor:pointer;white-space:nowrap}
+.fihtable tr[data-fih]{cursor:pointer}
+.fihtable tr[data-fih]:hover td{background:#F6F8FB}
+.fihtable tr.fihman td:first-child{box-shadow:inset 3px 0 0 #F2C94C}
+.fihtitle{min-width:220px;max-width:340px}
+.pill.fih-fih{background:#E6F4EA;color:#1E7B3A}
+.pill.fih-notfih{background:#FDECEC;color:#B42318}
+.pill.fih-notsure{background:#FFF4E5;color:#B54708}
+.pill.fih-excluded{background:#EEF1F6;color:#4A5568}
+.fihflags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.fihflag{font-size:11px;padding:1px 7px;border-radius:999px;background:#EEF1F6;color:#4A5568;white-space:nowrap}
+.fihfunnel summary{cursor:pointer}
+.fihcard{background:#FBFCFE}
+@media (max-width:900px){ .fihtiles{grid-template-columns:repeat(2,minmax(0,1fr))} }

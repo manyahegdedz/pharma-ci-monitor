@@ -192,3 +192,20 @@ every 3 hours uses about 500–1,000. The schedule time is UTC (GitHub may start
 
 **Check the test page** `tests/server-harness.html` (open it through the local preview): it runs the server code
 in the browser against a stand-in database and test feeds.
+
+## 8. FIH Tracker (First-in-Human oncology trials)
+
+The dashboard's **FIH Tracker** tab shows, per quarter, which newly started oncology trials are the first human
+study of their drug (FIH, NOT FIH, Not sure, Excluded), with the reasons and sources, following the team rulebook
+(`server/fih/RULEBOOK.md`). The engine (`server/fih/fihengine.js`) runs on GitHub (`.github/workflows/fih.yml`):
+
+- **Every Monday** for the current quarter to date; **any quarter on demand**: Actions › **FIH tracker** › Run workflow
+  (year and quarter, or empty for the current one). A full quarter takes 30–60 minutes.
+- Same GitHub secrets as server collection (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`); nothing else to set up.
+- Sources: ClinicalTrials.gov (screen + earlier-study searches under every name), EU CTIS, Google/Bing News.
+  China registries and AdisInsight are not reachable automatically (shown as Not open / pending analyst check).
+- **Analyst decisions**: in the tab, open a trial › *Analyst decision*. They apply for everyone at once, are kept in
+  every later run, and the drug names are remembered for later quarters. When the tool's own finding differs from a
+  decision, the trial is flagged "Tool disagrees" for review – the decision stays.
+- The team's earlier decisions (`server/fih/seed/overrides.json`, 99) and the drug-identity list (aliases, group
+  companies; `server/fih/seed/identity.json`) are loaded into the database on the first run.

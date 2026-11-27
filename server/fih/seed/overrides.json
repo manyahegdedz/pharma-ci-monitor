@@ -1,0 +1,1151 @@
+[
+    {
+        "nct":  "NCT07426757",
+        "asset":  "PF-07994525",
+        "adisConfirmed":  true,
+        "by":  "Analyst",
+        "date":  "2026-11-23",
+        "reason":  "AdisInsight lists this study as the only clinical phase for PF-07994525.",
+        "rationale":  [
+                          "Only one clinical study identified: NCT07426757 (protocol C6331001), a Phase 1 study of PF-07994525.",
+                          "Searches using PF-07994525, KAT2, KAT2i and C6331001 did not identify an earlier clinical study.",
+                          "The historical NCT00511654 match is unrelated: it concerns midazolam, used in NCT07426757 as a CYP3A4 probe substrate, not prior PF-07994525 exposure.",
+                          "AdisInsight also lists this study as the only clinical phase for the asset."
+                      ],
+        "rule":  "Analyst judgement",
+        "aliases":  "PF-07994525"
+    },
+    {
+        "nct":  "NCT07769242",
+        "asset":  "SHR-8203",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "Only SHR-8203 study on CT.gov and China CTR (CTR20263142; Class 1 IND accepted 28-May-2026). Licensing source not stated; team accepts single registration.",
+        "rule":  "Team rule P1",
+        "aliases":  "SHR-8203"
+    },
+    {
+        "nct":  "NCT07797426",
+        "asset":  "RT023",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "Only RT023 study on CT.gov and China CTR (CTR20263318). No sponsor FIH statement; team accepts single registration.",
+        "rule":  "Team rule P1",
+        "aliases":  "RT023"
+    },
+    {
+        "nct":  "NCT07800936",
+        "asset":  "HP007",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "Only HP007 study on CT.gov and China CTR (CTR20260428, protocol HP007CH101). DATE CONFLICT kept as a flag: CT.gov actual start 17-Aug-2026 vs CTR first ICF 18-Sep-2026.",
+        "flags":  [
+                      "DATE CONFLICT"
+                  ],
+        "rule":  "Team rule P1",
+        "aliases":  "HP007"
+    },
+    {
+        "nct":  "NCT07715747",
+        "asset":  "TJ037130",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "Only TJ037130 study on CT.gov and China CTR (CTR20262685). Identity inferred = TJ-C64B. DATE CONFLICT kept as a flag: CT.gov 05-Aug-2026 vs CTR first enrolled 23-Oct-2026.",
+        "flags":  [
+                      "DATE CONFLICT",
+                      "Identity inferred"
+                  ],
+        "rule":  "Team rule P1",
+        "aliases":  "TJ037130"
+    },
+    {
+        "nct":  "NCT07681596",
+        "asset":  "AZD4045",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "Only AZD4045 study on CT.gov; trial site (Moffitt) describes it as first-in-human. Selected FIH date 27-Jul-2026 (actual study start; FPI not disclosed).",
+        "rule":  "Team rule P1",
+        "aliases":  "AZD4045"
+    },
+    {
+        "nct":  "NCT07746713",
+        "asset":  "JNJ-98768111",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "No earlier JNJ-98768111 study (protocol 98768111PCR1001). Possible antibody sharing with earlier J\u0026J anti-KLK2 agents is undisclosed; team does not treat it as blocking.",
+        "rule":  "Team rule P1",
+        "aliases":  "JNJ-98768111"
+    },
+    {
+        "nct":  "NCT07942779",
+        "asset":  "AVL-102",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "Only AVL-102 study on CT.gov and China CTR (CTR20263359, first enrolled 24-Sep-2026). Sister products AVL-101/AVL-1100 (NCT07945119) are treated as different assets.",
+        "rule":  "Team rule P1",
+        "aliases":  "AVL-102"
+    },
+    {
+        "nct":  "NCT07719920",
+        "asset":  "HW221043",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "Only HW221043 study on CT.gov and China CTR (CTR20262070, protocol HW221043-101, first enrolled 10-Sep-2026).",
+        "rule":  "Team rule P1",
+        "aliases":  "HW221043"
+    },
+    {
+        "nct":  "NCT07542379",
+        "asset":  "177Lu-FC516",
+        "status":  "FIH",
+        "pattern":  "P2",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "First study of the therapeutic 177Lu-FC516. The earlier 68Ga-FC516 imaging study (NCT07468708, 09-Mar-2026) is a separate imaging use of the ligand and does not block FIH.",
+        "rule":  "Team rule P2",
+        "aliases":  "FC516"
+    },
+    {
+        "nct":  "NCT07668960",
+        "asset":  "BBM-C101",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "Only company-sponsored BBM-C101 study (CTR20262330, first enrolled 26-Aug-2026); the IIT NCT07714577 has not started.",
+        "rule":  "Team rule P1",
+        "aliases":  "BBM-C101"
+    },
+    {
+        "nct":  "NCT07703878",
+        "asset":  "GS-1206",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "No earlier GS-1206 study on CT.gov; team accepts single registration without a Gilead FIH statement.",
+        "rule":  "Team rule P1",
+        "aliases":  "GS-1206"
+    },
+    {
+        "nct":  "NCT07594106",
+        "asset":  "REGN15505",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "No earlier REGN15505 study on CT.gov; same-sponsor studies on the same target are other assets.",
+        "rule":  "Team rule P1",
+        "aliases":  "REGN15505"
+    },
+    {
+        "nct":  "NCT07753148",
+        "asset":  "REGN17235",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "No earlier REGN17235 study on CT.gov; EU CTIS 2026-525464-18 is this same trial.",
+        "rule":  "Team rule P1",
+        "aliases":  "REGN17235"
+    },
+    {
+        "nct":  "NCT07565285",
+        "asset":  "PRTX007 (polvitolimod)",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (sponsor releases)",
+        "date":  "2026-11-23",
+        "reason":  "Earlier human exposure: PRTX007 (polvitolimod; oral prodrug of the TLR7 agonist PRX034) was given to more than 100 healthy volunteers across two Phase 1 studies (Primmune; Phase 1 healthy-volunteer study update, Business Wire 02-Nov-2021). This Phase 2 is protocol PRTX007-003. Earlier trial IDs not identified: ANZCTR and WHO ICTRP are Not open to plain fetch.",
+        "flags":  [
+                      "Earlier trial ID not identified"
+                  ],
+        "rule":  "Scope: not oncology",
+        "aliases":  "PRTX007"
+    },
+    {
+        "nct":  "NCT07698886",
+        "asset":  "Geniwa gel (alpha-lactalbumin-oleic acid 5%)",
+        "status":  "Excluded",
+        "by":  "Protocol check (PubMed, rulebook s.2C)",
+        "date":  "2026-11-23",
+        "reason":  "Out of oncology scope: recurrent genital warts are a benign HPV condition, not cancer or a pre-malignant lesion (rulebook s.2C). For reference, the active (alpha-lactalbumin-oleic acid, HAMLET) was already dosed topically in humans: randomised trial in skin papillomas, N Engl J Med 24-Jun-2004 (PMID 15215482), so it would be NOT FIH in any case.",
+        "flags":  [
+                      "Identity inferred"
+                  ],
+        "rule":  "Analyst judgement",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07573111",
+        "asset":  "QUAIL-100",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Registry title: \u0027An Open-label, First-in-Human, Single Ascending Dose Study of QUAIL-100\u0027; no earlier QUAIL-100 study. Start date still ESTIMATED (Aug-2026) but Recruiting: counted in Q3 under team rule P4.",
+        "flags":  [
+                      "Estimated start (P4)"
+                  ],
+        "rule":  "Team rule P4",
+        "aliases":  "QUAIL-100"
+    },
+    {
+        "nct":  "NCT07629726",
+        "asset":  "KK2430",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Registry: first-in-human study, \u0027the first time it will be given to people\u0027 (also jRCT2031260064); no earlier KK2430 study. Start ESTIMATED (Aug-2026), Recruiting: counted in Q3 under P4.",
+        "flags":  [
+                      "Estimated start (P4)"
+                  ],
+        "rule":  "Team rule P4",
+        "aliases":  "KK2430"
+    },
+    {
+        "nct":  "NCT07538804",
+        "asset":  "ANS02",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Registry: \u0027a first-in-human (FIH) Phase I/II\u0027 study; no earlier ANS02 study. Start ESTIMATED (10-Jul-2026), Recruiting: counted in Q3 under P4.",
+        "flags":  [
+                      "Estimated start (P4)",
+                      "China CTR: Not open"
+                  ],
+        "rule":  "Team rule P4",
+        "aliases":  "ANS02"
+    },
+    {
+        "nct":  "NCT07849231",
+        "asset":  "DMR-001",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Protocol check (press release)",
+        "date":  "2026-11-24",
+        "reason":  "Damora press release (GlobeNewswire, 05-Aug-2026) calls CLARITY-101 the first clinical trial of DMR-001; no earlier study. Start ESTIMATED (Sep-2026), Recruiting: counted in Q3 under P4. Ruxolitinib is an established partner.",
+        "flags":  [
+                      "Estimated start (P4)"
+                  ],
+        "rule":  "Team rule P4",
+        "aliases":  "DMR-001"
+    },
+    {
+        "nct":  "NCT07819136",
+        "asset":  "REC-7735",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Protocol check (press release)",
+        "date":  "2026-11-24",
+        "reason":  "Team rule P1 with P4: only registered study of REC-7735; Phase 1/2; industry. Recursion Q1-2026 report (GlobeNewswire, 06-May-2026): still in IND-enabling studies. Start ESTIMATED (Sep-2026), Recruiting.",
+        "flags":  [
+                      "Estimated start (P4)",
+                      "Team rule P1"
+                  ],
+        "rule":  "Team rule P4",
+        "aliases":  "REC-7735"
+    },
+    {
+        "nct":  "NCT07812805",
+        "asset":  "SKL35501",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Protocol check (sponsor, rulebook P2)",
+        "date":  "2026-11-24",
+        "reason":  "SK Biopharm describes the US/Korea study as first-in-human for the 225Ac therapeutic SKL35501 (= FL-091, in-licensed from Full-Life). The earlier FL-091 PET imaging use (NCT06977945) does not block a therapeutic (team rule P2); SKL35502 is the companion imaging agent, excluded within the trial. Start ESTIMATED (19-Aug-2026), Recruiting.",
+        "flags":  [
+                      "Estimated start (P4)",
+                      "Team rule P2"
+                  ],
+        "rule":  "Team rule P4",
+        "aliases":  "SKL35501",
+        "conflictReviewed":  {
+                                 "toolFinding":  "FIH",
+                                 "decision":  "kept FIH",
+                                 "by":  "Analyst",
+                                 "date":  "2026-11-25"
+                             }
+    },
+    {
+        "nct":  "NCT07812805",
+        "asset":  "SKL35501",
+        "status":  "Excluded",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-24",
+        "reason":  "Excel tracker status Excluded (radioligand with the same ligand used earlier for imaging; team decision).",
+        "rule":  "s.6 Exclusion: imaging/diagnostic",
+        "aliases":  "SKL35501",
+        "conflictReviewed":  {
+                                 "toolFinding":  "FIH",
+                                 "decision":  "kept Excluded",
+                                 "by":  "Analyst",
+                                 "date":  "2026-11-25"
+                             }
+    },
+    {
+        "nct":  "NCT07733674",
+        "asset":  "203Pb-RMX-VHPIB",
+        "status":  "Excluded",
+        "by":  "Protocol check (rulebook s.6)",
+        "date":  "2026-11-24",
+        "reason":  "Imaging/diagnostic agent (203Pb SPECT tracer), named as an imaging exclusion in rulebook s.6. Start ESTIMATED (15-Aug-2026).",
+        "rule":  "s.6 Exclusion: imaging/diagnostic",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07678593",
+        "asset":  "GFH276",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Earlier human exposure: NCT07198321 (Genfleet, actual start 18-Sep-2025). This is a later combination study (start ESTIMATED Sep-2026).",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "GFH276"
+    },
+    {
+        "nct":  "NCT07336472",
+        "asset":  "IBI3003",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Earlier human exposure: NCT06083207 (Innovent, actual start 29-Jul-2024); Fortvita is Innovent\u0027s US arm. The record\u0027s \u0027first-in-human\u0027 wording is a claim, not proof (rulebook s.5).",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "IBI3003"
+    },
+    {
+        "nct":  "NCT07715630",
+        "asset":  "PICX in vivo CAR-T",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Identity inferred: same sponsor, same protocol series (PBC027-1) and the same \u0027Invivo CAR-T\u0027 intervention dosed in NCT07239323 (actual start 01-Jul-2025).",
+        "flags":  [
+                      "Identity inferred"
+                  ],
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07227870",
+        "asset":  "L19IL2 / L19TNF (Daromun)",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Earlier human exposure: NCT02076646 (Philogen, actual start 31-Jul-2013); 31 earlier L19IL2/L19TNF studies.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "L19IL2; L19TNF"
+    },
+    {
+        "nct":  "NCT07756645",
+        "asset":  "ABBV-1480",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (press releases)",
+        "date":  "2026-11-24",
+        "reason":  "Earlier human exposure: AbbVie presented ABBV-1480 frontline NSCLC clinical data (90% response rate) at WCLC 2026 (reported 21-Aug-2026), before this Phase 3 started. The earlier trial is not registered on CT.gov under this code.",
+        "flags":  [
+                      "Earlier trial ID not identified"
+                  ],
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "ABBV-1480"
+    },
+    {
+        "nct":  "NCT07795034",
+        "asset":  "NBB-001 (BPA) with AB-BNCT",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "The boron carrier BPA (boronophenylalanine) used with BNCT was dosed earlier, e.g. NCT00974987 (actual start 01-Sep-2009); 19 earlier BPA/BNCT studies.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "NBB-001"
+    },
+    {
+        "nct":  "NCT07831824",
+        "asset":  "[68Ga]-LNTH-2401",
+        "status":  "Excluded",
+        "by":  "Protocol check (rulebook s.6)",
+        "date":  "2026-11-24",
+        "reason":  "Imaging/diagnostic primary purpose (PET/CT diagnostic performance study; CT.gov primary purpose DIAGNOSTIC).",
+        "rule":  "s.6 Exclusion: imaging/diagnostic",
+        "aliases":  "LNTH-2401"
+    },
+    {
+        "nct":  "NCT07722741",
+        "asset":  "GNOS-PV02 + INO-9012",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Earlier human exposure: INO-9012 in NCT02172911 (Inovio, actual start 06-Jun-2014) and earlier GNOS-PV02 studies (11 earlier actual-start studies).",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "PV02; INO-9012"
+    },
+    {
+        "nct":  "NCT07807163",
+        "asset":  "Ficerafusp alfa",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Earlier human exposure: NCT04429542 (Bicara, ficerafusp alfa/BCA101, actual start 01-Jun-2020).",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07815665",
+        "asset":  "Ivonescimab",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Earlier human exposure: NCT04597541 (Akeso, AK112/ivonescimab, actual start 21-Oct-2020); over 100 earlier studies.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07473128",
+        "asset":  "Trilaciclib",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Earlier human exposure: NCT02499770 (G1 Therapeutics, trilaciclib/G1T28, actual start 26-Jun-2015); approved agent.",
+        "rule":  "s.6 Exclusion: approved active",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07716449",
+        "asset":  "QLS31905",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Earlier human exposure: NCT05278832 (Qilu, actual start 25-Oct-2021). This is a Phase 3.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "QLS31905"
+    },
+    {
+        "nct":  "NCT07728474",
+        "asset":  "LCS103",
+        "status":  "Excluded",
+        "by":  "Protocol check",
+        "date":  "2026-11-24",
+        "reason":  "Not an investigational drug: LCS103 is an oral botanical dietary supplement of multiple herbal extracts (CT.gov intervention type DIETARY_SUPPLEMENT), used for secondary prevention.",
+        "rule":  "Analyst judgement",
+        "aliases":  "LCS103"
+    },
+    {
+        "nct":  "NCT07804056",
+        "asset":  "Alpha1H",
+        "status":  "NOT FIH",
+        "by":  "Protocol check (CT.gov)",
+        "date":  "2026-11-24",
+        "reason":  "Earlier human exposure: Alpha1H was dosed in NCT03560479 (Hamlet Pharma, actual start 21-May-2018). This is a Phase 3; \u0027Intravesical Chemotherapy\u0027 and TURBT are standard components, not the investigational asset.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07688187",
+        "asset":  "PD-32766D / PD-32766T",
+        "status":  "NOT FIH",
+        "pattern":  "P3",
+        "by":  "Excel tracker (analyst-verified)",
+        "date":  "2026-11-23",
+        "reason":  "PD-32766D (64Cu-PD-32766), an investigational product in this trial, was first dosed in the NCC Japan first-in-human imaging study jRCTs031240046 (first patient dosed announced 04-Jun-2024).",
+        "rule":  "Team rule P3",
+        "aliases":  "PD-32766D; PD-32766T"
+    },
+    {
+        "nct":  "NCT07851103",
+        "asset":  "BI 3968621",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07688148",
+        "asset":  "TAX2",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07644650",
+        "asset":  "MST-168",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Single registration, actual start.",
+        "rule":  "Team rule P1",
+        "aliases":  "MST-168"
+    },
+    {
+        "nct":  "NCT07890246",
+        "asset":  "IM-1340",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Single registration; recruiting, est. start.",
+        "rule":  "Team rule P4",
+        "aliases":  "IM-1340"
+    },
+    {
+        "nct":  "NCT07864701",
+        "asset":  "JMBI-001",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Single registration; recruiting, est. start.",
+        "rule":  "Team rule P4",
+        "aliases":  "JMBI-001"
+    },
+    {
+        "nct":  "NCT07863024",
+        "asset":  "REGN13089-M404-M2980",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "REGN13089; M404; M2980"
+    },
+    {
+        "nct":  "NCT07905924",
+        "asset":  "RO7836748",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Single registration, actual start.",
+        "rule":  "Team rule P1",
+        "aliases":  "RO7836748"
+    },
+    {
+        "nct":  "NCT07876609",
+        "asset":  "BA1203",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Sponsor first-enrolment announcement.",
+        "rule":  "s.8 Path A: sponsor announcement",
+        "aliases":  "BA1203"
+    },
+    {
+        "nct":  "NCT07878988",
+        "asset":  "LTZ-232",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "LTZ-232"
+    },
+    {
+        "nct":  "NCT07886684",
+        "asset":  "BNT3210",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "BNT3210"
+    },
+    {
+        "nct":  "NCT07861932",
+        "asset":  "K-1728",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "K-1728"
+    },
+    {
+        "nct":  "NCT07460375",
+        "asset":  "LCB02A",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "LCB02A"
+    },
+    {
+        "nct":  "NCT07750132",
+        "asset":  "SM2275",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "SM2275"
+    },
+    {
+        "nct":  "NCT07883577",
+        "asset":  "RO7821657",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "RO7821657"
+    },
+    {
+        "nct":  "NCT07847905",
+        "asset":  "LM-364",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "LM-364"
+    },
+    {
+        "nct":  "NCT07912593",
+        "asset":  "ETX-929",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "ETX-929"
+    },
+    {
+        "nct":  "NCT07830199",
+        "asset":  "SHR-4595",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Sponsor filing: first IND.",
+        "rule":  "s.8 Path A: sponsor announcement",
+        "aliases":  "SHR-4595"
+    },
+    {
+        "nct":  "NCT07901413",
+        "asset":  "ICP-B381",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Sponsor: first IND + first patient enrolled.",
+        "rule":  "s.8 Path A: sponsor announcement",
+        "aliases":  "ICP-B381"
+    },
+    {
+        "nct":  "NCT07822399",
+        "asset":  "MGC030",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "MGC030"
+    },
+    {
+        "nct":  "NCT07621471",
+        "asset":  "IL-15 enhanced engineered NK cells",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Single registration, actual start; asset identity weakly characterised.",
+        "rule":  "Team rule P1",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07909031",
+        "asset":  "CR-002",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Sponsor first-dosing announcement.",
+        "rule":  "s.8 Path A: sponsor announcement",
+        "aliases":  "CR-002"
+    },
+    {
+        "nct":  "NCT07903415",
+        "asset":  "PF-08098488",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Single registration, actual start.",
+        "rule":  "Team rule P1",
+        "aliases":  "PF-08098488"
+    },
+    {
+        "nct":  "NCT07868172",
+        "asset":  "GST101",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Single registration, actual start.",
+        "rule":  "Team rule P1",
+        "aliases":  "GST101"
+    },
+    {
+        "nct":  "NCT07946302",
+        "asset":  "CUG279",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "CUG279"
+    },
+    {
+        "nct":  "NCT07894874",
+        "asset":  "YF550",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Single registration, actual start.",
+        "rule":  "Team rule P1",
+        "aliases":  "YF550"
+    },
+    {
+        "nct":  "NCT07807345",
+        "asset":  "STRO-006",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "STRO-006"
+    },
+    {
+        "nct":  "NCT07688577",
+        "asset":  "XTX501",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "XTX501"
+    },
+    {
+        "nct":  "NCT07805369",
+        "asset":  "DEM301",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording; recruiting, est. start.",
+        "rule":  "Team rule P4",
+        "aliases":  "DEM301"
+    },
+    {
+        "nct":  "NCT07948733",
+        "asset":  "CD20/CD19 bispecific CAR-T",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07824349",
+        "asset":  "JUR-003",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  "JUR-003"
+    },
+    {
+        "nct":  "NCT07905001",
+        "asset":  "PRT13722",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording; recruiting, est. start.",
+        "rule":  "Team rule P4",
+        "aliases":  "PRT13722"
+    },
+    {
+        "nct":  "NCT07908667",
+        "asset":  "TRB191",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording; recruiting, est. start.",
+        "rule":  "Team rule P4",
+        "aliases":  "TRB191"
+    },
+    {
+        "nct":  "NCT07665515",
+        "asset":  "CryptiVax-1001",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07828236",
+        "asset":  "Lm-LLO-TT",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Registry FIH wording.",
+        "rule":  "s.8 Path A: registry FIH wording",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07416552",
+        "asset":  "CEA-PRIT 2.0",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Single registration, actual start.",
+        "rule":  "Team rule P1",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07735546",
+        "asset":  "UB-VV500",
+        "status":  "FIH",
+        "pattern":  "P4",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Single registration; recruiting, est. start.",
+        "rule":  "Team rule P4",
+        "aliases":  "VV500"
+    },
+    {
+        "nct":  "NCT07861425",
+        "asset":  "ACE723",
+        "status":  "FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Sponsor first-dosing announcement.",
+        "rule":  "s.8 Path A: sponsor announcement",
+        "aliases":  "ACE723"
+    },
+    {
+        "nct":  "NCT07518329",
+        "asset":  "ALA-101",
+        "status":  "FIH",
+        "pattern":  "P1",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Single registration, actual start.",
+        "rule":  "Team rule P1",
+        "aliases":  "ALA-101"
+    },
+    {
+        "nct":  "NCT07822919",
+        "asset":  "AWT020",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT06092580, 2023-09-15.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "AWT020",
+        "earliestExposure":  "NCT06092580, 2023-09-15"
+    },
+    {
+        "nct":  "NCT07898124",
+        "asset":  "TMV Vaccine (MTC-Vaccine-P)",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT06868433, 2025-05-08.",
+        "rule":  "s.5 Earlier human exposure",
+        "earliestExposure":  "NCT06868433, 2025-05-08",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07945821",
+        "asset":  "Tagmokitug (CHS-114)",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT05635643, 2022-12-15.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "CHS-114; SRF114; tagmokitug",
+        "earliestExposure":  "NCT05635643, 2022-12-15"
+    },
+    {
+        "nct":  "NCT07735533",
+        "asset":  "UB-VV400",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT06743503, 2025-04-11.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "VV400",
+        "earliestExposure":  "NCT06743503, 2025-04-11"
+    },
+    {
+        "nct":  "NCT07739966",
+        "asset":  "DS-3939a",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT05875168, 2023-08-18.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "DS-3939a",
+        "earliestExposure":  "NCT05875168, 2023-08-18"
+    },
+    {
+        "nct":  "NCT07887971",
+        "asset":  "[225Ac]Ac-AKY-2519",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT07581184, 2026-06-17.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "AKY-2519",
+        "earliestExposure":  "NCT07581184, 2026-06-17"
+    },
+    {
+        "nct":  "NCT07841925",
+        "asset":  "BL-M08D1",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT06718634, 2025-01-02.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "BL-M08D1",
+        "earliestExposure":  "NCT06718634, 2025-01-02"
+    },
+    {
+        "nct":  "NCT07890714",
+        "asset":  "Datopotamab deruxtecan",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT03401385, 2018-01-31.",
+        "rule":  "s.5 Earlier human exposure",
+        "earliestExposure":  "NCT03401385, 2018-01-31",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07707895",
+        "asset":  "Obrixtamig + ZL-1310",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT04429087, 2020-07-29.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "ZL-1310",
+        "earliestExposure":  "NCT04429087, 2020-07-29"
+    },
+    {
+        "nct":  "NCT07682870",
+        "asset":  "VG2025",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT05266612, 2022-11-09.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "VG2025",
+        "earliestExposure":  "NCT05266612, 2022-11-09"
+    },
+    {
+        "nct":  "NCT07806058",
+        "asset":  "HRS-7172",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT07142980, 2025-09-12.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "HRS-7172",
+        "earliestExposure":  "NCT07142980, 2025-09-12"
+    },
+    {
+        "nct":  "NCT07843940",
+        "asset":  "Obrixtamig + Pumitamig",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT04429087, 2020-07-29.",
+        "rule":  "s.5 Earlier human exposure",
+        "earliestExposure":  "NCT04429087, 2020-07-29",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07871435",
+        "asset":  "GI-102 + Pasritamig",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT05824975, 2023-05-30.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "GI-102",
+        "earliestExposure":  "NCT05824975, 2023-05-30"
+    },
+    {
+        "nct":  "NCT07953049",
+        "asset":  "[177Lu]Lu-XT381 (XTR021)",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure: China IIT (unregistered), on/before 2025-04-30.",
+        "rule":  "s.5 Earlier human exposure (incl. unregistered IIT)",
+        "aliases":  "XT381; XTR021",
+        "earliestExposure":  "China IIT (unregistered), on/before 2025-04-30",
+        "conflictReviewed":  {
+                                 "toolFinding":  "FIH",
+                                 "decision":  "kept NOT FIH",
+                                 "by":  "Analyst",
+                                 "date":  "2026-11-25"
+                             }
+    },
+    {
+        "nct":  "NCT07933055",
+        "asset":  "TXN10128",
+        "status":  "NOT FIH",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Earliest exposure NCT05978492, 2023-07-27.",
+        "rule":  "s.5 Earlier human exposure",
+        "aliases":  "TXN10128",
+        "earliestExposure":  "NCT05978492, 2023-07-27"
+    },
+    {
+        "nct":  "NCT07929909",
+        "asset":  "YN003 liposomal injection",
+        "status":  "Excluded",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "New delivery form of known active.",
+        "rule":  "s.6 Exclusion: reformulation / new delivery form",
+        "aliases":  "YN003"
+    },
+    {
+        "nct":  "NCT07310420",
+        "asset":  "ZOLADEX (goserelin)",
+        "status":  "Excluded",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Approved active, new dose/regimen.",
+        "rule":  "s.6 Exclusion: approved active",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07862582",
+        "asset":  "RYZ711",
+        "status":  "Excluded",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Imaging/diagnostic.",
+        "rule":  "s.6 Exclusion: imaging/diagnostic",
+        "aliases":  "RYZ711"
+    },
+    {
+        "nct":  "NCT07557602",
+        "asset":  "VXCO-102",
+        "status":  "Excluded",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Non-oncology; healthy volunteers.",
+        "rule":  "Scope: not oncology",
+        "aliases":  "VXCO-102"
+    },
+    {
+        "nct":  "NCT07862647",
+        "asset":  "5-ALA + LIDU sonodynamic",
+        "status":  "Excluded",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Approved active + device.",
+        "rule":  "s.6 Exclusion: approved active + device",
+        "aliases":  ""
+    },
+    {
+        "nct":  "NCT07768306",
+        "asset":  "68Ga-NYM096",
+        "status":  "Excluded",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Imaging/diagnostic.",
+        "rule":  "s.6 Exclusion: imaging/diagnostic",
+        "aliases":  "NYM096"
+    },
+    {
+        "nct":  "NCT07853040",
+        "asset":  "INCB161734",
+        "status":  "Excluded",
+        "pattern":  "",
+        "by":  "Analyst final (Q4 2026)",
+        "date":  "2026-11-25",
+        "reason":  "Non-oncology hepatic-impairment PK.",
+        "rule":  "Scope: not oncology",
+        "aliases":  "INCB161734"
+    }
+]

@@ -1,0 +1,41 @@
+# Pharma CI Monitor – FIH (First-in-Human) tracker run: the current quarter to date, every Monday,
+# or any quarter on demand (Actions › FIH tracker › Run workflow). Results appear in the dashboard's FIH Tracker tab.
+# A full quarter takes 30–60 minutes (registries are read at about one request per second).
+# Uses the same repository secrets as Server collection: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+name: FIH tracker
+
+on:
+  schedule:
+    - cron: "30 1 * * 1"   # Mondays 01:30 UTC (07:00 IST)
+  workflow_dispatch:
+    inputs:
+      year:
+        description: "Year (empty = current)"
+        required: false
+      quarter:
+        description: "Quarter Q1–Q4 (empty = current)"
+        required: false
+
+concurrency:
+  group: fih-tracker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fih:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install the database client
+        run: npm install --no-audit --no-fund --omit=dev --prefix server
+      - name: Run the FIH tracker
+        run: node server/fih-run.mjs ${{ inputs.year && format('--year {0}', inputs.year) || '' }} ${{ inputs.quarter && format('--quarter {0}', inputs.quarter) || '' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

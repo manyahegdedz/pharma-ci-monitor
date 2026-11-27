@@ -790,3 +790,11 @@ All thresholds can be changed in **Settings › Priority scoring**.
 - Settings › General: "Server collection" switch and last-run line (database mode).
 - `tests/server-harness.html`: 13 checks (scripts load without the page, RSS/Atom parsing, dedupe, scoring, held email, frequencies, switch-off). The Node loader itself has not been run yet (no Node on the dev PC) – first real run is in GitHub Actions.
 - Not on the server: newsroom pages without a feed, SEC filings (PC collector).
+
+## FIH Tracker (27 Nov 2026)
+- Port of the team's PowerShell FIH tracker (zip "FIH CLAUDE CODE": screen_quarter, fetch_assess, press_search, apply_rules, apply_overrides; deep_check, audits, Excel exports and Part 2 landscape left out).
+- `server/fih/fihengine.js` (globalThis.FIH, runs in Node and the browser): runQuarter (screen → assess industry actual-start + P4 → news → rules → decisions), applyDecisions, nameVariants, parseRss. Rulebook copy in `server/fih/RULEBOOK.md`; seeds in `server/fih/seed/`.
+- `server/fih-run.mjs` + `.github/workflows/fih.yml` (Mondays + on demand): meta `fih-<Y>-<Q>`, `fih-index`, `fih-overrides`, `fih-identity`.
+- `js/fih.js`: Explore › FIH Tracker (FIH / NOT FIH / Not sure / Excluded / All trials / Method & coverage), quarter picker, team-scope toggle, funnel, filters, detail panel, analyst decisions (meta fih-overrides, applied client-side), CSV/Excel (SheetJS from cdnjs).
+- Tested in the browser against live ClinicalTrials.gov (Q4 2026, 8 trials; CTIS and news skipped there because of CORS): established drugs NOT FIH, 4 Phase 1 FIH agreeing with the team's decisions. The Node runner itself has not run yet.
+- site-upload for Netlify must include server/fih/fihengine.js.

@@ -1,0 +1,191 @@
+{
+    "_about":  "Asset identity links and corporate groups (Rulebook s.3). Each alias is searched on ClinicalTrials.gov for earlier human studies; an earlier trial by any company in the same group counts as earlier exposure. \u0027inferred\u0027 = not officially stated; shown with an \u0027Identity inferred\u0027 flag.",
+    "aliases":  [
+                    {
+                        "asset":  "UGN-501",
+                        "otherNames":  [
+                                           "ICVB-1042"
+                                       ],
+                        "relation":  "acquired/renamed",
+                        "source":  "Rulebook s.3: UGN-501 = ICVB-1042 (UroGen acquired it from IconOVir)"
+                    },
+                    {
+                        "asset":  "MVB-101",
+                        "otherNames":  [
+                                           "CBP-1018"
+                                       ],
+                        "relation":  "in-licensed",
+                        "source":  "MultiValent launch press release (Jun-2026): in-licensed from Coherent Biopharma (audit Q3 2026)"
+                    },
+                    {
+                        "asset":  "Lacutoclax",
+                        "otherNames":  [
+                                           "LP-108"
+                                       ],
+                        "relation":  "INN of code",
+                        "source":  "Analyst workbook Q3 2026 (Lupeng)"
+                    },
+                    {
+                        "asset":  "Rocbrutinib",
+                        "otherNames":  [
+                                           "LP-168"
+                                       ],
+                        "relation":  "INN of code",
+                        "source":  "Analyst workbook Q3 2026 (Lupeng)"
+                    },
+                    {
+                        "asset":  "SVG103",
+                        "otherNames":  [
+                                           "paxalisib",
+                                           "GDC-0084"
+                                       ],
+                        "relation":  "licensed",
+                        "source":  "CT.gov record lists SVG103 with paxalisib (audit Q3 2026)"
+                    },
+                    {
+                        "asset":  "BCB-276",
+                        "otherNames":  [
+                                           "SCRI-CARB7H3"
+                                       ],
+                        "relation":  "spin-out",
+                        "inferred":  true,
+                        "source":  "BrainChild Bio press release 7-Jan-2025, \u0027to clinically advance BCB-276\u0027 from Seattle Children\u0027s BrainChild-03 (audit Q3 2026)"
+                    },
+                    {
+                        "asset":  "AZD0120",
+                        "otherNames":  [
+                                           "GC012F"
+                                       ],
+                        "relation":  "acquired",
+                        "inferred":  true,
+                        "source":  "AstraZeneca acquisition of Gracell; AZD0120 = GC012F (audit Q3 2026)"
+                    },
+                    {
+                        "asset":  "Cosiporfin",
+                        "otherNames":  [
+                                           "DVDMS",
+                                           "sinoporphyrin"
+                                       ],
+                        "relation":  "INN of code",
+                        "source":  "CT.gov record lists Cosiporfin Sodium for injection, DVDMS (audit Q3 2026)"
+                    },
+                    {
+                        "asset":  "Becotatug Vedotin",
+                        "otherNames":  [
+                                           "MRG003"
+                                       ],
+                        "relation":  "INN of code",
+                        "source":  "Lepu Biopharma (audit Q3 2026)"
+                    },
+                    {
+                        "asset":  "Ipilimumab N01",
+                        "otherNames":  [
+                                           "IBI310",
+                                           "IBI-310"
+                                       ],
+                        "relation":  "INN of code",
+                        "source":  "CT.gov records list Ipilimumab N01 with IBI-310 (audit Q3 2026)"
+                    },
+                    {
+                        "asset":  "Cadonilimab",
+                        "otherNames":  [
+                                           "AK104"
+                                       ],
+                        "relation":  "INN of code",
+                        "source":  "Akeso (audit Q3 2026)"
+                    },
+                    {
+                        "asset":  "Rusfertide",
+                        "otherNames":  [
+                                           "PTG-300"
+                                       ],
+                        "relation":  "licensed",
+                        "source":  "CT.gov records list rusfertide with PTG-300 (Protagonist; licensed to Takeda) (audit Q3 2026)"
+                    },
+                    {
+                        "asset":  "Zorifertinib",
+                        "otherNames":  [
+                                           "AZD3759"
+                                       ],
+                        "relation":  "licensed",
+                        "source":  "NCT02228369 (AstraZeneca) lists AZD3759 (audit Q3 2026)"
+                    },
+                    {
+                        "asset":  "PRTX007",
+                        "otherNames":  [
+                                           "polvitolimod",
+                                           "PRX034"
+                                       ],
+                        "relation":  "INN of code / active metabolite",
+                        "source":  "Primmune releases: PRTX007 = polvitolimod HCl, prodrug of PRX034; \u003e100 healthy volunteers in two Phase 1 studies (checked 23-Nov-2026)"
+                    },
+                    {
+                        "asset":  "Geniwa",
+                        "otherNames":  [
+                                           "alpha-lactalbumin-oleic acid",
+                                           "HAMLET"
+                                       ],
+                        "relation":  "same active entity",
+                        "inferred":  true,
+                        "source":  "CT.gov: Geniwa gel contains alpha lactalbumin-oleic acid 5%; topical HAMLET RCT, NEJM 2004 (PMID 15215482)"
+                    },
+                    {
+                        "asset":  "Tagmokitug",
+                        "otherNames":  [
+                                           "CHS-114",
+                                           "SRF114"
+                                       ],
+                        "relation":  "INN of code",
+                        "source":  "User manual Q4 2026 check: earlier trial NCT05635643 (CHS-114, Coherus, Dec-2022)"
+                    }
+                ],
+    "groups":  [
+                   {
+                       "name":  "Sichuan Biokin group",
+                       "members":  [
+                                       "Sichuan Biokin",
+                                       "Sichuan Baili",
+                                       "SystImmune",
+                                       "Baili-Bio"
+                                   ],
+                       "source":  "Rulebook s.3"
+                   },
+                   {
+                       "name":  "Hengrui group",
+                       "members":  [
+                                       "Jiangsu HengRui",
+                                       "Jiangsu Hengrui",
+                                       "Suzhou Suncadia",
+                                       "Beijing Suncadia",
+                                       "Shanghai Hengrui",
+                                       "Chengdu Suncadia",
+                                       "Atridia"
+                                   ],
+                       "source":  "Hengrui subsidiaries (audit Q3 2026)"
+                   },
+                   {
+                       "name":  "Innovent group",
+                       "members":  [
+                                       "Innovent Biologics",
+                                       "Fortvita Biologics"
+                                   ],
+                       "source":  "Fortvita is Innovent\u0027s US arm (audit Q3 2026)"
+                   },
+                   {
+                       "name":  "Astellas group",
+                       "members":  [
+                                       "Astellas",
+                                       "Ogeda"
+                                   ],
+                       "source":  "Astellas acquired Ogeda (fezolinetant) (audit Q3 2026)"
+                   },
+                   {
+                       "name":  "Ono group",
+                       "members":  [
+                                       "Ono Pharmaceutical",
+                                       "Deciphera"
+                                   ],
+                       "source":  "Ono acquired Deciphera (ripretinib) (audit Q3 2026)"
+                   }
+               ]
+}

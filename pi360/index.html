@@ -4,6 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pharma Intelligence 360°</title>
+<script>/* inside the CI Monitor dashboard: the dashboard's own tab bar is the navigation, light theme, no frame */
+var EMBED = /[?&]embed=1/.test(location.search); try { if (!EMBED) EMBED = window.parent !== window && typeof window.parent.pi360Live === "function"; } catch (e) { }
+if (EMBED) { document.documentElement.classList.add("embedded"); document.documentElement.dataset.theme = "light"; }</script>
+<style>
+.embedded body{background:var(--bg)}
+.embedded .shell{grid-template-columns:190px minmax(0,1fr)}
+.embedded .side{background:transparent;border-right:0;padding:4px 16px 24px 0}
+.embedded .brand,.embedded .mode,.embedded .menu-btn,.embedded .side a.nav i,.embedded .side .navgrp.display,.embedded .side a.nav[data-act="theme"]{display:none!important}
+.embedded .side a.nav{padding:7px 10px}
+.embedded .navgrp{padding:0 10px}
+.embedded .top{position:sticky;top:0;background:var(--bg);border-bottom:0;padding:2px 0 14px}
+.embedded .search{max-width:none}
+.embedded .search input{background:var(--surface)}
+.embedded .view{padding:4px 0 48px;max-width:none}
+@media (max-width: 860px){ .embedded .shell{display:block} .embedded .side{display:none} }
+</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
@@ -2542,6 +2558,7 @@ function render(keepScroll) {
   const y = window.scrollY; const changed = hash !== CUR; CUR = hash;
   const head = hash.split("-")[0]; const navKey = NAV_ALIAS[head] || head;
   document.querySelectorAll(".side a.nav").forEach(a => a.classList.toggle("on", a.dataset.k === navKey));
+  if (EMBED) try { window.parent.pi360Nav && window.parent.pi360Nav(navKey, hash); } catch (e) { }   // keep the dashboard's tab bar in step
   let html; try { html = viewFor(hash); } catch (e) { console.error(e); html = `<div class="warnbox">This view failed to render: ${esc(e.message)}</div>`; }
   document.getElementById("view").innerHTML = html;
   document.getElementById("side").classList.remove("open");
@@ -2550,8 +2567,10 @@ function render(keepScroll) {
 }
 function shell() {
   document.getElementById("side").innerHTML = `<div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="15" cy="15" r="4" fill="var(--accent)"/><circle cx="15" cy="3" r="2.4" fill="var(--t-as)"/><circle cx="25.4" cy="21" r="2.4" fill="var(--t-tr)"/><circle cx="4.6" cy="21" r="2.4" fill="var(--t-ind)"/></svg><div><b>Pharma Intelligence 360°</b><span>Demonstration data mode</span></div></div>` +
-    NAV.map(([g, items]) => `<div class="navgrp">${esc(g)}</div>` + items.map(([k, l]) => `<a class="nav" href="#${k}" data-k="${k}" style="--tc:${TYPE_COLOR[k]}"><i><span class="tmark"></span></i>${esc(l)}</a>`).join("")).join("") +
-    `<div class="navgrp">Display</div><a class="nav" href="#" data-act="theme"><i>${ICON.dot}</i><span id="themelbl">Theme: system</span></a>`;
+    // inside the dashboard: only sections with live data, no technical pages and no theme switch (the dashboard sets the look)
+    (EMBED ? NAV.filter(([g]) => g !== "Platform").map(([g, items]) => [g, items.filter(([k]) => !["early", "patents", "financials"].includes(k))]) : NAV)
+      .map(([g, items]) => `<div class="navgrp">${esc(g)}</div>` + items.map(([k, l]) => `<a class="nav" href="#${k}" data-k="${k}" style="--tc:${TYPE_COLOR[k]}"><i><span class="tmark"></span></i>${esc(l)}</a>`).join("")).join("") +
+    (EMBED ? "" : `<div class="navgrp">Display</div><a class="nav" href="#" data-act="theme"><i>${ICON.dot}</i><span id="themelbl">Theme: system</span></a>`);
 }
 
 // ---------- events ----------
@@ -2627,7 +2646,7 @@ document.addEventListener("keydown", e => {
 
 // ---------- start ----------
 (function start() {
-  try { const t = localStorage.getItem("pi360.theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) { }
+  try { const t = localStorage.getItem("pi360.theme"); if (t && !EMBED) document.documentElement.dataset.theme = t; } catch (e) { }
   applyVerif(); shell();
   try { const t = localStorage.getItem("pi360.theme"); if (t) document.getElementById("themelbl").textContent = "Theme: " + t; } catch (e) { }
   window.addEventListener("hashchange", () => { const g = document.getElementById("gsearch"); if (g && document.activeElement !== g) g.value = ""; closeSugg(); render(false); });

@@ -15,6 +15,7 @@ const ICON = {
   config: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/><path d="M12 12l6.4-6.4"/></svg>',   /* Monitoring Setup: radar */
   settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   reports: '<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 17v-3M12 17v-6M16 17v-2"/></svg>',
+  fih: '<svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 4v6M14 7h6"/></svg>',
   pi360: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
   more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
   collapse: '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',
@@ -26,7 +27,8 @@ const NAV = [
   { k: "dash", label: "Dashboard", tabs: [["main", "Dashboard", () => pDashboard()]] },
   { k: "news", label: "News & Alerts", tabs: [["latest", "Latest News", () => rNews()], ["alerts", "Alert History", () => pAlertHistory()], ["saved", "Saved articles", () => pSaved()], ["search", "Search results", () => pSearch(), true]] },
   { k: "reports", label: "Reports & Analytics", tabs: [["reports", "Reports", () => rReports()], ["trends", "Trends", () => pTrends()]] },
-  { k: "pi360", label: "Intelligence 360°", tabs: [["main", "Intelligence 360°", () => pPi360()]] },
+  { k: "pi360", label: "Intelligence 360°", tabs: [["main", "Intelligence 360°", () => pPi360("main")]] },
+  { k: "fih", label: "FIH Tracker", tabs: [["fih", "FIH", () => pFih("fih")], ["notfih", "NOT FIH", () => pFih("notfih")], ["notsure", "Not sure", () => pFih("notsure")], ["excluded", "Excluded", () => pFih("excluded")], ["all", "All trials", () => pFih("all")], ["method", "Method & coverage", () => pFih("method")]] },
   { k: "config", label: "Monitoring Setup", tabs: [["profiles", "Profiles", cfgTab("profiles")], ["import", "Import", cfgTab("import"), true]] }
 ];
 const MORE = { k: "settings", label: "Settings", tabs: [["general", "General", () => pAppSettings()], ["summary", "Summary", adminOnlyPage(() => pSummaryFormats())], ["rules", "Alert rules", adminOnlyPage(() => pRules())], ["check", "Scoring check", () => pScoreCheck()], ["people", "People", () => pPeople()], ["data", "Data", () => wrapSettings("Data", "Backup, restore or clear the data stored on this PC.", sData)]] };
@@ -55,8 +57,8 @@ function renderShell(route) {
   // sidebar as in Intelligence 360°: brand, then the sections in two groups, settings at the foot
   $("#nav").innerHTML = `<div class="nbrand"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="lbl"><b>Pharma CI Monitor</b><small>Competitive intelligence</small></span></div>
     <div class="navlist"><div class="navgrp lbl">Monitor</div>${NAV.filter(n => ["dash", "news", "reports"].includes(n.k)).map(navBtn).join("")}
-      <div class="navgrp lbl">Explore</div>${NAV.filter(n => n.k === "pi360").map(navBtn).join("")}
-      <div class="navgrp lbl">Set up</div>${NAV.filter(n => !["dash", "news", "reports", "pi360"].includes(n.k)).map(navBtn).join("")}</div>
+      <div class="navgrp lbl">Explore</div>${NAV.filter(n => ["pi360", "fih"].includes(n.k)).map(navBtn).join("")}
+      <div class="navgrp lbl">Set up</div>${NAV.filter(n => !["dash", "news", "reports", "pi360", "fih"].includes(n.k)).map(navBtn).join("")}</div>
     <div class="navfoot"><button class="nb ${route.sec === "settings" ? "active" : ""}" data-go="settings/general" title="Settings">${ICON.settings}<span class="lbl">Settings</span></button>
     <button class="nb" id="collapseBtn" title="${collapsed ? "Expand sidebar" : "Collapse sidebar"}">${collapsed ? ICON.expand : ICON.collapse}<span class="lbl">Collapse</span></button></div>`;
   const sec = ALL_SECTIONS.find(s => s.k === route.sec), shown = sec.tabs.filter(t => !t[3]);
@@ -169,12 +171,34 @@ function pi360Hash() {
   const a = S.profiles.flatMap(p => p.assets || []).find(a => [a.name, a.generic, a.brand, ...(a.codes || []), ...(a.aliases || [])].some(x => x && String(x).toLowerCase() === n));
   return a ? "#asset-" + slug(a.name) : "";   // a drug that is not on a watchlist has no page there: open the overview
 }
-function pPi360() {
-  const at = (window.CI_COLLECTED || {}).generatedAt;
-  $("#main").innerHTML = `<div class="flex" style="margin-bottom:8px"><h2 style="margin:0">Intelligence 360°</h2><span class="pill v-ok">Live data</span>
-      <span class="small muted">Built from your profiles, collected news, ClinicalTrials.gov records and FDA labels each time this tab opens${at ? ` · last collection ${esc(fmtIST(at))}` : ""}. Fields the monitor does not hold are shown as not disclosed.</span></div>
-    <iframe src="pi360/index.html?v=20261125q${pi360Hash()}" title="Intelligence 360°" style="width:100%;height:calc(100vh - 150px);min-height:560px;border:1px solid var(--line,#e6e8ec);border-radius:10px;background:#fff"></iframe>`;
+/* Intelligence 360° sections as the dashboard's own tabs (same look as every other section, no frame or box).
+   [dashboard tab key, label, section in pi360/index.html]; sections with no live source (patents, financials,
+   early-stage samples) and the technical pages (data operations, architecture) are left out. */
+const PI_TABS = [["main", "Overview", "dashboard"], ["companies", "Companies"], ["assets", "Drugs"], ["trials", "Trials"], ["tas", "Therapy areas"], ["modalities", "Modalities"],
+  ["evidence", "Evidence"], ["regulatory", "Regulatory"], ["news", "News"], ["deals", "Deals"], ["graph", "Graph"], ["assistant", "Assistant"], ["reports", "Reports"]];
+function pPi360(key = "main") {
+  const sect = (PI_TABS.find(t => t[0] === key) || PI_TABS[0]), target = pi360Hash() || "#" + (sect[2] || sect[0]);
+  const fr = $("#pi360frame");
+  if (fr && fr.contentWindow) {   // already open: just switch its section, no reload
+    try { if (fr.contentWindow.location.hash !== target) fr.contentWindow.location.hash = target.slice(1); } catch (e) { }
+    return sizePi360();
+  }
+  $("#main").innerHTML = `<iframe id="pi360frame" src="pi360/index.html?v=20261127b&embed=1${target}" title="Intelligence 360°" style="display:block;width:100%;border:0;background:transparent"></iframe>`;
+  sizePi360();
 }
+/* the page fills the space under the tab bar; it scrolls inside, so the dashboard page itself does not */
+function sizePi360() {
+  const fr = $("#pi360frame"); if (!fr) return;
+  const pad = parseFloat(getComputedStyle($("#main")).paddingBottom) || 0;
+  fr.style.height = Math.max(480, window.innerHeight - fr.getBoundingClientRect().top - pad - 4) + "px";
+}
+window.addEventListener("resize", () => sizePi360());
+/* called by the 360° page when its section changes (a link inside it): highlight the matching tab */
+window.pi360Nav = navKey => {
+  const t = PI_TABS.find(x => (x[2] || x[0]) === navKey); if (!t) return;
+  const r = parseRoute(); if (r.sec !== "pi360" || r.tab === t[0]) return;
+  history.replaceState(null, "", `#/pi360/${t[0]}`); renderShell(parseRoute());
+};
 function pTrends() {
   const months = [...Array(12)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 11 + i); return d.toISOString().slice(0, 7); });
   const evs = [...new Map(applyFilters(scopeEvents(), { ignore: ["date"] }).map(e => [e.id, e])).values()];
