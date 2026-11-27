@@ -323,3 +323,35 @@ tr.sel td{background:var(--accent-soft)}
 .cti-scope{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 12px}
 .cti-clar .btn{margin:0}
 @media (max-width:900px){.cti-entry,.cti-grid2,.cti-ex-wrap,.cti-board{grid-template-columns:1fr}.cti-grid{grid-template-columns:1fr}}
+/* FIH Tracker – views from the team's original tool */
+.fihdt{display:inline-flex;flex-direction:column;white-space:nowrap}
+.fihty{font-size:10.5px;color:#1E7B3A}.fihty.e{color:#B54708}
+.fihflag.fihovr{background:#FFF4CC;color:#7A5A00}
+.fihflag.fihlikely{background:#E8F0FA;color:#1f5fa8;margin-left:4px}
+.fihw{min-width:120px;max-width:220px}
+.fihrem{min-width:260px;max-width:420px}
+.fihtable td{font-size:12.5px}
+.fihtable tr[data-fih]:focus,.fihtable tr[data-land]:focus{outline:2px solid var(--blue);outline-offset:-2px}
+.fihtable tr[data-land]{cursor:pointer}.fihtable tr[data-land]:hover td{background:#F6F8FB}
+.fihrev{background:#FFF59D!important}
+.fihsteps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0;font-size:12px;color:var(--muted)}
+.fihsteps .fstep{background:#F4F6F9;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--text)}
+.fihcrit{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:6px}
+.fihcrit fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:0;display:grid;gap:2px;max-height:180px;overflow:auto}
+.fihcrit legend{font-size:12px;font-weight:600;color:var(--navy);padding:0 4px}
+.fihmenu{position:relative}.fihmenu>summary{list-style:none}.fihmenu>summary::-webkit-details-marker{display:none}
+.fihmenu-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(15,42,74,.16);padding:6px;display:grid;gap:2px;min-width:280px}
+.fihmenu-pop .btn{justify-content:flex-start;text-align:left;width:100%}
+.fihok{color:#1E7B3A}.fihgap{color:#B42318}
+.fihdtiles{grid-template-columns:repeat(6,minmax(0,1fr))}.fihdtiles .stile{cursor:default}
+.fihdtiles .sd .up{color:#1b6fd1;font-weight:600}.fihdtiles .sd .down{color:#5d6b80;font-weight:600}
+.fihlegend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:8px}.fihlegend span{display:inline-flex;align-items:center;gap:6px}
+.fihsw{display:inline-block;width:12px;height:12px;border-radius:3px}
+.fihsw.s1,.fihseg.s1{background:#2E9E5B}.fihsw.s2,.fihseg.s2{background:#D9534F}.fihsw.s3,.fihseg.s3{background:#A0AEC0}.fihsw.s4,.fihseg.s4{background:#F0A030}
+.fihqbars{display:grid;gap:6px}.fihqrow{display:grid;grid-template-columns:110px 1fr 110px;gap:10px;align-items:center;font-size:12.5px}
+.fihqtrack{display:flex;height:16px;background:#F4F6F9;border-radius:4px;overflow:hidden}.fihseg{display:block;height:100%}
+.fihpair{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.fihrbars{display:grid;gap:4px;margin-top:4px}.fihrrow{display:grid;grid-template-columns:minmax(90px,180px) 1fr 32px;gap:8px;align-items:center;font-size:12px}
+.fihrk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fihrtrack{height:10px;background:#F4F6F9;border-radius:3px}.fihrbar{display:block;height:100%;background:#2E9E5B;border-radius:3px}.fihrv{text-align:right}
+.fihalist{margin:4px 0 0 18px;padding:0;columns:1}
+@media (max-width:900px){ .fihdtiles{grid-template-columns:repeat(2,minmax(0,1fr))} .fihpair{grid-template-columns:1fr} .fihqrow{grid-template-columns:80px 1fr 80px} }

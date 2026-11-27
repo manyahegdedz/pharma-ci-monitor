@@ -488,8 +488,8 @@ function readTemplateFields(text) {
 }
 function pSummaryFormats() {
   const set = cardSet(), custom = !!S.sumSettings;
-  const sample = (S.alerts || []).map(a => S.events.find(e => e.id === a.eventId && e.profileId === a.profileId)).filter(Boolean).slice(0, 3);
-  const prev = sample.length ? sample : (S.events || []).filter(e => e.relevance === "Relevant" && e.band === "High").slice(0, 3);
+  const sample = (S.alerts || []).map(a => S.events.find(e => e.id === a.eventId && e.profileId === a.profileId)).filter(Boolean).slice(0, 1);
+  const prev = sample.length ? sample : (S.events || []).filter(e => e.relevance === "Relevant" && e.band === "High").slice(0, 1);
   const diff = custom ? Object.entries(CARD_DEFAULT).filter(([k, v]) => JSON.stringify(set[k]) !== JSON.stringify(v)).map(([k]) => k) : [];
   const opt = (k, val, l) => `<button class="${set[k] === val ? "on" : ""}" data-sset="${k}|${val}">${l}</button>`;
   const lab = t => `<div class="glabel">${t}</div>`;
@@ -510,7 +510,7 @@ function pSummaryFormats() {
       ${lab("Email format")}<label class="small wchk"><input type="checkbox" id="sSame" ${set.emailSame ? "checked" : ""}> Same format in High alert emails as in the dashboard</label>${set.emailSame ? "" : `<select class="in sm" id="sEmailFmt">${[["card", "Card"], ["bullets", "Bullets"], ["paragraph", "One paragraph"]].map(([v, l]) => `<option value="${v}" ${set.emailFormat === v ? "selected" : ""}>Emails: ${l}</option>`).join("")}</select>`}
       ${lab("My instructions")}<textarea class="in" id="sInstr" maxlength="2000" placeholder="e.g. Lead with the number that matters. Always name the comparator arm." style="width:100%;min-height:76px">${esc(set.instructions)}</textarea>
         <div class="small muted">Kept with your settings (up to 2,000 characters). Summaries are built by rules from the source text, so free-text instructions are not applied automatically – use the options above or upload a template. The fact rules always apply.</div>
-      <div class="gbtns"><label class="btn" for="sTpl" style="cursor:pointer">Upload template</label><button class="btn gbtn-sel" id="sPrevBtn">Preview on last 3</button></div>
+      <div class="gbtns"><label class="btn" for="sTpl" style="cursor:pointer">Upload template</label><button class="btn gbtn-sel" id="sPrevBtn">Preview on latest</button></div>
       <input type="file" id="sTpl" accept=".md,.txt" style="display:none"><div class="small muted" style="margin-top:6px">${set.templateName ? `Using “${esc(set.templateName)}”. ` : ""}A template is a .md or .txt file; its headings or [bracketed placeholders] become the fields, in that order.</div><div id="sTplOut"></div>
       <div class="flex" style="margin-top:14px"><button class="btn primary" id="sSave">Save</button><span id="sMsg" class="small"></span></div>
     </div>
