@@ -248,17 +248,10 @@ function hubDealSummary(ids, deals) {
 /* =============== page router =============== */
 async function hubPage(tab) {
   ctiKillCharts(); $("#main").innerHTML = `<div class="small muted">Loading…</div>`;
-  const ds = await ctiData(), st = hubS();
-  if (!ds) {
-    const inds = [...new Set((S.profiles || []).filter(p => !p.archived).flatMap(p => (p.indications || []).map(i => String(i.name).replace(/\s*\(.*\)$/, ""))))].slice(0, 8);
-    $("#main").innerHTML = `<h2>Company Hub</h2><p class="lead">Company-level intelligence – pipeline, competitor benchmarking, threats and opportunities, deals – built from ClinicalTrials.gov and the monitor's own news.</p>
-      <div class="card"><h3 style="margin-top:0">Load a ClinicalTrials.gov dataset first</h3><p class="small muted">The hub reads company pipelines from the Trials Intelligence dataset. For your watchlist, load every interventional trial (any status) for its indications${inds.length ? ": " + esc(inds.join(", ")) : ""}.</p>
-      <div class="flex" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="hubLoad" ${inds.length ? "" : "disabled"}>Load trials for my watchlist indications</button><a class="btn" href="#/cti/data">Choose another dataset…</a></div><div id="ctiProg" class="small" style="margin-top:8px"></div></div>`;
-    const b = $("#hubLoad"); if (b) b.onclick = () => ctiRunLoad({ cond: inds.map(i => `"${i}"`).join(" OR "), studyType: "INTERVENTIONAL", statuses: [], phases: [], max: 15000 }, $("#ctiProg"), () => hubPage(tab));
-    return;
-  }
+  const ds = await ctiReady("Company Hub"), st = hubS();   // same automatic watchlist data as Trials Intelligence
+  if (!ds) return;
   const d = hubBuild(ds);
-  if (!d.developers.length) { $("#main").innerHTML = `<h2>Company Hub</h2>${ctiDatasetBar(ds)}<div class="card">No industry-sponsored drug programmes in this dataset. Load a broader scope in Trials Intelligence › Data & Methodology.</div>`; return; }
+  if (!d.developers.length) { $("#main").innerHTML = `<h2>Company Hub</h2>${ctiDatasetBar(ds)}<div class="card">No industry-sponsored drug programmes in ClinicalTrials.gov for your watchlist indications.</div>`; return; }
   if (!st.pid || !d.developers.includes(st.pid)) st.pid = d.watchCos[0] || hubRankDevs(d)[0];
   const fn = { overview: hubOverview, bench: hubBench, radar: hubRadarPage, deals: hubDeals, report: hubReport }[tab] || hubOverview;
   return fn(d, ds, st);
@@ -284,7 +277,7 @@ async function hubOverview(d, ds, st) {
   const max = Math.max(1, ...rows.map(r => r.score)); rows.forEach(r => r.signal = r.score >= max * .66 ? "Strong" : r.score >= max * .33 ? "Moderate" : "Limited");
   const byInd = new Map(); act.forEach(a => (byInd.get(a.indication) || byInd.set(a.indication, []).get(a.indication)).push(a));
   const indRows = [...byInd.entries()].map(([ind, arr]) => ({ ind, ta: arr[0].ta, lead: arr.reduce((m, a) => hubPi(a.phase) > hubPi(m.phase) ? a : m), n: arr.length, arr })).sort((a, b) => hubPi(b.lead.phase) - hubPi(a.lead.phase) || b.n - a.n);
-  $("#main").innerHTML = `<h2>Company Hub</h2><p class="lead">One company's pipeline, activity and deals, from ClinicalTrials.gov and the monitor's news. Pick any industry sponsor in the loaded dataset.</p>${ctiDatasetBar(ds)}
+  $("#main").innerHTML = `<h2>Company Hub</h2><p class="lead">One company's pipeline, activity and deals, from ClinicalTrials.gov and the monitor's news. Pick any industry sponsor with trials in your watchlist indications.</p>${ctiDatasetBar(ds)}
     <div class="card"><div class="flex" style="gap:10px;flex-wrap:wrap;align-items:flex-end">${hubPicker(d, st)}</div></div>
     <div class="sctiles cti-kpis" style="margin-top:12px">${[["Active programmes", act.length], ["Phase 3 or later", late.length], ["Indications", byInd.size], ["Therapeutic areas", rows.length], ["Developments (period)", devs.length], ["Deals (period)", deals.length]].map(([l, v]) => `<div class="stile"><div class="sv">${ctiFmt(v)}</div><div class="sl">${l}</div></div>`).join("")}</div>
     <div class="cti-grid2"><div class="card"><h3 class="cti-h">Pipeline by indication</h3><p class="small muted" style="margin:0 0 8px">A programme = one drug in one indication (MeSH term); phase = the highest phase among its trials that were not terminated or withdrawn.</p>

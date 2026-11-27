@@ -26,7 +26,26 @@ async function ctiData() {
   return st.ds;
 }
 const ctiCtx = () => ({ mapping: ctiS().meta ? ctiS().meta.map : {}, applyMapping: ctiS().applyMapping });
-const ctiDefaultScope = () => ({ cond: "cancer", studyType: "INTERVENTIONAL", statuses: ["RECRUITING"], phases: [], max: 10000 });
+/* The data is chosen automatically – never a sample: every interventional ClinicalTrials.gov study (any status, any phase, no cap) for the
+   indications on the monitoring watchlists. It is cached in this browser and refreshed from CT.gov when older than a day. */
+const CTI_REFRESH_H = 24;
+function ctiWatchInds() { return [...new Set((S.profiles || []).filter(p => !p.archived && !p.draft).flatMap(p => (p.indications || []).map(i => String(i.name || "").replace(/\s*\(.*\)$/, "").trim())).filter(Boolean))].sort(); }
+function ctiAutoScope() { const inds = ctiWatchInds(); return inds.length ? { cond: inds.map(i => `"${i}"`).join(" OR "), studyType: "INTERVENTIONAL", statuses: [], phases: [], max: 100000, inds } : null; }
+let CTI_LOADING = null, CTI_PROG = null;
+function ctiAutoLoad(sc, prog) { if (prog) CTI_PROG = prog; if (!CTI_LOADING) CTI_LOADING = ctiRunLoad(sc).finally(() => { CTI_LOADING = null; }); return CTI_LOADING; }
+/* Returns the data for the current watchlist, loading or refreshing it automatically; shows progress while the first load runs. */
+async function ctiReady(title) {
+  const ds = await ctiData(), sc = ctiAutoScope();
+  if (!sc) { $("#main").innerHTML = `<h2>${esc(title)}</h2><div class="card"><b>No indications on the watchlist yet.</b><p class="small muted" style="margin:6px 0 0">This section analyses every ClinicalTrials.gov trial for the indications in your monitoring profiles. Add indications in Monitoring Setup and the data loads automatically.</p></div>`; return null; }
+  const key = CTI.scopeKey(sc);
+  if (ds && ds.key === key) {
+    if (Date.now() - new Date(ds.loadedAt) > CTI_REFRESH_H * 3600000) ctiAutoLoad(sc, null).then(ok => { if (ok && /^#\/(cti|hub)\//.test(location.hash)) render(); });
+    return ds;
+  }
+  $("#main").innerHTML = `<h2>${esc(title)}</h2><div class="card"><b>Loading ClinicalTrials.gov data for your watchlist indications</b><p class="small muted" style="margin:6px 0">${esc(sc.inds.join(", "))} – every interventional study, any status. The first load takes a minute or two; after that it opens at once and refreshes itself daily.</p><div id="ctiProg" class="small"></div></div>`;
+  const ok = await ctiAutoLoad(sc, $("#ctiProg"));
+  return ok ? ctiS().ds : null;
+}
 
 /* ---------- charts (Chart.js, loaded when first needed) and map (Leaflet) ---------- */
 async function ctiLib(kind) {
@@ -67,29 +86,25 @@ async function ctiMap(el, sites, valueOf) {
 function ctiDatasetBar(ds) {
   if (!ds) return "";
   return `<div class="cti-dsbar small"><span><b>Dataset:</b> ${esc(ds.label)} · ${ctiFmt(ds.trials.length)} trials · ${ctiFmt(ds.sites.length)} site records</span>
-    <span class="muted">ClinicalTrials.gov, loaded ${esc(fmtIST(ds.loadedAt))}${ds.truncated ? ` · <span class="scwarn" title="Narrow the scope in Data & Methodology to analyse every matching study">first ${ctiFmt(ds.trials.length)} of ${ctiFmt(ds.totalAvailable)} matching studies</span>` : ""}</span>
-    <a href="#/cti/data">Change dataset</a></div>`;
+    <span class="muted">ClinicalTrials.gov, loaded ${esc(fmtIST(ds.loadedAt))}${ds.truncated ? ` · <span class="scwarn" title="ClinicalTrials.gov did not return every matching study; it is tried again at the next refresh">only ${ctiFmt(ds.trials.length)} of ${ctiFmt(ds.totalAvailable)} matching studies</span>` : ""}</span>
+    <a href="#/cti/data">About the data</a></div>`;
 }
-function ctiEmpty(msg) {
-  return `<div class="card cti-empty"><h3 style="margin-top:0">No ClinicalTrials.gov data loaded yet</h3><p class="small muted">${msg || "Trials Intelligence works on a dataset you choose – for example all recruiting interventional cancer trials, or every NSCLC trial. Nothing is pre-filled or estimated: every number comes from the records loaded here."}</p>
-    <div class="flex" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="ctiQuick">Load recruiting interventional cancer trials</button><a class="btn" href="#/cti/data">Choose another dataset…</a></div><div id="ctiProg" class="small" style="margin-top:8px"></div></div>`;
-}
-async function ctiRunLoad(scope, progEl, after) {
-  const st = ctiS(); const prog = progEl || { set innerHTML(v) { } };
-  prog.innerHTML = "Connecting to ClinicalTrials.gov…";
+async function ctiRunLoad(scope) {
+  const st = ctiS(), out = h => { if (CTI_PROG && CTI_PROG.isConnected) CTI_PROG.innerHTML = h; };
+  out("Connecting to ClinicalTrials.gov…");
   try {
-    const ds = await CTI.load(scope, (n, total) => { prog.innerHTML = `<div class="cti-progress"><i style="width:${total ? Math.min(100, 100 * n / Math.min(total, scope.max || total)) : 10}%"></i></div>Loaded ${ctiFmt(n)}${total != null ? ` of ${ctiFmt(Math.min(total, scope.max || total))}` : ""} studies…`; });
-    if (!ds.trials.length) { prog.innerHTML = `<span class="scwarn">No studies matched this scope${ds.errors.length ? " (" + esc(ds.errors[0]) + ")" : ""}.</span>`; return; }
+    const ds = await CTI.load(scope, (n, total) => { out( `<div class="cti-progress"><i style="width:${total ? Math.min(100, 100 * n / Math.min(total, scope.max || total)) : 10}%"></i></div>Loaded ${ctiFmt(n)}${total != null ? ` of ${ctiFmt(Math.min(total, scope.max || total))}` : ""} studies…`); });
+    if (!ds.trials.length) { out(`<span class="scwarn">ClinicalTrials.gov returned no studies for these indications${ds.errors.length ? " (" + esc(ds.errors[0]) + ")" : ""}. It will be tried again next time this page opens.</span>`); return false; }
+    if (scope.inds) ds.label = `Watchlist indications: ${scope.inds.join(", ")} – all interventional studies, any status`;
     // change history against the previous load of the same scope
     let prev = null; try { prev = await ctiIdb.get("snap:" + ds.key); } catch { }
     const ch = CTI.diff(prev, ds); st.changes = [...ch, ...(st.changes || [])].slice(0, 5000);
     try { await ctiIdb.set("snap:" + ds.key, CTI.snapshotOf(ds)); await ctiIdb.set("dataset", ds); await ctiIdb.set("changes", st.changes); } catch (e) { console.warn("cache", e); }
-    st.ds = ds; st.f = {}; st.page = 0;
-    prog.innerHTML = `<span class="pill v-ok">Loaded</span> ${ctiFmt(ds.trials.length)} trials, ${ctiFmt(ds.sites.length)} site records${ch.length ? `, ${ch.length} change(s) since the last load` : ""}.`;
-    after && after();
-  } catch (e) { prog.innerHTML = `<span class="pill v-bad">Not loaded</span> ${esc(e.message)}`; }
+    if (!st.ds || st.ds.key !== ds.key) { st.f = {}; st.page = 0; } st.ds = ds; S.hubCache = null;
+    out(`<span class="pill v-ok">Loaded</span> ${ctiFmt(ds.trials.length)} trials, ${ctiFmt(ds.sites.length)} site records.`);
+    return true;
+  } catch (e) { out(`<span class="pill v-bad">Not loaded</span> ClinicalTrials.gov could not be reached (${esc(e.message)}). It will be tried again next time this page opens.`); return false; }
 }
-function ctiBindEmpty(after) { const b = $("#ctiQuick"); if (b) b.onclick = () => ctiRunLoad(ctiDefaultScope(), $("#ctiProg"), after); }
 function ctiExport(rows, name, kind) {
   const head = Object.keys(rows[0] || { "No rows": "" });
   if (kind === "csv" || !window.XLSX) {
@@ -107,7 +122,8 @@ const ctiLink = n => `<a href="https://clinicaltrials.gov/study/${esc(n)}" targe
 async function ctiPage(tab) {
   ctiKillCharts();
   $("#main").innerHTML = `<div class="small muted">Loading…</div>`;
-  const ds = await ctiData();
+  const ds = await ctiReady({ overview: "Trials Intelligence", ask: "Ask", explorer: "Trial Explorer", sites: "Site Intelligence", companies: "Company Intelligence", builder: "Dashboard Builder", saved: "Saved Analyses", data: "Data & Methodology" }[tab] || "Trials Intelligence");
+  if (!ds) return;
   const fn = { overview: ctiOverview, ask: ctiAsk, explorer: ctiExplorer, sites: ctiSites, companies: ctiCompanies, builder: ctiBuilder, saved: ctiSaved, data: ctiDataPage }[tab] || ctiOverview;
   return fn(ds);
 }
@@ -115,7 +131,7 @@ async function ctiPage(tab) {
 /* =============== 1. Overview =============== */
 async function ctiOverview(ds) {
   const st = ctiS();
-  $("#main").innerHTML = `<h2>Trials Intelligence</h2><p class="lead">ClinicalTrials.gov analytics: ask a question in plain words, or explore and build your own dashboard. Every number comes from the loaded CT.gov records.</p>
+  $("#main").innerHTML = `<h2>Trials Intelligence</h2><p class="lead">ClinicalTrials.gov analytics: ask a question in plain words, or explore and build your own dashboard. Every number comes from ClinicalTrials.gov records for your watchlist indications.</p>
     <div class="cti-entry">
       <div class="card cti-askcard"><h3>Ask a question</h3><div class="flex" style="gap:8px"><input class="in" id="ctiOvQ" placeholder="e.g. Which companies have the most recruiting breast cancer trials?" style="flex:1"><button class="btn primary" id="ctiOvGo">Ask</button></div>
         <div class="cti-ex small">${["How many Phase 3 trials are recruiting for NSCLC?", "Rank companies by planned enrollment in each disease area", "Which hospitals in the United States have the most recruiting trials?"].map(q => `<button class="chipbtn" data-ovq="${esc(q)}">${esc(q)}</button>`).join("")}</div></div>
@@ -126,7 +142,6 @@ async function ctiOverview(ds) {
   $("#ctiOvGo").onclick = () => $("#ctiOvQ").value.trim() && go($("#ctiOvQ").value.trim());
   $("#ctiOvQ").onkeydown = e => { if (e.key === "Enter" && e.target.value.trim()) go(e.target.value.trim()); };
   $$("[data-ovq]").forEach(b => b.onclick = () => go(b.dataset.ovq));
-  if (!ds) { $("#ctiOvBody").innerHTML = ctiEmpty(); ctiBindEmpty(() => ctiPage("overview")); return; }
   const f = st.ovf = st.ovf || { q: "", from: "", to: "" };
   const set = CTI.apply(ds, { title: f.q, startFrom: f.from, startTo: f.to });
   const k = CTI.kpis(set), ctx = ctiCtx();
@@ -233,7 +248,6 @@ async function ctiAsk(ds) {
       <div class="cti-ex small">${["Which pharmaceutical companies have the highest planned patient enrollment in oncology trials?", "Rank companies by planned enrollment in each disease area", "Which hospitals in the United States have the highest number of recruiting trials?", "How many Phase 3 trials are currently recruiting for NSCLC?", "Compare BMS and Boehringer Ingelheim clinical-trial activity", "Which companies are conducting the most pancreatic cancer trials?", "Which countries have the highest number of active clinical-trial sites?", "Identify trials that recently changed from not recruiting to recruiting"].map(q => `<button class="chipbtn" data-ex="${esc(q)}">${esc(q)}</button>`).join("")}</div>
       ${(st.questions || []).length ? `<div class="small muted" style="margin-top:8px">Recent: ${st.questions.slice(0, 6).map(q => `<a href="#" data-rq="${esc(q)}">${esc(q.length > 60 ? q.slice(0, 58) + "…" : q)}</a>`).join(" · ")}</div>` : ""}</div>
     ${ds ? ctiDatasetBar(ds) : ""}<div id="ctiAns"></div>`;
-  if (!ds) { $("#ctiAns").innerHTML = ctiEmpty("Load a ClinicalTrials.gov dataset first; questions are answered from it."); ctiBindEmpty(() => ctiPage("ask")); }
   const run = async q => { if (!q) return; $("#ctiQ").value = q; st.questions = ctiU([q, ...(st.questions || [])]).slice(0, 20); try { await ctiIdb.set("questions", st.questions); } catch { } if (ds) ctiAnswer(ds, q); };
   $("#ctiGo").onclick = () => run($("#ctiQ").value.trim()); $("#ctiQ").onkeydown = e => { if (e.key === "Enter") run(e.target.value.trim()); };
   $("#ctiClear").onclick = () => { $("#ctiQ").value = ""; $("#ctiAns").innerHTML = ""; ctiKillCharts(); };
@@ -253,8 +267,7 @@ async function ctiAnswer(ds, q, override) {
   const set = CTI.apply(ds, p.f), mDef = CTI.METRICS[p.metric], limits = [...p.notes];
   limits.push(`Dataset: ${ds.label}${ds.truncated ? ` – only the first ${ctiFmt(ds.trials.length)} of ${ctiFmt(ds.totalAvailable)} matching studies are loaded, so rankings reflect that sample; narrow the scope in Data & Methodology for complete counts.` : "."}`);
   if (!set.trials.length) {
-    box.innerHTML = `<div class="card"><b>No trials in the loaded dataset match this question.</b><p class="small" style="margin:6px 0">Filters applied: ${esc(ctiDescribe(p.f, p))}.</p>${p.condLabel ? `<button class="btn sm" id="ctiLoadQ">Load ${esc(p.condLabel)} trials from ClinicalTrials.gov</button><div id="ctiProg" class="small"></div>` : ""}</div>`;
-    const lb = $("#ctiLoadQ"); if (lb) lb.onclick = () => ctiRunLoad({ cond: p.condLabel, studyType: "INTERVENTIONAL", statuses: [], phases: [], max: 10000 }, $("#ctiProg"), () => ctiPage("ask").then(() => ctiAnswer(ctiS().ds, q)));
+    box.innerHTML = `<div class="card"><b>No trials match this question.</b><p class="small" style="margin:6px 0">Filters applied: ${esc(ctiDescribe(p.f, p))}.</p><p class="small muted" style="margin:0">The data covers every interventional ClinicalTrials.gov study for your watchlist indications (${esc(ctiWatchInds().join(", "))}). To include another indication, add it to a monitoring profile – the data then updates automatically.</p></div>`;
     return;
   }
   let html = "", chart = null, table = [], ncts = [], direct = "", findings = [];
@@ -262,8 +275,8 @@ async function ctiAnswer(ds, q, override) {
   if (p.metric === "enrollment" || p.metric === "planned") limits.push(CTI.METHOD[p.metric], CTI.METHOD.enrollment);
   if (p.intent === "changes") {
     const ch = (ctiS().changes || []).filter(c => c.field === "Overall status" && c.now === "RECRUITING" && /NOT_YET_RECRUITING|ACTIVE_NOT_RECRUITING|ENROLLING_BY_INVITATION|SUSPENDED|WITHDRAWN/.test(c.prev));
-    if (!ch.length) { box.innerHTML = `<div class="card"><b>No status changes recorded yet.</b><p class="small" style="margin:6px 0 0">Changes are detected by comparing each new load of the same dataset with the previous one (Data & Methodology › Refresh). ClinicalTrials.gov's API does not provide past statuses in the study record, so the first load has nothing to compare with.</p></div>`; return; }
-    direct = `${ch.length} trial${ch.length === 1 ? "" : "s"} changed to Recruiting since an earlier load of this dataset.`; table = ch.map(c => ({ "NCT ID": c.nct, Title: c.title, From: ctiNice(c.prev), To: ctiNice(c.now), "Detected": c.detected, Link: c.source })); ncts = ch.map(c => c.nct);
+    if (!ch.length) { box.innerHTML = `<div class="card"><b>No status changes recorded yet.</b><p class="small" style="margin:6px 0 0">Changes are detected by comparing each daily automatic refresh with the previous one. ClinicalTrials.gov's API does not provide past statuses in the study record, so changes appear from the next refresh onwards.</p></div>`; return; }
+    direct = `${ch.length} trial${ch.length === 1 ? "" : "s"} changed to Recruiting since an earlier refresh.`; table = ch.map(c => ({ "NCT ID": c.nct, Title: c.title, From: ctiNice(c.prev), To: ctiNice(c.now), "Detected": c.detected, Link: c.source })); ncts = ch.map(c => c.nct);
     html = `<table class="qtable">${table.slice(0, 200).map(r => `<tr><td>${ctiLink(r["NCT ID"])}</td><td>${esc(r.Title)}</td><td>${esc(r.From)} → ${esc(r.To)}</td><td class="nowrap">${esc(r.Detected)}</td></tr>`).join("")}</table>`;
   } else if (p.intent === "compare") {
     const rows = p.companies.slice(0, 4).map(c => { const sub = CTI.apply(ds, { ...p.f, sponsor: c.sponsors }); const k = CTI.kpis(sub); const ag = CTI.aggregate(sub, "phase", ctx); const enr = CTI.aggregate(sub, "sponsorClass", ctx).reduce((a, r) => ({ s: a.s + r.enrollment, pl: a.pl + r.enrollmentDetail.planned }), { s: 0, pl: 0 }); return { name: c.name, sponsors: c.sponsors, k, ag, enr, ncts: sub.trials.map(t => t.nct) }; });
@@ -351,14 +364,13 @@ function ctiBindFilters(ds, f, rerender) {
 }
 async function ctiExplorer(ds) {
   const st = ctiS();
-  if (!ds) { $("#main").innerHTML = `<h2>Trial Explorer</h2>${ctiEmpty()}`; ctiBindEmpty(() => ctiPage("explorer")); return; }
   const f = st.f, set = CTI.apply(ds, f), within = (st.within || "").toLowerCase();
   let rows = within ? set.trials.filter(t => `${t.nct} ${t.title} ${t.sponsor} ${t.conditions.join(" ")} ${t.interventions.map(i => i.name).join(" ")}`.toLowerCase().includes(within)) : set.trials;
   const [sk, sd] = st.sort, val = t => sk === "countries" ? t.countries.length : sk === "enrollment" ? (t.enrollment ?? -1) : sk === "interventions" ? t.interventions.map(i => i.name).join(", ") : sk === "collaborators" ? t.collaborators.join(", ") : sk === "conditions" ? t.conditions.join(", ") : t[sk] ?? "";
   rows = rows.slice().sort((a, b) => { const x = val(a), y = val(b); return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * sd; });
   const per = 100, pages = Math.max(1, Math.ceil(rows.length / per)); st.page = Math.min(st.page, pages - 1);
   const COLS = [["nct", "NCT ID"], ["title", "Study title"], ["sponsor", "Lead sponsor"], ["collaborators", "Collaborators"], ["phase", "Phase"], ["studyType", "Type"], ["status", "Status"], ["conditions", "Indication"], ["interventions", "Intervention"], ["enrollment", "Enrollment"], ["start", "Start"], ["pcd", "Primary completion"], ["countries", "Countries"], ["lastUpdate", "Last update"]];
-  $("#main").innerHTML = `<h2>Trial Explorer</h2><p class="lead">Filter the loaded ClinicalTrials.gov records, open any trial and its sites, and download the results.</p>${ctiDatasetBar(ds)}
+  $("#main").innerHTML = `<h2>Trial Explorer</h2><p class="lead">Filter the ClinicalTrials.gov records for your watchlist indications, open any trial and its sites, and download the results.</p>${ctiDatasetBar(ds)}
     <div class="cti-ex-wrap"><aside>${ctiFilterPanel(ds, f)}<div class="flex" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" id="ctiClr">Clear all</button><button class="btn sm" id="ctiSave">Save filters…</button></div></aside>
     <section><div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center"><b>${ctiFmt(set.trials.length)}</b> <span class="small muted">trials · ${ctiFmt(set.sites.length)} site records match</span>
       <input class="in sm right" id="ctiWithin" type="search" placeholder="Search within results" value="${esc(st.within || "")}" style="width:220px"><button class="btn sm" id="ctiExpSel">Export selected (${st.sel.size})</button><button class="btn sm" id="ctiExpAll">Export all (Excel)</button></div>
@@ -413,7 +425,6 @@ const CTI_GENERIC_SITE = /^(?:[a-z&.\- ]{0,30}\s)?(?:research|investigative|inve
 const ctiNamedSite = x => x.facility !== CTI.NR && !CTI_GENERIC_SITE.test(String(x.facility).trim());
 async function ctiSites(ds) {
   const st = ctiS();
-  if (!ds) { $("#main").innerHTML = `<h2>Site Intelligence</h2>${ctiEmpty()}`; ctiBindEmpty(() => ctiPage("sites")); return; }
   const sf = st.sf = st.sf || { q: "", country: "", city: "", sponsor: "", disease: "", phase: "", siteStatus: "", cmp: [], sort: "trials" };
   const f = { ...st.f }; if (sf.country) f.country = [sf.country]; if (sf.city) f.city = sf.city; if (sf.sponsor) f.sponsor = [sf.sponsor]; if (sf.disease) f.disease = [sf.disease]; if (sf.phase) f.phase = [sf.phase]; if (sf.siteStatus) f.siteStatus = [sf.siteStatus]; if (sf.q) f.hospital = sf.q;
   const set = CTI.apply(ds, f), byNct = new Map(set.trials.map(t => [t.nct, t]));
@@ -448,7 +459,6 @@ async function ctiSites(ds) {
 /* =============== 5. Company Intelligence =============== */
 async function ctiCompanies(ds) {
   const st = ctiS();
-  if (!ds) { $("#main").innerHTML = `<h2>Company Intelligence</h2>${ctiEmpty()}`; ctiBindEmpty(() => ctiPage("companies")); return; }
   const cf = st.cf = st.cf || { co: "", role: "lead", cmp: [] }, ctx = ctiCtx(), map = st.meta.map || {};
   const names = ctiU([...ctiOptions(ds, "sponsor"), ...ctiOptions(ds, "collaborator")]);
   const pick = (co, role) => { const nameMatch = n => CTI.companyOf(n, map, st.applyMapping) === co || n === co; return { trials: ds.trials.filter(t => (role !== "collab" && nameMatch(t.sponsor)) || (role !== "lead" && t.collaborators.some(nameMatch))), sites: [] }; };
@@ -456,7 +466,7 @@ async function ctiCompanies(ds) {
   if (!cf.co) cf.co = CTI.rank(CTI.aggregate(ds, "company", ctx), "trials", 1)[0]?.key || "";
   const set = withSites(pick(cf.co, cf.role)), k = CTI.kpis(set), enr = set.trials.reduce((a, t) => { if (t.enrollment == null) a.u++; else if (t.enrollmentType === "ACTUAL") a.a += t.enrollment; else a.p += t.enrollment; return a; }, { a: 0, p: 0, u: 0 });
   const cmpSets = cf.cmp.filter(Boolean).map(c => ({ c, s: withSites(pick(c, cf.role)) }));
-  $("#main").innerHTML = `<h2>Company Intelligence</h2><p class="lead">Any lead sponsor or collaborator in the loaded dataset. Names are used as written in CT.gov; subsidiaries are merged only through the verified mapping below.</p>${ctiDatasetBar(ds)}
+  $("#main").innerHTML = `<h2>Company Intelligence</h2><p class="lead">Any lead sponsor or collaborator with trials in your watchlist indications. Names are used as written in CT.gov; subsidiaries are merged only through the verified mapping below.</p>${ctiDatasetBar(ds)}
     <div class="card"><div class="flex" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="cti-fl inline">Company<input class="in" id="cfCo" list="dl-cf" value="${esc(cf.co)}" style="min-width:300px"><datalist id="dl-cf">${names.slice(0, 600).map(o => `<option value="${esc(o)}">`).join("")}</datalist></label>
       <label class="cti-fl inline">Role<select class="in sm" id="cfRole"><option value="lead" ${cf.role === "lead" ? "selected" : ""}>Lead sponsor</option><option value="collab" ${cf.role === "collab" ? "selected" : ""}>Collaborator</option><option value="either" ${cf.role === "either" ? "selected" : ""}>Either</option></select></label>
       <label class="small"><input type="checkbox" id="cfMap" ${st.applyMapping ? "checked" : ""}> Apply verified parent-company mapping</label></div></div>
@@ -494,7 +504,6 @@ function ctiCompatible(w) {
 }
 async function ctiBuilder(ds) {
   const st = ctiS();
-  if (!ds) { $("#main").innerHTML = `<h2>Dashboard Builder</h2>${ctiEmpty()}`; ctiBindEmpty(() => ctiPage("builder")); return; }
   st.widgets = st.widgets || [{ id: 1, title: "Trials by phase", dataset: "all", metric: "trials", dim: "phase", chart: "bar", top: 12, wide: false }, { id: 2, title: "Top sponsors by planned enrollment", dataset: "filtered", metric: "enrollment", dim: "company", chart: "hbar", top: 10, wide: false }];
   const nw = st.nw = st.nw || { dataset: "filtered", metric: "trials", dim: "company", chart: "hbar", top: 10 };
   const sel = (k, obj, o) => `<select class="in sm" data-nw="${k}">${Object.entries(o).map(([v, l]) => `<option value="${v}" ${obj[k] === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
@@ -546,33 +555,21 @@ async function ctiSaved(ds) {
 
 /* =============== 8. Data & Methodology =============== */
 async function ctiDataPage(ds) {
-  const st = ctiS(), sc = st.scopeDraft = st.scopeDraft || { ...(ds ? ds.scope : ctiDefaultScope()) };
-  const chk = (k, arr) => arr.map(v => `<label><input type="checkbox" data-sc="${k}" value="${v}" ${(sc[k] || []).includes(v) ? "checked" : ""}> ${esc(ctiNice(v))}</label>`).join("");
-  const auto = (() => { try { return localStorage.getItem("cti.autoRefreshH") || "0"; } catch { return "0"; } })();
-  $("#main").innerHTML = `<h2>Data & Methodology</h2><p class="lead">Source: the official ClinicalTrials.gov API (v2) only – no other registry. Choose what to load; everything else in Trials Intelligence works on this dataset.</p>
-    <div class="card"><h3 class="cti-h">Dataset scope</h3><div class="cti-scope"><label class="cti-fl">Condition / disease<input class="in sm" data-sv="cond" value="${esc(sc.cond || "")}" placeholder="e.g. cancer, NSCLC, breast cancer"></label><label class="cti-fl">Other terms<input class="in sm" data-sv="term" value="${esc(sc.term || "")}" placeholder="any words"></label>
-      <label class="cti-fl">Sponsor<input class="in sm" data-sv="spons" value="${esc(sc.spons || "")}"></label><label class="cti-fl">Intervention / drug<input class="in sm" data-sv="intr" value="${esc(sc.intr || "")}"></label>
-      <label class="cti-fl">Study type<select class="in sm" data-sv="studyType"><option value="">Any</option>${["INTERVENTIONAL", "OBSERVATIONAL", "EXPANDED_ACCESS"].map(v => `<option value="${v}" ${sc.studyType === v ? "selected" : ""}>${ctiNice(v)}</option>`).join("")}</select></label>
-      <label class="cti-fl">Last updated since<input class="in sm" type="date" data-sv="updatedFrom" value="${esc(sc.updatedFrom || "")}"></label><label class="cti-fl">Starting from<input class="in sm" type="date" data-sv="startFrom" value="${esc(sc.startFrom || "")}"></label>
-      <label class="cti-fl">Maximum studies<input class="in sm" type="number" min="100" max="25000" step="100" data-sv="max" value="${sc.max || 10000}"></label></div>
-      <div class="cti-fl">Overall status <span class="small muted">(none ticked = all)</span><div class="cti-checks">${chk("statuses", CTI_STATUSES)}</div></div><div class="cti-fl">Phase<div class="cti-checks">${chk("phases", CTI_PHASES.filter(p => p !== "NA"))}</div></div>
-      <div class="flex" style="gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" id="scLoad">${ds ? "Load / refresh dataset" : "Load dataset"}</button><span class="small muted">About 1,000 studies per request; large scopes take a minute or two.</span>
-        <label class="small right">Refresh automatically when older than <select class="in sm" id="scAuto">${[["0", "never"], ["12", "12 hours"], ["24", "1 day"], ["168", "1 week"]].map(([v, l]) => `<option value="${v}" ${auto === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div><div id="ctiProg" class="small" style="margin-top:8px"></div></div>
-    ${ds ? `<div class="card" style="margin-top:12px"><h3 class="cti-h">Current dataset</h3><table class="qtable small"><tr><td class="muted">Scope</td><td>${esc(ds.label)}</td></tr><tr><td class="muted">Last successful update</td><td>${esc(fmtIST(ds.loadedAt))}</td></tr><tr><td class="muted">Studies loaded</td><td>${ctiFmt(ds.trials.length)}${ds.totalAvailable != null ? ` of ${ctiFmt(ds.totalAvailable)} matching on CT.gov` : ""}${ds.truncated ? ' <span class="scwarn">(capped – raise the maximum or narrow the scope)</span>' : ""}</td></tr><tr><td class="muted">Site records</td><td>${ctiFmt(ds.sites.length)}</td></tr><tr><td class="muted">Requests</td><td>${ds.pages} page(s)${ds.errors.length ? ` · <span class="scwarn">${ds.errors.length} problem(s): ${esc(ds.errors.slice(0, 2).join("; "))}</span>` : " · no errors"}</td></tr></table></div>` : ""}
+  const st = ctiS(), sc = ctiAutoScope() || {};
+  $("#main").innerHTML = `<h2>Data & Methodology</h2><p class="lead">Source: the official ClinicalTrials.gov API (v2) only – no other registry and no sample data. The data is selected and refreshed automatically.</p>
+    <div class="card"><h3 class="cti-h">Data in use</h3><table class="qtable small"><tr><td class="muted">Indications</td><td>${esc((sc.inds || []).join(", "))} <span class="muted">– from the monitoring profiles; add or remove an indication there and this data follows.</span></td></tr>
+      <tr><td class="muted">Studies included</td><td>Every interventional study for these indications, any recruitment status, any phase, no cap</td></tr>
+      <tr><td class="muted">Last update from CT.gov</td><td>${esc(fmtIST(ds.loadedAt))} <span class="muted">– refreshed automatically when older than ${CTI_REFRESH_H} hours</span></td></tr>
+      <tr><td class="muted">Studies</td><td>${ctiFmt(ds.trials.length)}${ds.totalAvailable != null ? ` of ${ctiFmt(ds.totalAvailable)} matching on CT.gov` : ""}${ds.truncated ? ' <span class="scwarn">(CT.gov did not return every study – tried again at the next refresh)</span>' : ""}</td></tr>
+      <tr><td class="muted">Site records</td><td>${ctiFmt(ds.sites.length)}</td></tr><tr><td class="muted">Requests</td><td>${ds.pages} page(s)${ds.errors.length ? ` · <span class="scwarn">${ds.errors.length} problem(s): ${esc(ds.errors.slice(0, 2).join("; "))}</span>` : " · no errors"}</td></tr></table></div>
     <div class="card" style="margin-top:12px"><h3 class="cti-h">How each metric is calculated</h3><table class="qtable small">${Object.entries(CTI.METRICS).map(([k, l]) => `<tr><td class="nowrap"><b>${esc(l)}</b></td><td>${esc(CTI.METHOD[k])}</td></tr>`).join("")}</table></div>
     <div class="card" style="margin-top:12px"><h3 class="cti-h">Data structures</h3><ul class="small">
       <li><b>Trial master</b> – one row per NCT ID: titles, acronym, lead sponsor and class, collaborators, study type, phase(s), overall status, conditions, interventions, enrollment value and type, start / primary completion / completion dates with their types, last update, CT.gov link.</li>
       <li><b>Site master</b> – one row per listed location, linked by NCT ID: facility, city, state, country, the location's own recruitment status, coordinates (when CT.gov provides them). Contact persons, e-mails and phone numbers are deliberately not stored.</li>
       <li><b>Sponsor mapping</b> – original name → parent company, verification source and status; applied only when Verified and switched on (Company Intelligence).</li>
       <li><b>Disease classification</b> – therapeutic area and disease from the record's own MeSH terms (CT.gov derived section); without MeSH terms the condition text is kept and marked “not standardised”. Indications are never inferred from a drug's known uses.</li>
-      <li><b>Change history</b> – overall status, primary completion date, enrollment and phase compared with the previous load of the same scope (stored in this browser).</li></ul>
+      <li><b>Change history</b> – overall status, primary completion date, enrollment and phase compared with the previous automatic refresh (stored in this browser).</li></ul>
       <h3 class="cti-h">Rules</h3><ul class="small"><li>Missing values are shown as “Not reported”; nothing is estimated or invented.</li><li>Site status is never taken from the trial's overall status; sites are never counted as trials.</li><li>A Phase 1 study is not assumed to be first-in-human (see the FIH Tracker for that).</li><li>A sponsor is not assumed to be the manufacturer; collaborators are not counted as lead sponsors.</li><li>Planned (estimated) and actual enrollment are kept apart; enrollment is a study-level, usually worldwide total, not unique patients and not a country's share.</li><li>Ask interprets questions with rules (no AI model); the filters it applied are always shown with the answer.</li></ul></div>
-    <div class="card" style="margin-top:12px"><div class="flex"><h3 class="cti-h" style="margin:0">Change history (${ctiFmt((st.changes || []).length)})</h3>${(st.changes || []).length ? '<button class="btn sm right" id="chExp">Export</button>' : ""}</div>${(st.changes || []).length ? `<div class="tablewrap" style="max-height:340px;margin-top:8px"><table class="qtable small"><tr><th>NCT</th><th>Field</th><th>Previous</th><th>New</th><th>Detected</th></tr>${st.changes.slice(0, 300).map(c => `<tr><td>${ctiLink(c.nct)}</td><td>${esc(c.field)}</td><td>${esc(ctiNice(c.prev))}</td><td>${esc(ctiNice(c.now))}</td><td class="nowrap">${esc(c.detected)}</td></tr>`).join("")}</table></div>` : '<div class="small muted">Changes appear after the same dataset has been loaded more than once.</div>'}</div>`;
-  $$("[data-sv]").forEach(i => i.onchange = () => { sc[i.dataset.sv] = i.dataset.sv === "max" ? Math.max(100, Math.min(25000, +i.value || 10000)) : i.value.trim(); });
-  $$("[data-sc]").forEach(i => i.onchange = () => { const k = i.dataset.sc; sc[k] = $$(`[data-sc="${k}"]`).filter(x => x.checked).map(x => x.value); });
-  $("#scLoad").onclick = () => { $("#scLoad").disabled = true; ctiRunLoad({ ...sc }, $("#ctiProg"), () => ctiPage("data")).finally(() => { const b = $("#scLoad"); if (b) b.disabled = false; }); };
-  $("#scAuto").onchange = e => { try { localStorage.setItem("cti.autoRefreshH", e.target.value); } catch { } };
+    <div class="card" style="margin-top:12px"><div class="flex"><h3 class="cti-h" style="margin:0">Change history (${ctiFmt((st.changes || []).length)})</h3>${(st.changes || []).length ? '<button class="btn sm right" id="chExp">Export</button>' : ""}</div>${(st.changes || []).length ? `<div class="tablewrap" style="max-height:340px;margin-top:8px"><table class="qtable small"><tr><th>NCT</th><th>Field</th><th>Previous</th><th>New</th><th>Detected</th></tr>${st.changes.slice(0, 300).map(c => `<tr><td>${ctiLink(c.nct)}</td><td>${esc(c.field)}</td><td>${esc(ctiNice(c.prev))}</td><td>${esc(ctiNice(c.now))}</td><td class="nowrap">${esc(c.detected)}</td></tr>`).join("")}</table></div>` : '<div class="small muted">Changes appear from the next daily refresh onwards.</div>'}</div>`;
   $("#chExp") && ($("#chExp").onclick = () => ctiExport(st.changes.map(c => ({ "NCT ID": c.nct, Title: c.title, Field: c.field, Previous: c.prev, New: c.now, Detected: c.detected, Source: c.source })), "ctgov-change-history", "xlsx"));
-  // scheduled refresh: when the cached dataset is older than the chosen age, refresh it in the background
-  if (ds && +auto && Date.now() - new Date(ds.loadedAt) > +auto * 3600000 && !st.autoRan) { st.autoRan = true; ctiRunLoad({ ...ds.scope }, $("#ctiProg"), () => ctiPage("data")); }
 }

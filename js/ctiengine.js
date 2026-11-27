@@ -88,7 +88,7 @@ const CTI = (() => {
     return bits.length ? bits.join(", ") : "all ClinicalTrials.gov studies";
   }
   async function load(sc, onProgress, opts = {}) {
-    const max = Math.min(sc.max || 5000, 25000), q = scopeQuery(sc), studies = [], errors = [];
+    const max = Math.min(sc.max || 5000, 100000), q = scopeQuery(sc), studies = [], errors = [];
     q.set("fields", FIELDS); q.set("pageSize", String(Math.min(1000, max))); q.set("countTotal", "true");
     let token = "", total = null, page = 0;
     const sleep = ms => new Promise(r => setTimeout(r, ms));
