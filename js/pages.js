@@ -52,6 +52,8 @@ function go(sec, tab, ent) {
 window.addEventListener("hashchange", () => { closeDrawer(); render(); });
 
 function renderShell(route) {
+  // the indication selector applies to Monitor pages only (Dashboard, News & Alerts, Reports & Analytics): Explore sections use every watchlist and hide it
+  const psel = document.getElementById("profileSel"); if (psel) psel.style.display = ["pi360", "fih", "cti"].includes(route.sec) ? "none" : "";
   const collapsed = S.app && S.app.collapsed;
   $("#layout").classList.toggle("collapsed", !!collapsed);
   const alertsN = (S.alerts || []).filter(a => Date.now() - new Date(a.at) < 86400000 && (S.pid === "all" || a.profileId === S.pid)).length;
@@ -59,8 +61,8 @@ function renderShell(route) {
   // sidebar as in Intelligence 360°: brand, then the sections in two groups, settings at the foot
   $("#nav").innerHTML = `<div class="nbrand"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="lbl"><b>Pharma CI Monitor</b><small>Competitive intelligence</small></span></div>
     <div class="navlist"><div class="navgrp lbl">Monitor</div>${NAV.filter(n => ["dash", "news", "reports"].includes(n.k)).map(navBtn).join("")}
-      <div class="navgrp lbl">Explore</div>${NAV.filter(n => ["pi360", "cti", "fih"].includes(n.k)).map(navBtn).join("")}
-      <div class="navgrp lbl">Set up</div>${NAV.filter(n => !["dash", "news", "reports", "pi360", "cti", "fih"].includes(n.k)).map(navBtn).join("")}</div>
+      <div class="navgrp lbl">Set up</div>${NAV.filter(n => !["dash", "news", "reports", "pi360", "cti", "fih"].includes(n.k)).map(navBtn).join("")}
+      <div class="navgrp lbl">Explore</div>${NAV.filter(n => ["pi360", "cti", "fih"].includes(n.k)).map(navBtn).join("")}</div>
     <div class="navfoot"><button class="nb ${route.sec === "settings" ? "active" : ""}" data-go="settings/general" title="Settings">${ICON.settings}<span class="lbl">Settings</span></button>
     <button class="nb" id="collapseBtn" title="${collapsed ? "Expand sidebar" : "Collapse sidebar"}">${collapsed ? ICON.expand : ICON.collapse}<span class="lbl">Collapse</span></button></div>`;
   const sec = ALL_SECTIONS.find(s => s.k === route.sec), shown = sec.tabs.filter(t => !t[3]);
