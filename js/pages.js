@@ -16,7 +16,6 @@ const ICON = {
   settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   reports: '<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 17v-3M12 17v-6M16 17v-2"/></svg>',
   fih: '<svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 4v6M14 7h6"/></svg>',
-  hub: '<svg viewBox="0 0 24 24"><path d="M4 21V8l5-3v16M9 21V3l11 5v13M3 21h18"/><path d="M12 9h2M12 13h2M16 11h1M16 15h1"/></svg>',
   cti: '<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/></svg>',
   pi360: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
   more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
@@ -32,7 +31,6 @@ const NAV = [
   { k: "pi360", label: "Intelligence 360°", tabs: [["main", "Intelligence 360°", () => pPi360("main")]] },
   { k: "fih", label: "FIH Tracker", tabs: [["fih", "FIH", () => pFih("fih")], ["notfih", "NOT FIH", () => pFih("notfih")], ["notsure", "Not sure", () => pFih("notsure")], ["excluded", "Excluded", () => pFih("excluded")], ["all", "All trials", () => pFih("all")], ["method", "Method & coverage", () => pFih("method")]] },
   { k: "cti", label: "Trials Intelligence", tabs: [["overview", "Overview", () => ctiPage("overview")], ["ask", "Ask", () => ctiPage("ask")], ["explorer", "Trial Explorer", () => ctiPage("explorer")], ["sites", "Site Intelligence", () => ctiPage("sites")], ["companies", "Company Intelligence", () => ctiPage("companies")], ["builder", "Dashboard Builder", () => ctiPage("builder")], ["saved", "Saved Analyses", () => ctiPage("saved")], ["data", "Data & Methodology", () => ctiPage("data")]] },
-  { k: "hub", label: "Company Hub", tabs: [["overview", "Company overview", () => hubPage("overview")], ["bench", "Competitor benchmarking", () => hubPage("bench")], ["radar", "Threat & opportunity radar", () => hubPage("radar")], ["deals", "Deals", () => hubPage("deals")], ["report", "Report", () => hubPage("report")]] },
   { k: "config", label: "Monitoring Setup", tabs: [["profiles", "Profiles", cfgTab("profiles")], ["import", "Import", cfgTab("import"), true]] }
 ];
 const MORE = { k: "settings", label: "Settings", tabs: [["general", "General", () => pAppSettings()], ["summary", "Summary", adminOnlyPage(() => pSummaryFormats())], ["rules", "Alert rules", adminOnlyPage(() => pRules())], ["check", "Scoring check", () => pScoreCheck()], ["people", "People", () => pPeople()], ["data", "Data", () => wrapSettings("Data", "Backup, restore or clear the data stored on this PC.", sData)]] };
@@ -61,8 +59,8 @@ function renderShell(route) {
   // sidebar as in Intelligence 360°: brand, then the sections in two groups, settings at the foot
   $("#nav").innerHTML = `<div class="nbrand"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="lbl"><b>Pharma CI Monitor</b><small>Competitive intelligence</small></span></div>
     <div class="navlist"><div class="navgrp lbl">Monitor</div>${NAV.filter(n => ["dash", "news", "reports"].includes(n.k)).map(navBtn).join("")}
-      <div class="navgrp lbl">Explore</div>${NAV.filter(n => ["pi360", "cti", "hub", "fih"].includes(n.k)).map(navBtn).join("")}
-      <div class="navgrp lbl">Set up</div>${NAV.filter(n => !["dash", "news", "reports", "pi360", "cti", "hub", "fih"].includes(n.k)).map(navBtn).join("")}</div>
+      <div class="navgrp lbl">Explore</div>${NAV.filter(n => ["pi360", "cti", "fih"].includes(n.k)).map(navBtn).join("")}
+      <div class="navgrp lbl">Set up</div>${NAV.filter(n => !["dash", "news", "reports", "pi360", "cti", "fih"].includes(n.k)).map(navBtn).join("")}</div>
     <div class="navfoot"><button class="nb ${route.sec === "settings" ? "active" : ""}" data-go="settings/general" title="Settings">${ICON.settings}<span class="lbl">Settings</span></button>
     <button class="nb" id="collapseBtn" title="${collapsed ? "Expand sidebar" : "Collapse sidebar"}">${collapsed ? ICON.expand : ICON.collapse}<span class="lbl">Collapse</span></button></div>`;
   const sec = ALL_SECTIONS.find(s => s.k === route.sec), shown = sec.tabs.filter(t => !t[3]);

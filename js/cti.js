@@ -39,7 +39,7 @@ async function ctiReady(title) {
   if (!sc) { $("#main").innerHTML = `<h2>${esc(title)}</h2><div class="card"><b>No indications on the watchlist yet.</b><p class="small muted" style="margin:6px 0 0">This section analyses every ClinicalTrials.gov trial for the indications in your monitoring profiles. Add indications in Monitoring Setup and the data loads automatically.</p></div>`; return null; }
   const key = CTI.scopeKey(sc);
   if (ds && ds.key === key) {
-    if (Date.now() - new Date(ds.loadedAt) > CTI_REFRESH_H * 3600000) ctiAutoLoad(sc, null).then(ok => { if (ok && /^#\/(cti|hub)\//.test(location.hash)) render(); });
+    if (Date.now() - new Date(ds.loadedAt) > CTI_REFRESH_H * 3600000) ctiAutoLoad(sc, null).then(ok => { if (ok && /^#\/cti\//.test(location.hash)) render(); });
     return ds;
   }
   $("#main").innerHTML = `<h2>${esc(title)}</h2><div class="card"><b>Loading ClinicalTrials.gov data for your watchlist indications</b><p class="small muted" style="margin:6px 0">${esc(sc.inds.join(", "))} – every interventional study, any status. The first load takes a minute or two; after that it opens at once and refreshes itself daily.</p><div id="ctiProg" class="small"></div></div>`;
@@ -100,7 +100,7 @@ async function ctiRunLoad(scope) {
     let prev = null; try { prev = await ctiIdb.get("snap:" + ds.key); } catch { }
     const ch = CTI.diff(prev, ds); st.changes = [...ch, ...(st.changes || [])].slice(0, 5000);
     try { await ctiIdb.set("snap:" + ds.key, CTI.snapshotOf(ds)); await ctiIdb.set("dataset", ds); await ctiIdb.set("changes", st.changes); } catch (e) { console.warn("cache", e); }
-    if (!st.ds || st.ds.key !== ds.key) { st.f = {}; st.page = 0; } st.ds = ds; S.hubCache = null;
+    if (!st.ds || st.ds.key !== ds.key) { st.f = {}; st.page = 0; } st.ds = ds;
     out(`<span class="pill v-ok">Loaded</span> ${ctiFmt(ds.trials.length)} trials, ${ctiFmt(ds.sites.length)} site records.`);
     return true;
   } catch (e) { out(`<span class="pill v-bad">Not loaded</span> ClinicalTrials.gov could not be reached (${esc(e.message)}). It will be tried again next time this page opens.`); return false; }
