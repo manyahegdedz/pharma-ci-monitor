@@ -198,7 +198,7 @@ function briefDetails(d) {
    at the end of a digest · UK or US spelling and spelled-out abbreviations (own wording only, never source text) ·
    a different format for emails. The fact rules cannot be switched off. */
 const B_LIMITS = { short: { words: 60, findings: 1 }, standard: { words: 180, findings: 4 }, detailed: { words: 300, findings: 6 } };
-const B_FIELD_LABEL = { happened: "What happened?", findings: "Key findings / update", design: "Trial design", milestone: "Next reported", significance: "Significance", others: "Other sources" };
+const B_FIELD_LABEL = { happened: "What happened?", findings: "Key findings / update", compare: "Trial record updates (ClinicalTrials.gov)", design: "Trial design", milestone: "Next reported", significance: "Significance", others: "Other sources" };
 function briefSet() {
   return typeof cardSet === "function" ? cardSet() : { format: "card", length: "standard", fields: { happened: true, findings: true, significance: true, design: false, milestone: true, others: true },
     order: ["happened", "findings", "design", "milestone", "significance", "others"], extra: {}, analysis: "on", spelling: "US", abbrev: false, emailSame: true, emailFormat: "card" };
@@ -224,6 +224,13 @@ function briefRows(e, set = briefSet(), d = briefData(e)) {
   left -= reserve;
   const rows = [];
   for (const k of set.order) {
+    if (k === "compare") {   // registry facts (js/trialcompare.js) with their own word allowance, so they never push out the news itself
+      const lines = set.fields.compare && typeof trialCompareLines === "function" ? trialCompareLines(e) : [];
+      let cap = set.length === "short" ? 50 : 90; const items = [];
+      for (const ln of lines.slice(0, set.length === "short" ? 2 : 3)) { if (cap < 8) break; const i = ln.indexOf(": "), l = i > 0 ? ln.slice(0, i) : "", c = bCut(i > 0 ? ln.slice(i + 2) : ln, cap); items.push([l, c]); cap -= bWords(c); }
+      if (items.length) rows.push([k, B_FIELD_LABEL[k], items]);
+      continue;
+    }
     if (k === "significance") { left += reserve; reserve = 0; }
     if (!set.fields[k] || left < 6) continue;
     const v = content[k]; if (!v || (Array.isArray(v) && !v.length)) continue;

@@ -537,8 +537,8 @@ function alertEml(e) { const p = S.profiles.find(x => x.id === e.profileId) || {
 function closeDrawer() { S.drawer = null; $("#drawer").classList.remove("open"); }
 function openDrawer(type, id, silent) {
   S.drawer = { type, id }; const d = $("#drawer");
-  if (type === "trial") { d.innerHTML = trialDrawer(id); d.classList.add("open"); bindDrawer(); return; }
-  const e = S.events.find(x => x.id === id); if (!e) { closeDrawer(); return; }
+  if (type === "trial") { d.innerHTML = trialDrawer(id); d.classList.add("open"); bindDrawer(); tcMount(d.querySelector(".tcmount"), tcEventForTrial(id)); return; }
+  const e = scopedEvent(id); if (!e) { closeDrawer(); return; }   // the copy of the item in the profile being viewed (one article can match several profiles)
   const n = S.notes[e.id] || {};
   const dims = "";   // no numeric scores are shown (Design Guide)
   const related = scopeEvents().filter(x => x.id !== e.id && !x.dismissed && x.trackedAssets.some(a => e.trackedAssets.includes(a))).sort((a, b) => new Date(evDate(b)) - new Date(evDate(a))).slice(0, 8);
@@ -548,7 +548,8 @@ function openDrawer(type, id, silent) {
     <div class="small muted">${esc(e.eventLabel)}${e.relevance !== "Relevant" ? ` · ${esc(relLabel(e.relevance))}` : ""}</div>
     ${e.conflictNote ? `<div class="banner" style="margin-top:8px">${esc(e.conflictNote)}</div>` : ""}
     ${e.changes && e.changes.length ? `<h4>${e.kind === "Registry" ? "What changed in the trial registry" : "What changed in the source document"}</h4><div class="small muted">Compared with the previous check (${fmtIST(e.previousSnapshot)})</div><table><tr><th>Field</th><th>Before</th><th>Now</th><th>Change</th><th>Priority</th></tr>${e.changes.map(c => `<tr><td>${esc(c.field)}</td><td class="small">${esc(String(c.prev).slice(0, 300))}</td><td class="small"><b>${esc(String(c.curr).slice(0, 300))}</b></td><td class="small">${esc(c.change)}<div class="muted">${esc(c.why)}</div></td><td>${pill(c.priority)}</td></tr>`).join("")}</table>` : ""}
-    <div class="cibox">${renderSummary(e)}</div>
+    <div class="cibox">${tcSummary(e)}</div>
+    ${tcBox(e)}
     <h4>Source sentences</h4>${(e.summary || []).length ? e.summary.map(f => `<div class="extract small">${esc(f)}</div>`).join("") : '<div class="small muted">Not available – the source text could not be read (headline only).</div>'}
     <h4>Key facts</h4><div class="kv">
       ${kf("Key development", `<span class="small">${esc(e.keyDevelopment || "Not reported")}</span>`)}
@@ -584,7 +585,7 @@ function openDrawer(type, id, silent) {
     <div style="margin-top:6px"><textarea class="in" id="cmIn" placeholder="Comment"></textarea><div class="flex"><button class="btn sm" id="cmAdd">Add comment</button><button class="btn sm danger right" id="dismiss">${n.dismissed ? "Restore" : "Dismiss (not relevant)"}</button></div></div>
     ${(n.comments || []).map(c => `<div class="src small"><span class="muted">${fmtIST(c.at)}</span> – ${esc(c.text)}</div>`).join("")}
     </details>`;
-  d.classList.add("open"); bindDrawer(e);
+  d.classList.add("open"); bindDrawer(e); tcMount(d.querySelector(".tcmount"), e);
   $("#dMore").ontoggle = () => { S.drawerMore = $("#dMore").open; };
   if (!silent) $$("tr.row").forEach(r => r.classList.toggle("sel", r.dataset.ev === id));
 }
@@ -622,10 +623,10 @@ function bindDrawer(e) {
 }
 function trialDrawer(nct) {
   const t = S.trials.find(x => x.nctId === nct); if (!t) return `<button class="btn sm" id="dClose">${IC.x}</button> Trial not found`;
-  const r = t.current, snaps = (S.snaps[nct] || []).sort((a, b) => (a.takenAt < b.takenAt ? -1 : 1));
-  const hist = snaps.slice(1).map((s, i) => { const d = diffTrialRecords(snaps[i].record, s.record, S.cfg); return `<div class="src"><b>${fmtIST(s.takenAt)}</b> vs ${fmtIST(snaps[i].takenAt)} – ${d.changes.length ? d.changes.map(c => `${esc(c.field)}: ${esc(String(c.prev).slice(0, 80))} → <b>${esc(String(c.curr).slice(0, 80))}</b> ${pill(c.priority)}`).join("<br>") : "administrative update only"}</div>`; }).reverse().join("");
+  const r = t.current;   // its saved versions and what changed are shown as cards (js/trialcompare.js)
   return `<div class="flex"><button class="btn sm" id="dClose">${IC.x} Close</button><a class="right" href="https://clinicaltrials.gov/study/${nct}" target="_blank" rel="noopener">Open on ClinicalTrials.gov ↗</a></div>
     <h3 style="margin-top:10px;font-size:15px">${esc(r.acronym ? r.acronym + ": " : "")}${esc(r.title)}</h3><div class="small muted">${nct} · ${esc(r.sponsor)}${r.collaborators.length ? " with " + esc(r.collaborators.join(", ")) : ""}</div>
+    <div class="tcmount"></div>
     <h4>Current record</h4><div class="kv">
       <div>Status</div><div>${esc(r.status)}${r.whyStopped ? ` – “${esc(r.whyStopped)}”` : ""}</div><div>Phase</div><div>${esc(r.phase)}</div>
       <div>Conditions</div><div>${esc(r.conditions.join("; "))}</div><div>Interventions</div><div>${r.interventions.map(i => ent("asset", i)).join(", ")}</div>
@@ -634,7 +635,6 @@ function trialDrawer(nct) {
       <div>Enrolment</div><div>${esc(r.enrollment)} <span class="muted">${esc(r.enrollmentType)}</span></div><div>Locations</div><div>${r.sites} sites · ${esc(r.countries.slice(0, 12).join(", "))}${r.countries.length > 12 ? "…" : ""}</div>
       <div>Primary endpoint</div><div class="small">${esc(r.primaryEndpoint.slice(0, 400))}</div><div>Results posted</div><div>${r.hasResults ? "Yes (" + esc(r.resultsFirstPosted) + ")" : "No"}</div>
       <div>First posted</div><div>${esc(r.firstPosted)}</div><div>Last updated (registry)</div><div>${esc(r.lastUpdated)}</div><div>Last checked</div><div>${fmtIST(t.lastChecked)}</div></div>
-    <h4>Snapshot history (${snaps.length} stored, never overwritten)</h4>${hist || `<div class="small muted">Only the baseline snapshot of ${fmtIST(snaps[0] && snaps[0].takenAt)} exists so far. Changes appear after the next check that finds a different record.</div>`}
     <h4>Eligibility (registry text)</h4><pre>${esc(r.eligibility.slice(0, 3000))}</pre>`;
 }
 
