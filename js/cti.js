@@ -84,7 +84,8 @@ async function ctiMap(el, sites, valueOf) {
 
 /* ---------- shared UI pieces ---------- */
 function ctiDatasetBar(ds) {
-  if (!ds) return "";
+  // not shown on the Trials Intelligence pages (Ask answers name their own data; exports carry the details) – only on the Intelligence 360° priority-company tabs
+  if (!ds || !ds.piKey) return "";
   return `<div class="cti-dsbar small"><span><b>Dataset:</b> ${esc(ds.label)} · ${ctiFmt(ds.trials.length)} trials${ds.noSites || ds.piKey ? "" : ` · ${ctiFmt(ds.sites.length)} site records`}</span>
     <span class="muted">ClinicalTrials.gov, loaded ${esc(fmtIST(ds.loadedAt))}${ds.truncated ? ` · <span class="scwarn" title="ClinicalTrials.gov did not return every matching study; it is tried again at the next refresh">only ${ctiFmt(ds.trials.length)} of ${ctiFmt(ds.totalAvailable)} matching studies</span>` : ""}</span></div>`;
 }
@@ -166,12 +167,72 @@ const CTI_COND = [["nsclc|non[- ]small[- ]cell", "non-small[- ]cell lung|nsclc",
   ["\\bcll\\b|chronic lymphocytic", "chronic lymphocytic|\\bcll\\b", null, "chronic lymphocytic leukaemia"], ["leuk(a)?emia", "leuk(a)?emia", null, "leukaemia"], ["colorectal|\\bcrc\\b|colon cancer|rectal cancer", "colorectal|colon|rectal", null, "colorectal cancer"],
   ["gastric|stomach", "gastric|stomach", null, "gastric cancer"], ["ovarian", "ovar", null, "ovarian cancer"], ["\\bhcc\\b|hepatocellular|liver cancer", "hepatocellular|liver", null, "liver cancer"], ["bladder|urothelial", "bladder|urothelial", null, "bladder / urothelial cancer"],
   ["renal cell|\\brcc\\b|kidney cancer", "renal cell|kidney", null, "kidney cancer"], ["glioblastoma|\\bgbm\\b|glioma", "gliom|glioblastoma", null, "glioma"], ["head and neck|hnscc", "head and neck|squamous cell carcinoma of head", null, "head and neck cancer"],
-  ["cervical cancer", "cervi", null, "cervical cancer"], ["endometrial", "endometri", null, "endometrial cancer"], ["(o)?esophag", "esophag|oesophag", null, "oesophageal cancer"], ["lung cancer", "lung", null, "lung cancer"]];
+  ["cervical cancer", "cervi", null, "cervical cancer"], ["endometrial", "endometri", null, "endometrial cancer"], ["(o)?esophag", "esophag|oesophag", null, "oesophageal cancer"], ["lung cancer", "lung", null, "lung cancer"],
+  // common non-oncology conditions, so a question about them is searched precisely (not as a whole therapeutic area)
+  ["type 2 diabetes|type ii diabetes|\\bt2dm?\\b", "type 2 diabetes|type ii diabetes|t2dm", null, "type 2 diabetes"], ["type 1 diabetes|\\bt1dm?\\b", "type 1 diabetes|t1dm", null, "type 1 diabetes"],
+  ["obesity|overweight", "obes|overweight", null, "obesity"], ["heart failure", "heart failure", null, "heart failure"], ["atrial fibrillation", "atrial fibrillation", null, "atrial fibrillation"],
+  ["hypertension", "hypertension", null, "hypertension"], ["alzheimer", "alzheimer", null, "Alzheimer disease"], ["parkinson", "parkinson", null, "Parkinson disease"], ["multiple sclerosis", "multiple sclerosis", null, "multiple sclerosis"],
+  ["migraine", "migraine", null, "migraine"], ["schizophren", "schizophren", null, "schizophrenia"], ["depress", "depress", null, "depression"], ["rheumatoid arthritis", "rheumatoid arthritis", null, "rheumatoid arthritis"],
+  ["psoriatic arthritis", "psoriatic arthritis", null, "psoriatic arthritis"], ["psoriasis", "psoriasis", null, "psoriasis"], ["atopic dermatitis|eczema", "atopic dermatitis|eczema", null, "atopic dermatitis"],
+  ["ulcerative colitis", "ulcerative colitis", null, "ulcerative colitis"], ["crohn", "crohn", null, "Crohn disease"], ["lupus|\\bsle\\b", "lupus", null, "systemic lupus erythematosus"],
+  ["asthma", "asthma", null, "asthma"], ["\\bcopd\\b|chronic obstructive", "copd|chronic obstructive", null, "COPD"], ["idiopathic pulmonary fibrosis|\\bipf\\b", "idiopathic pulmonary fibrosis|ipf", null, "idiopathic pulmonary fibrosis"],
+  ["chronic kidney disease|\\bckd\\b", "chronic kidney|ckd", null, "chronic kidney disease"], ["\\bmash\\b|\\bnash\\b|steatohepatitis", "mash|nash|steatohepatitis", null, "steatohepatitis"],
+  ["\\bhiv\\b", "hiv", null, "HIV"], ["hepatitis b", "hepatitis b", null, "hepatitis B"], ["covid", "covid|sars-cov-2", null, "COVID-19"], ["influenza", "influenza", null, "influenza"], ["\\brsv\\b|respiratory syncytial", "rsv|respiratory syncytial", null, "respiratory syncytial virus"],
+  ["sickle cell", "sickle cell", null, "sickle cell disease"], ["hemophilia|haemophilia", "h(a)?emophilia", null, "hemophilia"]];
+/* drug classes and targets named in a question: searched on ClinicalTrials.gov as a term (e.g. "GLP-1") */
+const CTI_CLASS = [["glp-?1", "GLP-1"], ["pd-?l1", "PD-L1"], ["pd-?1", "PD-1"], ["her2", "HER2"], ["egfr", "EGFR"], ["kras", "KRAS"], ["car[- ]?t\\b", "CAR-T"], ["antibody[- ]drug conjugate|\\badcs?\\b", "antibody-drug conjugate"],
+  ["bispecific", "bispecific"], ["cdk ?4/6", "CDK4/6"], ["sglt-?2", "SGLT2"], ["\\bjak\\b", "JAK inhibitor"], ["\\bbtk\\b", "BTK inhibitor"], ["\\bparp\\b", "PARP inhibitor"], ["claudin ?18|cldn18", "claudin 18.2"], ["trop-?2", "TROP2"], ["dll3", "DLL3"], ["bcma", "BCMA"]];
 const CTI_TA = [["oncolog|cancer|tumou?r|neoplasm|carcinoma", "Oncology"], ["cardio|heart|cardiac", "Cardiovascular"], ["neurolog|alzheimer|parkinson|epilep", "Neurology"], ["psychiatr|depress|schizo", "Psychiatry"],
   ["infect|viral|virus|hiv|covid|bacterial", "Infectious disease"], ["immunolog|autoimmun|lupus|rheumatoid", "Immunology"], ["diabet|metabolic|obesity|endocrin", "Metabolic & endocrine"], ["respirat|asthma|copd", "Respiratory"], ["dermatolog|psoria|atopic", "Dermatology"], ["ophthalm|retina|eye disease", "Ophthalmology"], ["haematolog|hematolog|anemia|anaemia", "Haematology"]];
 const CTI_CO_ALIAS = { "bms": "Bristol-Myers Squibb", "bristol": "Bristol-Myers Squibb", "boehringer": "Boehringer Ingelheim", "merck": "Merck Sharp & Dohme", "msd": "Merck Sharp & Dohme", "astrazeneca": "AstraZeneca", "az": "AstraZeneca", "pfizer": "Pfizer",
   "roche": "Hoffmann-La Roche", "genentech": "Genentech", "novartis": "Novartis", "janssen": "Janssen", "j&j": "Janssen", "johnson": "Janssen", "gsk": "GlaxoSmithKline", "glaxosmithkline": "GlaxoSmithKline", "lilly": "Eli Lilly", "amgen": "Amgen", "sanofi": "Sanofi",
   "abbvie": "AbbVie", "takeda": "Takeda", "daiichi": "Daiichi Sankyo", "astellas": "Astellas", "bayer": "Bayer", "gilead": "Gilead", "regeneron": "Regeneron", "beigene": "BeiGene", "hengrui": "Jiangsu HengRui", "seagen": "Seagen", "eisai": "Eisai", "ipsen": "Ipsen", "servier": "Servier" };
+/* ---------- live search: a question that names a disease, therapeutic area, company, drug or country is answered from
+   ClinicalTrials.gov itself (all registered interventional studies for that question), not only from the watchlist data ---------- */
+const CTI_COUNTRIES = ["United States", "United Kingdom", "Canada", "Mexico", "Brazil", "Argentina", "Chile", "Colombia", "Peru", "Germany", "France", "Italy", "Spain", "Portugal", "Netherlands", "Belgium", "Switzerland", "Austria", "Poland",
+  "Czechia", "Hungary", "Romania", "Bulgaria", "Greece", "Sweden", "Norway", "Denmark", "Finland", "Ireland", "Israel", "Turkey", "Egypt", "South Africa", "Saudi Arabia", "United Arab Emirates", "India", "China", "Japan", "Korea", "Taiwan",
+  "Hong Kong", "Singapore", "Malaysia", "Thailand", "Vietnam", "Philippines", "Indonesia", "Australia", "New Zealand", "Russia", "Ukraine"];
+const CTI_DRUG_RX = /\b[a-z]{3,}(?:mab|nib|lisib|ciclib|parib|rafenib|tinib|glutide|gliflozin|gliptin|statin|sartan|pril|previr|buvir|ercept|acept|kinra|platin|taxel|rubicin|mycin|oxacin|azole|prazole|olol|dipine|parin|xaban|gatran|lukast|semide|thiazide|setron|tecan|mustine|degib|tegib|siran|rsen|dimab)\b/g;
+const CTI_TA_TERM = { Oncology: "cancer", Cardiovascular: "cardiovascular disease", Neurology: "nervous system disease", Psychiatry: "mental disorder", "Infectious disease": "infection", Immunology: "autoimmune disease",
+  "Metabolic & endocrine": "diabetes OR obesity OR metabolic disease", Respiratory: "respiratory tract disease", Dermatology: "skin disease", Ophthalmology: "eye disease", Haematology: "hematologic disease" };
+const CTI_LIVE_MAX = 20000;
+function ctiLiveScope(p) {
+  const f = p.f, sc = { studyType: "INTERVENTIONAL", statuses: f.status || [], phases: f.phase || [], max: CTI_LIVE_MAX }, desc = [];
+  if (f.condRx && p.condLabel) { sc.cond = `"${p.condLabel}"`; desc.push(`condition “${p.condLabel}”`); }
+  else if (f.ta && f.ta[0]) { sc.cond = CTI_TA_TERM[f.ta[0]] || f.ta[0]; desc.push(`therapeutic area ${f.ta[0]} (searched as “${sc.cond}”)`); }
+  if ((p.coNames || []).length) { sc.spons = p.coNames.map(c => `"${c}"`).join(" OR "); desc.push(`sponsor ${p.coNames.join(" or ")}`); }
+  const drug = (p.drugCands || [])[0]; if (drug) { sc.intr = drug; desc.push(`intervention “${drug}”`); }
+  if (p.classTerm) { sc.term = `"${p.classTerm}"`; desc.push(`term “${p.classTerm}”`); }
+  if (f.country && f.country.length) { sc.locn = f.country.join(" OR "); desc.push(`a site in ${f.country.join(" or ")}`); }
+  if (!sc.cond && !sc.spons && !sc.intr && !sc.locn && !sc.term) return null;
+  if (sc.statuses.length) desc.push(`status ${sc.statuses.map(ctiNice).join(" or ")}`);
+  if (sc.phases.length) desc.push(sc.phases.map(ctiNice).join(" or "));
+  sc.desc = desc; return sc;
+}
+const CTI_LIVE = new Map();
+async function ctiLiveLoad(sc, progEl) {
+  const key = JSON.stringify([sc.cond, sc.spons, sc.intr, sc.locn, sc.term, sc.statuses, sc.phases]), hit = CTI_LIVE.get(key);
+  if (hit && Date.now() - new Date(hit.loadedAt) < 6 * 3600000) return hit;
+  const out = h => { if (progEl && progEl.isConnected) progEl.innerHTML = h; };
+  out("Connecting to ClinicalTrials.gov…");
+  const ds = await CTI.load(sc, (n, total) => out(`<div class="cti-progress"><i style="width:${total ? Math.min(100, 100 * n / Math.min(total, CTI_LIVE_MAX)) : 10}%"></i></div>Loaded ${ctiFmt(n)}${total != null ? ` of ${ctiFmt(Math.min(total, CTI_LIVE_MAX))}` : ""} studies…`));
+  ds.label = `Live ClinicalTrials.gov search for this question – ${sc.desc.join(", ")}; interventional studies`;
+  ds.live = true; CTI_LIVE.set(key, ds); if (CTI_LIVE.size > 6) CTI_LIVE.delete(CTI_LIVE.keys().next().value);
+  return ds;
+}
+/* for the Intelligence 360° research assistant (runs in a frame and calls this through window.parent) */
+window.ctiLiveSummary = async (q, progEl) => {
+  const base = (await ctiData()) || { trials: [], sites: [] }, p = ctiParse(q, base);
+  if (p.limit) return { none: p.limit };
+  const sc = ctiLiveScope(p);
+  if (!sc) return { none: "The question names no disease, therapeutic area, company, drug or country, so ClinicalTrials.gov was not searched." };
+  const ds = await ctiLiveLoad(sc, progEl), p2 = ctiParse(q, ds);
+  if (p2.companies.length) p2.f.sponsor = p2.companies.flatMap(c => c.sponsors);
+  const set = CTI.apply(ds, p2.f), k = CTI.kpis(set), agg = dim => CTI.rank(CTI.aggregate(set, dim, ctiCtx()), "trials", 8).map(r => [dim === "phase" || dim === "status" ? ctiNice(r.key) : r.key, r.trials]);
+  return { desc: sc.desc, total: ds.totalAvailable, loaded: ds.trials.length, truncated: ds.truncated, errors: ds.errors, matching: set.trials.length, k, phase: agg("phase"), status: agg("status"), sponsors: agg("company"),
+    recent: set.trials.slice().sort((a, b) => String(b.lastUpdate).localeCompare(String(a.lastUpdate))).slice(0, 10).map(t => ({ nct: t.nct, title: t.title, sponsor: t.sponsor, phase: ctiNice(t.phase), status: ctiNice(t.status), url: t.url })) };
+};
+window.ctiOpenAsk = q => { ctiS().pendingQ = q; if (location.hash === "#/cti/ask") ctiPage("ask"); else location.hash = "#/cti/ask"; };
 function ctiParse(q, ds) {
   const t = " " + q.toLowerCase().replace(/[’']/g, "'") + " ", f = {}, notes = [], out = { f, notes, metric: "trials", dim: null, dim2: null, top: 10, intent: "rank" };
   // phases
@@ -190,19 +251,25 @@ function ctiParse(q, ds) {
   // countries (from the dataset) + common aliases
   const countries = ctiU(ds.sites.map(x => x.country)); const cts = [];
   if (/\b(us|usa|u\.s\.|united states|american)\b/.test(t)) cts.push("United States"); if (/\b(uk|united kingdom|britain)\b/.test(t)) cts.push("United Kingdom");
-  countries.forEach(c => { if (c.length > 3 && t.includes(" " + c.toLowerCase())) cts.push(c); }); if (cts.length) f.country = ctiU(cts);
+  [...countries, ...CTI_COUNTRIES].forEach(c => { if (c.length > 3 && t.includes(" " + c.toLowerCase())) cts.push(c); }); if (cts.length) f.country = ctiU(cts);
   // companies: aliases + any lead sponsor whose distinctive first word appears
   const sponsors = ctiU(ds.trials.map(x => x.sponsor)), hits = [];
   for (const [a, name] of Object.entries(CTI_CO_ALIAS)) if (new RegExp(`[^a-z]${a.replace(/[.*+?^${}()|[\]\\&]/g, "\\$&")}[^a-z]`).test(t)) hits.push(name);
   const GENERIC = /^(university|hospital|national|institute|the|centre|center|medical|cancer|clinical|research|foundation|college|children|memorial|general|first|second|third|affiliated|peking|sun|zhejiang|fudan|shanghai|beijing|tata|mayo|sichuan|china|chinese|korea|seoul|tokyo|m\.d\.|memorial|oncology|pharmaceutical|pharmaceuticals|pharma|therapeutics|biotech|biotechnology|health|healthcare|sciences|science|bio|group|company|companies|trials|trial|study|studies|cooperative|network|lung|breast|active|recruiting|planned|patients|global|international|society|alliance|hospitals)$/i;
-  for (const sp of sponsors) { const w = (sp.toLowerCase().match(/[a-z][a-z&.-]{3,}/) || [""])[0]; if (w && !GENERIC.test(w) && new RegExp(`[^a-z]${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^a-z]`).test(t)) hits.push(sp); }
-  const coNames = ctiU(hits); const matchSp = name => sponsors.filter(sp => sp.toLowerCase().includes(name.toLowerCase()) || name.toLowerCase().includes(sp.toLowerCase().split(/[ ,]/)[0]) && sp.length > 3 && name.toLowerCase().split(" ")[0] === sp.toLowerCase().split(/[ ,]/)[0]);
+  const COUNTRY_W = new Set(CTI_COUNTRIES.map(c => c.toLowerCase().split(" ")[0]));   // "Japan Clinical Oncology Group" is not meant by "in Japan"
+  for (const sp of sponsors) { const w = (sp.toLowerCase().match(/[a-z][a-z&.-]{3,}/) || [""])[0]; if (w && !GENERIC.test(w) && !COUNTRY_W.has(w) && !(cond && new RegExp(cond[0], "i").test(" " + w + " ")) && new RegExp(`[^a-z]${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^a-z]`).test(t)) hits.push(sp); }
+  const coNames0 = ctiU(hits), coNames = coNames0.filter(n => !coNames0.some(o => o !== n && n.toLowerCase().includes(o.toLowerCase())));   /* "Novartis Pharmaceuticals" is part of "Novartis" */ const matchSp = name => sponsors.filter(sp => sp.toLowerCase().includes(name.toLowerCase()) || name.toLowerCase().includes(sp.toLowerCase().split(/[ ,]/)[0]) && sp.length > 3 && name.toLowerCase().split(" ")[0] === sp.toLowerCase().split(/[ ,]/)[0]);
   out.companies = coNames.map(n => ({ name: n, sponsors: ctiU(matchSp(n)) })).filter(c => c.sponsors.length);
   // drug
-  const DRUG_STOP = /^(trials?|cancer|cancers|the|patients|each|company|companies|recruiting|phase|disease|this|that|which|sites?|hospitals?|active|clinical|planned|enrollment|enrolment|oncology|tumou?rs?|any|all|most|highest|countries|country|sponsors?|studies|study|interventional|people|participants)$/;
+  const DRUG_STOP = /^(trials?|cancer|cancers|the|patients|each|company|companies|recruiting|phase|disease|this|that|which|sites?|hospitals?|active|clinical|planned|enrollment|enrolment|oncology|tumou?rs?|any|all|most|highest|countries|country|sponsors?|studies|study|interventional|people|participants|type|stage|advanced|metastatic|adults?|children|pediatric|paediatric|women|men|line|first|second|treatment|therapy|therapies|newly|relapsed|refractory|early|late|chronic|acute|severe|moderate|mild)$/;
   const condWords = cond ? new RegExp(cond[0], "i") : null;
   const dm = t.match(/(?:for|of|with|drug|using)\s+(?:the drug\s+)?([a-z0-9][a-z0-9-]{3,})/g);
   if (dm) for (const m of dm) { const w = m.split(/\s+/).pop(); if (DRUG_STOP.test(w) || (condWords && condWords.test(" " + w + " ")) || CTI_TA.some(([rx]) => new RegExp(rx).test(w))) continue; const wr = new RegExp("\\b" + w + "\\b", "i"); /* w is only letters, digits and hyphens */ if (ds.trials.some(x => x.interventions.some(i => wr.test(`${i.name} ${i.otherNames.join(" ")}`)))) { f.intervention = w; break; } }
+  // for the live ClinicalTrials.gov search: company names as written in the question, and words that look like drug names
+  // (generic-name stems such as -mab / -nib / -glutide, or codes such as MK-3475 / BNT327) even when they are not in the loaded data
+  out.coNames = coNames;
+  const cls = CTI_CLASS.find(([rx]) => new RegExp(rx, "i").test(t)); if (cls) out.classTerm = cls[1];
+  out.drugCands = ctiU([f.intervention, ...(t.match(CTI_DRUG_RX) || []), ...(t.match(/\b[a-z]{2,5}-?\d{3,6}[a-z]?\b/g) || []).filter(w => !/^(covid|phase|nct)/.test(w))].filter(Boolean));
   if (/pharmaceutical|pharma|biotech|industry/.test(t)) { f.sponsorClass = ["INDUSTRY"]; notes.push("“Pharmaceutical / biotech companies” = lead sponsors that CT.gov classes as Industry; universities, cooperative groups and government sponsors are left out."); }
   // metric
   if (/planned (patient )?enrol|planned patient|patients? planned|estimated enrol/.test(t)) out.metric = "planned";
@@ -242,7 +309,7 @@ function ctiDescribe(f, p) {
 }
 async function ctiAsk(ds) {
   const st = ctiS();
-  $("#main").innerHTML = `<h2>Ask</h2><p class="lead">Ask in plain words. The question is turned into filters, a metric and a grouping; the numbers come from the same engine as the Explorer – nothing is estimated.</p>
+  $("#main").innerHTML = `<h2>Ask</h2><p class="lead">Ask in plain words. A question that names a disease, therapeutic area, company, drug or country searches all of ClinicalTrials.gov for it; other questions use your watchlist data. The question is turned into filters, a metric and a grouping – nothing is estimated.</p>
     <div class="card"><div class="flex" style="gap:8px"><input class="in" id="ctiQ" placeholder="Ask about trials, companies, hospitals, countries or enrollment" style="flex:1;font-size:15px"><button class="btn primary" id="ctiGo">Analyse</button><button class="btn ghost" id="ctiClear">Clear</button></div>
       <div class="cti-ex small">${["Which pharmaceutical companies have the highest planned patient enrollment in oncology trials?", "Rank companies by planned enrollment in each disease area", "Which hospitals in the United States have the highest number of recruiting trials?", "How many Phase 3 trials are currently recruiting for NSCLC?", "Compare BMS and Boehringer Ingelheim clinical-trial activity", "Which companies are conducting the most pancreatic cancer trials?", "Which countries have the highest number of active clinical-trial sites?", "Identify trials that recently changed from not recruiting to recruiting"].map(q => `<button class="chipbtn" data-ex="${esc(q)}">${esc(q)}</button>`).join("")}</div>
       ${(st.questions || []).length ? `<div class="small muted" style="margin-top:8px">Recent: ${st.questions.slice(0, 6).map(q => `<a href="#" data-rq="${esc(q)}">${esc(q.length > 60 ? q.slice(0, 58) + "…" : q)}</a>`).join(" · ")}</div>` : ""}</div>
@@ -253,7 +320,7 @@ async function ctiAsk(ds) {
   $$("[data-ex]").forEach(b => b.onclick = () => run(b.dataset.ex)); $$("[data-rq]").forEach(a => a.onclick = e => { e.preventDefault(); run(a.dataset.rq); });
   if (st.pendingQ) { const q = st.pendingQ; st.pendingQ = null; run(q); }
 }
-async function ctiAnswer(ds, q, override) {
+async function ctiAnswer(ds, q, override, live) {
   ctiKillCharts();
   const box = $("#ctiAns"), p = ctiParse(q, ds); Object.assign(p, override || {});
   if (p.limit) { box.innerHTML = `<div class="card"><b>Not available in ClinicalTrials.gov</b><p class="small" style="margin:6px 0 0">${esc(p.limit)}</p></div>`; return; }
@@ -261,12 +328,23 @@ async function ctiAnswer(ds, q, override) {
     box.innerHTML = `<div class="card cti-clar"><b>${esc(p.clarify.q)}</b>${p.clarify.opts ? `<div class="flex" style="gap:6px;flex-wrap:wrap;margin-top:8px">${p.clarify.opts.map(([k, l]) => `<button class="btn sm" data-cl="${k}">${l}</button>`).join("")}</div>` : ""}</div>`;
     $$("[data-cl]").forEach(b => b.onclick = () => ctiAnswer(ds, q, b.dataset.cl === "count" ? { intent: "count", clarify: null } : { dim: b.dataset.cl, intent: "rank", clarify: null })); return;
   }
+  // live search: the question names something ClinicalTrials.gov can be searched for → answer from all registered trials for it
+  if (!live && p.intent !== "changes") {
+    const sc = ctiLiveScope(p);
+    if (sc) {
+      box.innerHTML = `<div class="card"><b>Searching ClinicalTrials.gov</b><p class="small muted" style="margin:6px 0">${esc(sc.desc.join(" · "))} – all registered interventional studies</p><div id="ctiLiveProg" class="small"></div></div>`;
+      let lds = null; try { lds = await ctiLiveLoad(sc, $("#ctiLiveProg")); } catch (e) { box.innerHTML = `<div class="card"><b>ClinicalTrials.gov could not be searched</b><p class="small" style="margin:6px 0 0">${esc(e.message)}. Try again in a moment.</p></div>`; return; }
+      if (!lds.trials.length) { box.innerHTML = `<div class="card"><b>ClinicalTrials.gov has no interventional studies for this search.</b><p class="small" style="margin:6px 0 0">Searched for: ${esc(sc.desc.join(" · "))}.${lds.errors.length ? " Problem: " + esc(lds.errors[0]) : ""}</p></div>`; return; }
+      return ctiAnswer(lds, q, override, sc);
+    }
+  }
   const ctx = ctiCtx();
   if (p.companies.length && p.intent !== "compare") p.f.sponsor = p.companies.flatMap(c => c.sponsors);
   const set = CTI.apply(ds, p.f), mDef = CTI.METRICS[p.metric], limits = [...p.notes];
-  limits.push(`Dataset: ${ds.label}${ds.truncated ? ` – only the first ${ctiFmt(ds.trials.length)} of ${ctiFmt(ds.totalAvailable)} matching studies are loaded, so rankings reflect that sample; narrow the scope in Data & Methodology for complete counts.` : "."}`);
+limits.push(`Data: ${ds.label}${ds.truncated ? ` – only the first ${ctiFmt(ds.trials.length)} of ${ctiFmt(ds.totalAvailable)} matching studies were loaded, so counts and rankings reflect that sample; ask a narrower question (add a phase, status, country or company) for complete counts.` : "."}`);
+  if (!live) limits.push("The question named no disease, therapeutic area, company, drug or country to search ClinicalTrials.gov for, so it was answered from your watchlist data.");
   if (!set.trials.length) {
-    box.innerHTML = `<div class="card"><b>No trials match this question.</b><p class="small" style="margin:6px 0">Filters applied: ${esc(ctiDescribe(p.f, p))}.</p><p class="small muted" style="margin:0">The data covers every interventional ClinicalTrials.gov study for your watchlist indications (${esc(ctiWatchInds().join(", "))}). To include another indication, add it to a monitoring profile – the data then updates automatically.</p></div>`;
+    box.innerHTML = `<div class="card"><b>No trials match this question.</b><p class="small" style="margin:6px 0">Filters applied: ${esc(ctiDescribe(p.f, p))}.</p><p class="small muted" style="margin:0">${live ? `ClinicalTrials.gov returned ${ctiFmt(ds.trials.length)} studies for the search (${esc(live.desc.join(" · "))}), but none matches every filter above.` : `The question was answered from your watchlist data (${esc(ctiWatchInds().join(", "))}). Name a disease, company, drug or country to search all of ClinicalTrials.gov.`}</p></div>`;
     return;
   }
   let html = "", chart = null, table = [], ncts = [], direct = "", findings = [];

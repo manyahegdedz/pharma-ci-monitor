@@ -2158,13 +2158,33 @@ V.assistant = () => {
   return `<div class="head"><div><h1>Research assistant</h1><p class="sub">Answers are assembled only from platform records. Every fact carries its sources and entity links; analyst interpretation and missing data are shown separately. Nothing is generated from outside the platform.</p></div></div>
   <div class="ask"><textarea id="askq" placeholder="Ask about a company, asset, target, modality, indication, deal or time window">${esc(FS.askq || "")}</textarea><button class="btn pri" data-act="ask">Ask</button></div>
   <div class="chips" style="margin-top:10px">${ex.map(x => `<span class="chip" data-act="ask-ex" data-q="${esc(x)}">${esc(x)}</span>`).join("")}</div>
-  <div id="ans" class="answer">${LAST_ANSWER ? renderAnswer(LAST_ANSWER) : ""}</div>`;
+  <div id="ans" class="answer">${LAST_ANSWER ? renderAnswer(LAST_ANSWER) : ""}</div>${LAST_ANSWER ? (setTimeout(fillCtLive, 60), "") : ""}`;
 };
+/* inside the dashboard: every question is also searched on ClinicalTrials.gov itself (all registered trials, not only the platform's records) */
+const ctLiveOK = () => { try { return EMBED && typeof window.parent.ctiLiveSummary === "function"; } catch (e) { return false; } };
+const ctLiveSlot = () => ctLiveOK() ? `<div id="ctlive" style="margin:14px 0"><h3>All registered trials on ClinicalTrials.gov</h3><p class="small muted" id="ctliveprog">Searching ClinicalTrials.gov for this question…</p></div>` : "";
+let CTL_Q = null, CTL_HTML = "";
+async function fillCtLive() {
+  const el = document.getElementById("ctlive"), q = (FS.askq || "").trim(); if (!el || !q || !ctLiveOK()) return;
+  if (CTL_Q === q && CTL_HTML) { el.innerHTML = CTL_HTML; return; }
+  CTL_Q = q; CTL_HTML = "";
+  let r; try { r = await window.parent.ctiLiveSummary(q, document.getElementById("ctliveprog")); } catch (e) { r = { none: "ClinicalTrials.gov could not be searched (" + e.message + ")." }; }
+  if (CTL_Q !== q) return;
+  const tbl = (h, rows) => `<div class="tbl-wrap"><table class="t"><thead><tr><th>${esc(h)}</th><th style="width:70px">Trials</th></tr></thead><tbody>${rows.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join("") || '<tr><td colspan="2" class="muted">None</td></tr>'}</tbody></table></div>`;
+  CTL_HTML = `<h3>All registered trials on ClinicalTrials.gov</h3>` + (r.none ? `<p class="small muted">${esc(r.none)}</p>` :
+    `<p class="small">Live search: ${esc(r.desc.join(" · "))}. <b>${r.matching.toLocaleString("en-GB")}</b> interventional trials match${r.truncated ? ` (first ${r.loaded.toLocaleString("en-GB")} of ${Number(r.total).toLocaleString("en-GB")} loaded)` : ""} – ${r.k.recruiting.toLocaleString("en-GB")} recruiting, ${r.k.sponsors.toLocaleString("en-GB")} lead sponsors.</p>
+     <div class="grid g3" style="margin:8px 0">${tbl("Phase", r.phase)}${tbl("Status", r.status)}${tbl("Top lead sponsors", r.sponsors)}</div>
+     ${r.recent.length ? `<p class="small muted" style="margin:8px 0 4px">Most recently updated</p><ul>${r.recent.map(t => `<li class="small"><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.nct)}</a> ${esc(t.title)} <span class="muted">– ${esc(t.sponsor)} · ${esc(t.phase)} · ${esc(t.status)}</span></li>`).join("")}</ul>` : ""}
+     <p class="small"><a href="#" data-ctask="${esc(q)}">Open this question in Trials Intelligence → Ask for charts, rankings and the full trial list</a></p>`);
+  const el2 = document.getElementById("ctlive"); if (el2) el2.innerHTML = CTL_HTML;
+}
+document.addEventListener("click", e => { const a = e.target.closest("[data-ctask]"); if (!a) return; e.preventDefault(); try { window.parent.ctiOpenAsk(a.dataset.ctask); } catch (err) { } });
 function renderAnswer(A) {
   return `<div class="panel"><div class="ph"><h2>${esc(A.title)}</h2><span class="count">${A.facts.length} facts</span></div><div class="pb">
    ${A.note ? `<div class="note">${esc(A.note)}</div>` : ""}${A.win ? `<p class="small muted">Time window: ${esc(A.win.label)}. Today is ${esc(plainD(today))}.</p>` : ""}
    <h3>Verified facts from platform records</h3>${A.facts.length ? `<ul>${A.facts.map((f, i) => `<li><span class="faint small">F${i + 1}</span> ${esc(f.t)} ${f.links} ${srcChips(f.src)}</li>`).join("")}</ul>` : '<p class="muted small">No facts matched.</p>'}
    ${A.extra || ""}
+   ${ctLiveSlot()}
    ${A.interp.length ? `<h3>Analyst interpretation</h3><div class="interp"><ul>${A.interp.map(x => `<li>${esc(x)}</li>`).join("")}</ul><div class="small faint">Interpretation, not sourced fact.</div></div>` : ""}
    <h3>Missing data and caveats</h3><div class="gaps"><ul>${[...A.gaps, "Evidence markers show whether each source was verified in this build; curated-knowledge sources still need re-verification."].map(x => `<li class="small">${esc(x)}</li>`).join("")}</ul></div>
    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" data-act="narr" ${CAP.sample && A.facts.length ? "" : "disabled"}>Draft narrative with Claude</button><span class="small faint">${CAP.sample ? "Sends only the facts above; uses your Claude usage and asks permission first." : "Narrative drafting is available when this page is opened in Claude."}</span></div>
@@ -2638,7 +2658,7 @@ document.addEventListener("click", e => {
   else if (act === "watch") { const k = a.dataset.key; WATCH.has(k) ? WATCH.delete(k) : WATCH.add(k); saveWatch(); toast(WATCH.has(k) ? "Added to watchlist" : "Removed from watchlist"); render(true); }
   else if (act === "csv-assets") saveFile("pi360-assets.csv", toCSV(V.assets.rows(), [["id", "asset_id"], ["name", "generic_name"], [r => r.brand || "", "brand"], [r => r.codes.join("; "), "codes"], [r => CO[r.owner].name, "owner"], [r => CO[r.orig] ? CO[r.orig].name : "", "originator"], ["tg", "target"], ["moa", "mechanism"], [r => r.mods.map(m => MOD[m].name).join("; "), "modality"], [r => r.ta.join("; "), "therapeutic_area"], ["stage", "highest_stage"], ["status", "status"], [r => VLABEL[r.v], "verification"], [r => r.src.map(s => D.S[s] ? D.S[s][2] || D.S[s][1] : s).join(" | "), "sources"]]));
   else if (act === "csv-trials") saveFile("pi360-trials.csv", toCSV(V.trials.rows(), [["nct", "nct_id"], ["acr", "acronym"], ["title", "title"], ["sponsor", "sponsor"], [r => r.collab.join("; "), "collaborators"], ["phase", "phase"], ["status", "status"], ["n", "enrollment"], ["start", "start_date"], ["pcd", "primary_completion"], [r => r.assets.join("; "), "asset_ids"], [r => r.inds.map(i => IND[i].name).join("; "), "indications"], [r => r.lot || "", "line_of_therapy"], [r => r.bio || "", "biomarker"], [r => r.primary.join(" | "), "primary_endpoints"], [r => r.countries.join("; "), "countries"], ["lastUpdate", "last_registry_update"]]));
-  else if (act === "ask" || act === "ask-ex") { if (act === "ask-ex") FS.askq = a.dataset.q; const q = (FS.askq || "").trim(); if (!q) return toast("Type a question first."); LAST_ANSWER = answer(q); if (CUR !== "assistant") { location.hash = "assistant"; } else render(true); setTimeout(() => { const el = document.getElementById("ans"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }, 30); }
+  else if (act === "ask" || act === "ask-ex") { if (act === "ask-ex") FS.askq = a.dataset.q; const q = (FS.askq || "").trim(); if (!q) return toast("Type a question first."); LAST_ANSWER = answer(q); if (CUR !== "assistant") { location.hash = "assistant"; } else render(true); setTimeout(fillCtLive, 60); setTimeout(() => { const el = document.getElementById("ans"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }, 30); }
   else if (act === "narr") draftNarrative();
   else if (act === "rep-md") saveFile(`${FS.rep}-brief.md`, document.getElementById("rep-md").value);
   else if (act === "rep-print") { try { window.print(); } catch (x) { toast("Printing is not available in this view."); } }

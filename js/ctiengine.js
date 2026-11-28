@@ -71,6 +71,7 @@ const CTI = (() => {
     if (sc.term) q.set("query.term", sc.term);
     if (sc.spons) q.set("query.spons", sc.spons);
     if (sc.intr) q.set("query.intr", sc.intr);
+    if (sc.locn) q.set("query.locn", sc.locn);
     if (sc.statuses && sc.statuses.length) q.set("filter.overallStatus", sc.statuses.join("|"));
     const adv = [];
     if (sc.studyType) adv.push(`AREA[StudyType]${sc.studyType}`);
